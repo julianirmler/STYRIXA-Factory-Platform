@@ -558,6 +558,23 @@ func TestRedirects(t *testing.T) {
 	}
 }
 
+// Nach einem Domainwechsel zeigt ein früher fremdes Ziel auf die eigene Website.
+func TestRedirectAfterDomainChange(t *testing.T) {
+	e := newEnv(t)
+	e.form("/admin/seo/redirects", 303, "from", "/a", "to", "https://neu.example/a")
+	e.form("/admin/seo/redirects", 303, "from", "/b", "to", "https://neu.example/c")
+	if w := e.get("/a"); w.Code != 301 {
+		t.Errorf("vor dem Wechsel: %d", w.Code)
+	}
+	_ = e.set.Set(context.Background(), core.KeySiteURL, "https://neu.example")
+	if w := e.get("/a"); w.Code != 404 {
+		t.Errorf("Schleife: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := e.get("/b"); w.Code != 301 {
+		t.Errorf("ohne Schleife: %d", w.Code)
+	}
+}
+
 func TestAdminOnly(t *testing.T) {
 	e := newEnv(t)
 	if b := e.get("/admin/seo").Body.String(); !strings.Contains(b, `data-styrixa-template="seo-home"`) ||

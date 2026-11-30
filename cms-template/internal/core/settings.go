@@ -16,7 +16,7 @@ const (
 	KeySiteTitle  = "site.title"
 	KeySiteRegion = "site.region" // de-AT | de-DE | de-CH
 	KeySiteGISA   = "site.gisa"   // GISA-Zahl (nur de-AT), optional
-	KeySiteURL    = "site.url"    // z. B. https://example.at – Basis für Links in Mails (von /install gesetzt)
+	KeySiteURL    = "site.url"    // z. B. https://example.at – Basis für Links in Mails (von /install gesetzt, änderbar unter PathSite)
 
 	KeySMTPHost     = "mail.smtp.host"
 	KeySMTPPort     = "mail.smtp.port" // Standard 587 (STARTTLS)

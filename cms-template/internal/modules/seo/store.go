@@ -149,6 +149,12 @@ func (s *store) redirect(ctx context.Context, path string) (string, bool, error)
 	return to, true, nil
 }
 
+func (s *store) hasRedirect(ctx context.Context, path string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM seo_redirects WHERE from_path = ?`, path).Scan(&n)
+	return n > 0, err
+}
+
 // addRedirect legt eine Weiterleitung an – ohne Ketten und Schleifen. ownTo
 // ist das Ziel als eigener Pfad (Vergleichsform), "" bei fremden Adressen.
 func (s *store) addRedirect(ctx context.Context, from, to, ownTo string) error {

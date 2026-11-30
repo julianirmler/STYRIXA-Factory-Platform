@@ -127,7 +127,23 @@ func (m *module) Redirect(ctx context.Context, path string) (string, bool, error
 	if m.st == nil {
 		return "", false, nil
 	}
-	return m.st.redirect(ctx, path)
+	to, ok, err := m.st.redirect(ctx, path)
+	if err != nil || !ok || strings.HasPrefix(to, "/") || m.d.Settings == nil {
+		return to, ok, err
+	}
+	// site.url kann sich ändern: Ein früher fremdes Ziel ist dann vielleicht die
+	// eigene Website und selbst weitergeleitet – lieber 404 als eine Schleife.
+	site, err := m.d.Settings.Get(ctx, core.KeySiteURL)
+	if err != nil {
+		return "", false, err
+	}
+	if _, own, err := checkTo(to, hostOf(core.SiteBase(site))); err == nil && own != "" {
+		chained, err := m.st.hasRedirect(ctx, own)
+		if err != nil || chained {
+			return "", false, err
+		}
+	}
+	return to, true, nil
 }
 
 // pageRefs sammelt alle Seiten; known = false: kein Modul im Binary liefert welche.

@@ -66,13 +66,13 @@ func TestAdminLayout(t *testing.T) {
 	if strings.Contains(body, "<script>alert") {
 		t.Error("nicht escaped")
 	}
-	// Navigation nach Order: Übersicht (0), Alpha (10), Zeta (50)
+	// Navigation nach Order: Übersicht (0), Alpha (10), Zeta (50), Website (90)
 	order := regexp.MustCompile(`<a href="(/admin[^"]*)"`).FindAllStringSubmatch(body, -1)
 	var got []string
 	for _, m := range order {
 		got = append(got, m[1])
 	}
-	if strings.Join(got, " ") != "/admin /admin/alpha/liste /admin/zeta/liste" {
+	if strings.Join(got, " ") != "/admin /admin/alpha/liste /admin/zeta/liste /admin/website" {
 		t.Errorf("Navigation: %v", got)
 	}
 	h := w.Header()
@@ -174,7 +174,7 @@ func TestAdminNavByRole(t *testing.T) {
 		}
 		return strings.Join(got, " ")
 	}
-	if got := nav(); got != "/admin /admin/alpha/liste /admin/seiten/liste /admin/zeta/liste" {
+	if got := nav(); got != "/admin /admin/alpha/liste /admin/seiten/liste /admin/zeta/liste /admin/website" {
 		t.Errorf("Admin-Navigation: %s", got)
 	}
 	if _, err := e.db.Exec(`UPDATE core_users SET role = 'editor' WHERE id = ?`, e.user); err != nil {

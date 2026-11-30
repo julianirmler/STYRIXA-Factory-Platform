@@ -6,8 +6,8 @@
 	{{if .Data.SitemapURL}}
 	<p>Adresse zum Einreichen: <a href="{{.Data.SitemapURL}}"><code>{{.Data.SitemapURL}}</code></a></p>
 	<p class="hint">Enthält alle veröffentlichten Seiten außer jenen mit „nicht indexieren“ und ist immer aktuell.</p>
-	{{else}}<p class="err">Für diese Website ist keine Adresse hinterlegt – ohne sie gibt es keine Sitemap und keine kanonischen Adressen.</p>{{end}}
-	{{with .Data.HostMismatch}}<p class="notice">Hinterlegt ist <code>{{$.Data.SiteURL}}</code>, aufgerufen wurde diese Seite unter <code>{{.}}</code>. Sitemap und kanonische Adressen verwenden die hinterlegte Adresse.</p>{{end}}
+	{{else}}<p class="err">Für diese Website ist keine Adresse hinterlegt – ohne sie gibt es keine Sitemap und keine kanonischen Adressen. <a href="/admin/website">Adresse hinterlegen</a></p>{{end}}
+	{{with .Data.HostMismatch}}<p class="notice">Hinterlegt ist <code>{{$.Data.SiteURL}}</code>, aufgerufen wurde diese Seite unter <code>{{.}}</code>. Sitemap und kanonische Adressen verwenden die hinterlegte Adresse. <a href="/admin/website">Adresse ändern</a></p>{{end}}
 </section>
 
 <section aria-labelledby="seo-google-h">

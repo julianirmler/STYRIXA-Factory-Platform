@@ -184,7 +184,8 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 		}
 	}
 
-	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Role: RoleEditor, Order: 0}}
+	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Role: RoleEditor, Order: 0},
+		{Label: "Website", Path: PathSite, Icon: "globe", Order: 90}}
 	for _, m := range mods {
 		a.nav = append(a.nav, m.AdminNav()...)
 	}
@@ -365,6 +366,8 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 		mux.HandleFunc("GET /admin", a.dashboard)
 		mux.HandleFunc("GET /admin/{$}", a.dashboard)
 	}
+	mux.HandleFunc("GET "+PathSite, a.siteAdmin(a.site))
+	mux.HandleFunc("POST "+PathSite, a.siteAdmin(a.saveSite))
 	mux.HandleFunc("GET "+pathAdminStatic+"{file}", a.static)
 }
 
