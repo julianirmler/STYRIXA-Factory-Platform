@@ -117,7 +117,11 @@ func TestAdminMissingTemplate(t *testing.T) {
 
 func TestAdminBadModuleTemplate(t *testing.T) {
 	bad := fakeAdminModule{id: "bad", files: fstest.MapFS{"x.html": {Data: []byte(`{{ .Data `)}}}
-	if _, err := NewAdmin(nil, nil, []Module{bad}); err == nil || !strings.Contains(err.Error(), "bad/x.html") {
+	a, err := NewAdmin(nil, nil, []Module{bad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.CheckTemplates(); err == nil || !strings.Contains(err.Error(), "bad/x.html") {
 		t.Fatalf("erwartet Parse-Fehler, bekommen %v", err)
 	}
 }
@@ -194,5 +198,15 @@ func TestRoleHelpers(t *testing.T) {
 	}
 	if id, _ := CurrentUser(WithUser(ctx, 7, RoleEditor)); id != 7 {
 		t.Error("CurrentUser")
+	}
+}
+
+// Nur der Name mit passendem Inhalts-Hash wird ausgeliefert (er ist „immutable“).
+func TestAdminStaticHash(t *testing.T) {
+	e := newAuthEnv(t)
+	for _, f := range []string{"admin.css", "admin.0000000000.css", "admin..css", ".css", "admin", "x.0000000000.css"} {
+		if w := e.req("GET", pathAdminStatic+f, nil, reqOpt{}); w.Code != 404 || strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Errorf("%s: %d %q", f, w.Code, w.Header().Get("Cache-Control"))
+		}
 	}
 }

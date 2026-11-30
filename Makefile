@@ -3,9 +3,13 @@
 
 # Pflichtmodule (modules.json „required“): ohne sie fehlen Seiten in den CMS-Tests.
 CMS_TAGS := mod_content mod_dashboard
+# Alle Module (längste Kombination der Matrix).
+ALL_TAGS = $(shell cd cms-template && go run ./tools/matrix | awk '{print length($$2), $$2}' | sort -n | tail -1 | cut -d' ' -f2 | tr , ' ')
 
 test:
 	cd cms-template && go vet -tags "$(CMS_TAGS)" ./... && go test -tags "$(CMS_TAGS)" ./...
+	# Alle Module zusammen: vet und Templates (Admin-Templates werden erst beim Rendern geparst).
+	cd cms-template && go vet -tags "$(ALL_TAGS)" ./... && go test -tags "$(ALL_TAGS)" -run '^TestAdminTemplatesParse$$' ./cmd/styrixa
 	cd factory-api && go vet ./... && go test ./...
 
 # Smoke-Test (ADR-010): echtes Binary bauen, starten, /install → Login → Seite

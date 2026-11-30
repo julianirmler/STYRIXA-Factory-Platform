@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Admin-Shell (Session 1.4, ADR-002): html/template + vendortes htmx.
@@ -123,33 +124,38 @@ func AdminPlaceholder(d Deps, title string) http.HandlerFunc {
 	}
 }
 
-// Admin ist die Admin-Shell. Templates werden beim Start einmal geparst – sie
-// stammen aus dem Binary, sind also kein Zustand, der veralten kann.
+// Admin ist die Admin-Shell. Jedes Seiten-Template wird beim ersten Render
+// geparst und behalten – es stammt aus dem Binary, ist also kein Zustand, der
+// veralten kann. Beim Start alle zu parsen kostet Speicher (M1: RSS < 20 MB) und
+// im CGI-Modus Zeit bei jeder Anfrage. Syntaxfehler findet CheckTemplates (Tests).
 type Admin struct {
 	db       *sql.DB
 	settings Settings
 	nav      []NavItem
-	pages    map[string]*template.Template
-	assets   map[string]adminAsset // URL-Dateiname → Inhalt
-	urls     map[string]string     // Quelldateiname → URL
-	exts     map[string][]ExtAsset // Erweiterungspunkt → Dateien (AdminExtensions)
-	home     string                // ID des Moduls mit AdminHome, "" = Kern-Startseite
+	layout   *template.Template
+	mu       sync.Mutex             // schützt adminPage.tmpl und adminAsset.url
+	pages    map[string]*adminPage  // Template-Name → Quelle, geparst beim ersten Render
+	assets   map[string]*adminAsset // Dateiname ohne Hash („content-editor.js“) → Datei
+	exts     map[string][]string    // Erweiterungspunkt → Dateien „<id>/<datei>“ (AdminExtensions)
+	home     string                 // ID des Moduls mit AdminHome, "" = Kern-Startseite
 }
 
 // adminAsset verweist auf eine eingebettete Datei. Der Inhalt bleibt im
 // Binary (embed) und wird pro Anfrage gestreamt – nicht beim Start in den
 // Heap kopiert (≈ 440 KB mit Editor.js, doppelt über das GC-Ziel; M1: RSS < 20 MB).
+// Den Hash berechnet erst der erste Gebrauch: Alle Dateien beim Start zu lesen
+// macht sie resident und kostet im CGI-Modus Zeit bei jeder Anfrage.
 type adminAsset struct {
-	fsys  fs.FS
-	name  string
-	size  int64
-	ctype string
+	fsys fs.FS
+	name string
+	stem string // Anfang des URL-Dateinamens, z. B. „content-editor“
+	url  string // URL-Dateiname mit Inhalts-Hash; "" = noch nicht berechnet
 }
 
 // NewAdmin baut die Shell aus Kern-Layout und den Templates aller Module.
 func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
-	a := &Admin{db: db, settings: settings, pages: map[string]*template.Template{},
-		assets: map[string]adminAsset{}, urls: map[string]string{}}
+	a := &Admin{db: db, settings: settings, pages: map[string]*adminPage{},
+		assets: map[string]*adminAsset{}}
 	for _, m := range mods {
 		if _, ok := m.(AdminHome); ok {
 			if a.home != "" {
@@ -161,7 +167,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 	if err := a.loadAssets(mods); err != nil {
 		return nil, err
 	}
-	a.exts = map[string][]ExtAsset{}
+	a.exts = map[string][]string{}
 	for _, m := range mods {
 		ae, ok := m.(AdminExtensions)
 		if !ok {
@@ -169,11 +175,11 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 		}
 		for point, files := range ae.AdminExtensions() {
 			for _, f := range files {
-				u, err := a.assetURL(m.ID() + "/" + f)
-				if err != nil {
-					return nil, fmt.Errorf("admin: Erweiterung %q von %s: %w", point, m.ID(), err)
+				name := m.ID() + "/" + f
+				if a.assets[assetKey(name)] == nil {
+					return nil, fmt.Errorf("admin: Erweiterung %q von %s: unbekannte Datei %q", point, m.ID(), name)
 				}
-				a.exts[point] = append(a.exts[point], ExtAsset{URL: u, Style: path.Ext(f) == ".css"})
+				a.exts[point] = append(a.exts[point], name)
 			}
 		}
 	}
@@ -189,8 +195,9 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 	if err != nil {
 		return nil, fmt.Errorf("admin: Layout: %w", err)
 	}
+	a.layout = layout
 	coreFS, _ := fs.Sub(adminFS, "admin/templates/core")
-	if err := a.addPages(layout, CoreID, coreFS); err != nil {
+	if err := a.addPages(CoreID, coreFS); err != nil {
 		return nil, err
 	}
 	for _, m := range mods {
@@ -199,7 +206,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 			continue
 		}
 		if fsys := at.Templates(); fsys != nil {
-			if err := a.addPages(layout, m.ID(), fsys); err != nil {
+			if err := a.addPages(m.ID(), fsys); err != nil {
 				return nil, err
 			}
 		}
@@ -207,29 +214,60 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 	return a, nil
 }
 
-// addPages parst jede *.html-Datei von fsys als Inhalt („content“) in eine
-// eigene Kopie des Layouts. So kollidieren gleichnamige Hilfs-Templates
-// verschiedener Module nicht.
-func (a *Admin) addPages(layout *template.Template, id string, fsys fs.FS) error {
+// adminPage ist die Quelle eines Seiten-Templates; tmpl = nil bis zum ersten Render.
+type adminPage struct {
+	fsys fs.FS
+	file string
+	tmpl *template.Template
+}
+
+// addPages merkt jede *.html-Datei von fsys unter „<id>/<pfad>“ vor.
+func (a *Admin) addPages(id string, fsys fs.FS) error {
 	return fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".html" {
 			return err
 		}
-		src, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		t, err := layout.Clone()
-		if err != nil {
-			return err
-		}
-		name := id + "/" + p
-		if _, err := t.New("content").Parse(string(src)); err != nil {
-			return fmt.Errorf("admin: Template %s: %w", name, err)
-		}
-		a.pages[name] = t
+		a.pages[id+"/"+p] = &adminPage{fsys: fsys, file: p}
 		return nil
 	})
+}
+
+// page liefert ein Template; beim ersten Mal wird die Datei als Inhalt
+// („content“) in eine eigene Kopie des Layouts geparst. So kollidieren
+// gleichnamige Hilfs-Templates verschiedener Module nicht.
+func (a *Admin) page(name string) (*template.Template, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	p, ok := a.pages[name]
+	if !ok {
+		return nil, fmt.Errorf("admin: Template %s fehlt", name)
+	}
+	if p.tmpl != nil {
+		return p.tmpl, nil
+	}
+	src, err := fs.ReadFile(p.fsys, p.file)
+	if err != nil {
+		return nil, err
+	}
+	t, err := a.layout.Clone()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := t.New("content").Parse(string(src)); err != nil {
+		return nil, fmt.Errorf("admin: Template %s: %w", name, err)
+	}
+	p.tmpl = t
+	return t, nil
+}
+
+// CheckTemplates parst alle Templates (Tests, nicht beim Start).
+func (a *Admin) CheckTemplates() error {
+	for name := range a.pages {
+		if _, err := a.page(name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // loadAssets legt alle statischen Dateien unter einem Namen mit Inhalts-Hash ab
@@ -263,42 +301,63 @@ func (a *Admin) addAssets(fsys fs.FS, id string) error {
 		if e.IsDir() {
 			continue
 		}
-		f, err := fsys.Open(e.Name())
-		if err != nil {
-			return err
-		}
-		h := sha256.New()
-		size, err := io.Copy(h, f)
-		f.Close()
-		if err != nil {
-			return err
-		}
-		sum := h.Sum(nil)
-		ext := path.Ext(e.Name())
-		key, url := e.Name(), strings.TrimSuffix(e.Name(), ext)+"."+hex.EncodeToString(sum[:5])+ext
+		key := e.Name()
 		if id != "" {
-			key, url = id+"/"+key, id+"-"+url
+			key = id + "-" + key
 		}
-		if _, dup := a.assets[url]; dup {
-			return fmt.Errorf("doppelte Datei %s", url)
+		if a.assets[key] != nil {
+			return fmt.Errorf("doppelte Datei %s", key)
 		}
-		a.assets[url] = adminAsset{fsys: fsys, name: e.Name(), size: size, ctype: mime.TypeByExtension(ext)}
-		a.urls[key] = pathAdminStatic + url
+		a.assets[key] = &adminAsset{fsys: fsys, name: e.Name(), stem: strings.TrimSuffix(key, path.Ext(key))}
 	}
 	return nil
 }
 
+// assetKey: „<id>/<datei>“ → „<id>-<datei>“ (Schlüssel in assets).
+func assetKey(name string) string { return strings.Replace(name, "/", "-", 1) }
+
+// urlName liefert den URL-Dateinamen mit Hash; gerechnet wird beim ersten Mal.
+func (a *Admin) urlName(f *adminAsset) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if f.url != "" {
+		return f.url, nil
+	}
+	src, err := f.fsys.Open(f.name)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, src); err != nil {
+		return "", err
+	}
+	f.url = f.stem + "." + hex.EncodeToString(h.Sum(nil)[:5]) + path.Ext(f.name)
+	return f.url, nil
+}
+
 func (a *Admin) assetURL(name string) (string, error) {
-	u, ok := a.urls[name]
-	if !ok {
+	f := a.assets[assetKey(name)]
+	if f == nil {
 		return "", fmt.Errorf("admin: unbekannte Datei %q", name)
 	}
-	return u, nil
+	u, err := a.urlName(f)
+	return pathAdminStatic + u, err
 }
 
 // extensionURLs liefert die Dateien aller Module an einem Erweiterungspunkt
 // (Modul-Reihenfolge); leer, wenn niemand ihn nutzt.
-func (a *Admin) extensionURLs(point string) []ExtAsset { return a.exts[point] }
+func (a *Admin) extensionURLs(point string) ([]ExtAsset, error) {
+	var out []ExtAsset
+	for _, name := range a.exts[point] {
+		u, err := a.assetURL(name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ExtAsset{URL: u, Style: path.Ext(name) == ".css"})
+	}
+	return out, nil
+}
 
 // Mount registriert Startseite und statische Dateien.
 func (a *Admin) Mount(mux *http.ServeMux) {
@@ -314,26 +373,41 @@ func (a *Admin) dashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Admin) static(w http.ResponseWriter, r *http.Request) {
-	f, ok := a.assets[r.PathValue("file")]
-	if !ok {
+	// „content-editor.3f2a…9c.js“ → Schlüssel „content-editor.js“; der Hash muss passen.
+	file := r.PathValue("file")
+	ext := path.Ext(file)
+	stem := strings.TrimSuffix(file, ext)
+	f := a.assets[strings.TrimSuffix(stem, path.Ext(stem))+ext]
+	if f == nil {
 		http.NotFound(w, r)
 		return
 	}
-	h := w.Header()
-	h.Set("Content-Type", f.ctype)
-	h.Set("Cache-Control", "public, max-age=31536000, immutable")
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Content-Length", strconv.FormatInt(f.size, 10))
-	if r.Method == http.MethodHead {
-		return
+	u, err := a.urlName(f)
+	var src fs.File
+	var info fs.FileInfo
+	if err == nil && u == file {
+		if src, err = f.fsys.Open(f.name); err == nil {
+			defer src.Close()
+			info, err = src.Stat()
+		}
 	}
-	src, err := f.fsys.Open(f.name)
 	if err != nil {
 		slog.Error("admin: Datei nicht lesbar", "file", f.name, "err", err)
 		http.Error(w, msgInternal, http.StatusInternalServerError)
 		return
 	}
-	defer src.Close()
+	if u != file {
+		http.NotFound(w, r)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", mime.TypeByExtension(ext))
+	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	if r.Method == http.MethodHead {
+		return
+	}
 	io.Copy(w, src)
 }
 
@@ -355,9 +429,9 @@ const htmxConfig = `{"includeIndicatorStyles":false,"allowEval":false,"allowScri
 // Render rendert p im Layout. Nur hinter Auth.Require aufrufen.
 func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p AdminPage) {
 	ctx := r.Context()
-	t, ok := a.pages[p.Template]
-	if !ok {
-		slog.Error("admin: Template fehlt", "template", p.Template)
+	t, err := a.page(p.Template)
+	if err != nil {
+		slog.Error("admin: Template", "template", p.Template, "err", err)
 		http.Error(w, msgInternal, http.StatusInternalServerError)
 		return
 	}
