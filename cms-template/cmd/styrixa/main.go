@@ -6,7 +6,7 @@
 //
 // Datenordner: STYRIXA_DATA (Standard ./data) – enthält styrixa.db (SQLite, WAL).
 // Migrationen laufen bei jedem Start, im CGI-Modus also bei jeder Anfrage.
-// Weitere Umgebungsvariablen: nur STYRIXA_ADDR. Alles andere (z. B. Stripe-Schlüssel,
+// Weitere Umgebungsvariablen: nur STYRIXA_ADDR (und GOGC der Go-Laufzeit). Alles andere (z. B. Stripe-Schlüssel,
 // SMTP-Zugang für den Passwort-Reset) steht in den Settings (core_settings).
 package main
 
@@ -19,11 +19,18 @@ import (
 	"net/http/cgi"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
 )
+
+// serverGCPercent: früher aufräumen statt bis zu 4 MB Müll zu halten (M1: RSS
+// < 20 MB; gemessen unter Linux ≈ −1,1 MB). Kostet bei Dauerlast Durchsatz, ist
+// aber weit über dem Bedarf; die Umgebungsvariable GOGC hat Vorrang. Im
+// CGI-Modus lebt der Prozess nur eine Anfrage – dort bleibt der Standard.
+const serverGCPercent = 25
 
 func main() {
 	addr := flag.String("addr", envOr("STYRIXA_ADDR", "127.0.0.1:8080"), "Listen-Adresse")
@@ -63,6 +70,9 @@ func main() {
 	}
 
 	if !cgiMode {
+		if os.Getenv("GOGC") == "" {
+			debug.SetGCPercent(serverGCPercent)
+		}
 		settings := core.SettingsStore{DB: db}
 		// Download-Variante ohne Factory-Deploy: Code-Datei gleich beim Start anlegen.
 		// Nur den Pfad melden – der Code selbst ist ein Geheimnis.
