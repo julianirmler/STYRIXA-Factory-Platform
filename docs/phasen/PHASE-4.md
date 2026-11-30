@@ -89,11 +89,12 @@ Vorhanden – benutzen, nicht neu bauen:
 
 ### Kern
 - **Head- und Foot-Hooks:** Schnittstelle `PublicHead` (`PublicHead(ctx, v PublicView) (template.HTML, error)`) und `PublicFoot` (gleiche Form). Der Kern definiert die Templates `stx:head` (Charset, Viewport, Titel, Description, Canonical, danach alle `PublicHead`-Beiträge) und `stx:foot` (alle `PublicFoot`-Beiträge) und ruft sie im Kern-Layout auf. Beiträge dürfen nur aus `html/template` stammen.
-- **Seiten-Metadaten:** Schnittstelle `PageMeta` (Content implementiert): `PageMeta(ctx, path) (Meta, bool, error)` mit `Title`, `Description`, `NoIndex`, `UpdatedAt`; `SitemapSource` (`SitemapEntries(ctx) ([]SitemapEntry, error)`: Pfad, letzte Änderung).
+- **Seiten-Metadaten:** Schnittstelle `PageMeta` (Content implementiert): `PageMeta(ctx, path) (Meta, bool, error)` mit `ID` (Seiten-ID), `Title`, `Description`, `NoIndex`, `UpdatedAt`; `SitemapSource` (`SitemapEntries(ctx) ([]SitemapEntry, error)`: Seiten-ID, Pfad, letzte Änderung). Das SEO-Modul ergänzt bzw. überschreibt diese Werte aus `seo_page_meta`.
 - `PublicView` + `Canonical string` (absolute URL aus `site.url` + Pfad), `NoIndex bool`.
 
 ### SEO-Modul (`mod_seo`)
-- Meta-Felder je Seite: SEO-Titel (≤ 70), Description (≤ 160, mit Zeichenzähler), „nicht indexieren“. Speicherung in `seo_page_meta(path …)` oder als Content-Seitenfeld – **vor der Session klären** (siehe offene Fragen).
+- Meta-Felder je Seite: SEO-Titel (≤ 70), Description (≤ 160, mit Zeichenzähler), „nicht indexieren“. **Entschieden 30.11.2026:** eigene Tabelle `seo_page_meta(page_id INTEGER PRIMARY KEY, title, description, noindex, updated_at)` im SEO-Modul, verknüpft über die **Seiten-ID** (nicht den Pfad) – Umbenennen oder Verschieben einer Seite bricht nichts. Kein Fremdschlüssel über Modulgrenzen: Die Seiten-ID kommt über `PageMeta` (Feld `ID`), verwaiste Zeilen räumt ein Lazy-Job auf. Ohne Eintrag gelten Seitentitel und Answer-First-Kurztext als Fallback.
+- Bearbeitung im Seiten-Editor: Skript am Punkt `editor` (aus 4.1) zeigt ein Feld „Suchmaschinen“ und speichert per `fetch` an `POST /admin/seo/pages/{id}` (CSRF-Header, Rolle `editor`); ohne `mod_seo` fehlt das Feld.
 - `GET /sitemap.xml` (`encoding/xml`, nur veröffentlichte, indexierbare Seiten, `lastmod`), `GET /robots.txt` (Standard: alles erlaubt außer `/admin/`, Sitemap-Zeile; Zusatzzeilen im Admin mit strenger Zeilenprüfung).
 - Redirects: `seo_redirects(from_path PK NOCASE, to_path, created_at, hits)` – Ziel eigener Pfad oder `https://`, keine Ketten, keine Schleifen; greifen über eine Kern-Schnittstelle vor dem 404 (`RedirectSource`), Content-eigene Redirects (Slug-Änderung) bleiben.
 - Search Console wie im Umsetzungsplan; Code-Format `^[A-Za-z0-9_-]{10,100}$`.
@@ -111,7 +112,7 @@ Vorhanden – benutzen, nicht neu bauen:
 **Abnahme:** Rollen werden serverseitig für jede Route durchgesetzt (Tabellentest Rolle × Route); TOTP nach RFC 6238 mit den Testvektoren aus Anhang B; Anmeldung mit 2FA nur mit gültigem Code; Protokoll enthält An-/Abmeldung, Benutzer- und Rollenänderungen.
 - Rollen: `admin`, `editor` (= Redakteur), neu `author` (nur eigene Seiten, kein Veröffentlichen) und `customer` (kein Admin-Zugang; vorbereitet für 5.9). Migration im Kern, Rollenprüfung im Kern (`NavItem.Role` → Mindestrolle, neue Hilfe `core.RequireRole`).
 - Routen anderer Module für Editoren/Autoren sperren (offener Punkt aus 3.1): Jede Admin-Route bekommt eine Mindestrolle; Standard ist Admin.
-- TOTP: SHA-1, 6 Stellen, 30 s, ±1 Schritt, Schlüssel 160 Bit, Wiederverwendung eines Codes verhindert, Wiederherstellungscodes (10 Stück, nur als Hash). QR-Code nicht als Bibliothek: `otpauth://`-URI als Text zum Kopieren; QR optional über einen eigenen kleinen Encoder – **vor der Session klären**.
+- TOTP: SHA-1, 6 Stellen, 30 s, ±1 Schritt, Schlüssel 160 Bit, Wiederverwendung eines Codes verhindert, Wiederherstellungscodes (10 Stück, nur als Hash). QR-Code **mit eigenem kleinen Encoder** (Entscheidung 30.11.2026, keine Abhängigkeit): Byte-Modus, Fehlerkorrektur M, Versionen 1–10 (reicht für `otpauth://`-URIs), Masken nach Strafpunkten, Ausgabe als Inline-SVG im Admin; zusätzlich die `otpauth://`-URI als Text zum Kopieren. Einrichtungsseite mit `Cache-Control: no-store`, Schlüssel nie loggen. Tests gegen Referenz-Matrizen bekannter Eingaben (z. B. aus ISO/IEC 18004 und Format-/Versionsinformationen).
 - Aktivitätsprotokoll: `users_activity(id, at, user_id, action, target)` ohne IP-Adresse; Aufbewahrung 180 Tage per Lazy-Job.
 
 ## Session 4.5 – Design: Theme-Tokens, lokale Fonts, Template-Auswahl
@@ -161,9 +162,9 @@ Vorhanden – benutzen, nicht neu bauen:
 ## Offene Fragen (vor der jeweiligen Session klären, nicht eigenmächtig entscheiden)
 
 - ~~4.1 Dateitypen, Ordner, Bildwähler~~ **Entschieden 27.11.2026:** nur WebP/JPEG, Ordner virtuell, Bildwähler über Kern-Schnittstelle.
-- 4.1: Logos mit Transparenz – in Safari wird nach ADR-001 JPEG erzeugt (Transparenz geht verloren). PNG als dritte Ausnahme zulassen oder Logo später über das Design-Modul (4.5) hochladen?
-- 4.2: Meta-Felder als Spalten im Content-Modul (einfacher, aber SEO-Daten in Content) oder eigene Tabelle `seo_page_meta` im SEO-Modul (sauber getrennt, Pfadänderungen müssen nachgezogen werden)?
-- 4.4: QR-Code für die 2FA-Einrichtung – nur `otpauth://`-Text zum Kopieren oder eigener QR-Encoder (~300 Zeilen, keine Abhängigkeit)?
+- ~~4.1: Logos mit Transparenz~~ **Entschieden 30.11.2026:** Das Logo wird über das **Design-Modul (4.5)** hochgeladen, nicht über die Mediathek. Offen für 4.5: welches Format dort für Transparenz zugelassen wird (z. B. PNG nur für das Logo, mit Magic-Bytes-Prüfung und Größengrenze; SVG bleibt wegen XSS ausgeschlossen).
+- ~~4.2: Speicherort der Meta-Felder~~ **Entschieden 30.11.2026:** eigene Tabelle im SEO-Modul, über die Seiten-ID verknüpft.
+- ~~4.4: QR-Code für 2FA~~ **Entschieden 30.11.2026:** eigener QR-Encoder (siehe 4.4).
 - 4.5: Woher kommt `.Menu` – automatisch aus der Seitenhierarchie (oberste Ebene) oder eigener Menü-Editor?
 - 4.5: `.Site.Legal` ist bis Phase 5.1 leer bzw. kommt aus freien Links im Design-Admin?
 - 4.7: Öffentliche CSP für alle Seiten einführen (bricht Inline-Skripte in Raw-Blöcken) oder nur bei aktivem GA?
