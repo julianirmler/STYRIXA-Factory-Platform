@@ -53,7 +53,10 @@ const dummyHash12 = "$2a$12$p9wB1AAPocQzMQy/G0ySqOZdGK0ivnhqGW778QqzzxKKn3GTP5T5
 //go:embed templates/auth.html
 var authTemplates embed.FS
 
-var authTmpl = template.Must(template.ParseFS(authTemplates, "templates/auth.html"))
+// authTmpl wird erst bei Bedarf geparst (CGI: nicht bei jeder Anfrage).
+var authTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.ParseFS(authTemplates, "templates/auth.html"))
+})
 
 // Auth stellt Login/Logout/Reset bereit und schützt /admin/*.
 type Auth struct {
@@ -635,7 +638,7 @@ func (a *Auth) render(w http.ResponseWriter, status int, name string, p authPage
 	h.Set("Referrer-Policy", "no-referrer") // Reset-Token in der URL nicht weitergeben
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
 	w.WriteHeader(status)
-	if err := authTmpl.ExecuteTemplate(w, name, p); err != nil {
+	if err := authTmpl().ExecuteTemplate(w, name, p); err != nil {
 		slog.Error("auth: Template", "err", err)
 	}
 }

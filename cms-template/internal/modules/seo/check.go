@@ -3,7 +3,6 @@ package seo
 import (
 	"net/url"
 	"path"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -20,18 +19,34 @@ const (
 	maxRobotsLines = 100
 )
 
-// validVerification: nur der Code, nie das ganze Tag.
-var validVerification = regexp.MustCompile(`^[A-Za-z0-9_-]{10,100}$`)
+// Zeichenklassen statt regulärer Ausdrücke: Wiederholungen wie {10,100} werden
+// beim Start expandiert und belegten 190 KB (M1: RSS < 20 MB).
 
-var (
-	robotsAgent = regexp.MustCompile(`^[A-Za-z0-9_.*-]{1,100}$`)
-	robotsPath  = regexp.MustCompile(`^(?:[/*][!-~]*)?$`)
-	robotsDelay = regexp.MustCompile(`^[0-9]{1,4}$`)
-)
+// only meldet, ob s min bis max Zeichen hat und ok für jedes Byte gilt.
+func only(s string, min, max int, ok func(c byte) bool) bool {
+	if len(s) < min || len(s) > max {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if !ok(s[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func isWord(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || isDigit(c) || c == '_' || c == '-'
+}
+
+// validVerification: [A-Za-z0-9_-], 10 bis 100 Zeichen – nur der Code, nie das ganze Tag.
+func validVerification(s string) bool { return only(s, 10, 100, isWord) }
 
 func checkVerification(in string) (string, error) {
 	code := strings.TrimSpace(in)
-	if code != "" && !validVerification.MatchString(code) {
+	if code != "" && !validVerification(code) {
 		return "", inputError("Bitte nur den Code aus content=\"…\" eintragen: 10 bis 100 Zeichen, nur Buchstaben, Ziffern, „-“ und „_“ – kein HTML, keine Anführungszeichen.")
 	}
 	return code, nil
@@ -88,11 +103,11 @@ func robotsLine(l string) bool {
 	v = strings.TrimSpace(v)
 	switch strings.ToLower(k) {
 	case "user-agent":
-		return robotsAgent.MatchString(v)
+		return only(v, 1, 100, func(c byte) bool { return isWord(c) || c == '.' || c == '*' })
 	case "allow", "disallow":
-		return robotsPath.MatchString(v)
+		return v == "" || (v[0] == '/' || v[0] == '*') && only(v, 1, maxRobotsBytes, func(c byte) bool { return c >= '!' && c <= '~' })
 	case "crawl-delay":
-		return robotsDelay.MatchString(v)
+		return only(v, 1, 4, isDigit)
 	case "sitemap":
 		u, err := url.Parse(v)
 		return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && !strings.ContainsAny(v, " \t") && isASCII(v)

@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -42,7 +43,10 @@ var reGISA = regexp.MustCompile(`^[0-9]{1,12}$`)
 //go:embed templates/install.html
 var installTemplates embed.FS
 
-var installTmpl = template.Must(template.ParseFS(installTemplates, "templates/install.html"))
+// installTmpl wird erst bei Bedarf geparst (CGI: nicht bei jeder Anfrage).
+var installTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.ParseFS(installTemplates, "templates/install.html"))
+})
 
 // NewInstallCode erzeugt einen Einmal-Code der Form ABCD-EFGH-IJKL-MNOP
 // (80 Bit aus crypto/rand, Base32 ohne verwechselbare Groß-/Kleinschreibung).
@@ -333,7 +337,7 @@ func (in *Installer) render(w http.ResponseWriter, status int, name string, p in
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
 	w.WriteHeader(status)
-	if err := installTmpl.ExecuteTemplate(w, name, p); err != nil {
+	if err := installTmpl().ExecuteTemplate(w, name, p); err != nil {
 		slog.Error("install: Template", "err", err)
 	}
 }

@@ -92,7 +92,7 @@ func (m *module) PublicHead(ctx context.Context, v core.PublicView) (template.HT
 		return "", nil
 	}
 	code, err := m.d.Settings.Get(ctx, keyGoogleVerification)
-	if err != nil || !validVerification.MatchString(code) {
+	if err != nil || !validVerification(code) {
 		return "", err
 	}
 	var b strings.Builder
