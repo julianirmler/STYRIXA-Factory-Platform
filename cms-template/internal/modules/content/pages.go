@@ -542,17 +542,18 @@ func likePrefix(path string) string {
 type published struct {
 	page
 	RevTitle, Format, Body string
+	CreatedAt, SavedAt     int64 // Seite angelegt, veröffentlichte Revision gespeichert
 }
 
 const publishedSQL = `SELECT p.id, IFNULL(p.parent_id, 0), p.slug, p.path, p.title, p.status, p.is_home,
-	IFNULL(p.published_revision_id, 0), p.updated_at, r.title, r.format, r.body
+	IFNULL(p.published_revision_id, 0), p.updated_at, r.title, r.format, r.body, p.created_at, r.saved_at
 	FROM content_pages p JOIN content_revisions r ON r.id = p.published_revision_id
 	WHERE p.status = 'published' AND `
 
 func scanPublished(row *sql.Row) (published, bool, error) {
 	var x published
 	err := row.Scan(&x.ID, &x.ParentID, &x.Slug, &x.Path, &x.Title, &x.Status, &x.IsHome, &x.PubRev, &x.UpdatedAt,
-		&x.RevTitle, &x.Format, &x.Body)
+		&x.RevTitle, &x.Format, &x.Body, &x.CreatedAt, &x.SavedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, false, nil
 	}

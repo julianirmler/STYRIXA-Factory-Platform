@@ -145,7 +145,7 @@ Vorhanden – benutzen, nicht neu bauen:
 ## Abnahme Phase 4 (alles muss erfüllt sein)
 
 - [x] 4.1 Upload mit Varianten, Prüfung, `srcset`, Bildwähler im Editor
-- [ ] 4.2 Meta-Felder, Sitemap, robots.txt, Redirects, Search-Console-Tag
+- [x] 4.2 Meta-Felder, Sitemap, robots.txt, Redirects, Search-Console-Tag
 - [ ] 4.3 JSON-LD gültig, `llms.txt`, Answer-First-Hinweis
 - [ ] 4.4 Rollen je Route, TOTP mit RFC-Testvektoren, Aktivitätsprotokoll
 - [ ] 4.5 Tokens als CSS-Variablen, lokale Fonts, Datenvertrag v1

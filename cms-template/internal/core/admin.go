@@ -63,6 +63,10 @@ type AdminAssets interface {
 //	Bild = {url, alt, width, height, variants: [{url, width}]}
 //
 // Der Bild-Block bietet dann „Aus Mediathek wählen“ an (Media, Session 4.1).
+//
+// Für eigene Felder zur Seite (SEO, Session 4.2) enthält die Editor-Seite genau
+// ein Element [data-styrixa-panels] mit data-page-id (ID der Seite) und
+// data-csrf; Skripte hängen dort eigene Abschnitte an und speichern selbst.
 const ExtEditor = "editor"
 
 // AdminExtensions implementiert ein Modul, das Skripte an Erweiterungspunkte

@@ -56,6 +56,13 @@ type PublicView struct {
 	Body        template.HTML // fertig gerenderter, bereinigter Inhalt
 	Description string        // Kurzbeschreibung für <meta name="description">; leer = keine
 	Path        string        // kanonischer Pfad mit führendem „/“, z. B. „/leistungen/webdesign“
+
+	// Ab Session 4.2 (Metadaten und Hooks, siehe meta.go):
+	HeadTitle string        // ganzer Inhalt von <title>; leer = „Title – SiteTitle“
+	Canonical string        // absolute URL; leer = keine (Fehlerseiten, Vorschau, keine site.url)
+	NoIndex   bool          // Seite nicht indexieren
+	HeadHTML  template.HTML // Beiträge für stx:head (setzt der Kern)
+	FootHTML  template.HTML // Beiträge für stx:foot (setzt der Kern)
 }
 
 // PublicPage ist die Antwort einer PageSource.
@@ -97,6 +104,13 @@ type Public struct {
 	pages    map[string]*template.Template
 	sources  []PageSource
 	counters []HitCounter
+
+	// Session 4.2, siehe meta.go
+	heads      []PublicHead
+	foots      []PublicFoot
+	metas      []PageMeta
+	overriders []MetaOverrider
+	redirects  []RedirectSource
 }
 
 // NewPublic baut die Templates aus Kern-Standard und höchstens einem Theme.
@@ -146,6 +160,21 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		if hc, ok := m.(HitCounter); ok {
 			p.counters = append(p.counters, hc)
 		}
+		if h, ok := m.(PublicHead); ok {
+			p.heads = append(p.heads, h)
+		}
+		if f, ok := m.(PublicFoot); ok {
+			p.foots = append(p.foots, f)
+		}
+		if pm, ok := m.(PageMeta); ok {
+			p.metas = append(p.metas, pm)
+		}
+		if o, ok := m.(MetaOverrider); ok {
+			p.overriders = append(p.overriders, o)
+		}
+		if rs, ok := m.(RedirectSource); ok {
+			p.redirects = append(p.redirects, rs)
+		}
 	}
 	for _, name := range publicPages {
 		src, origin, err := pick(name)
@@ -158,6 +187,9 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		}
 		if _, err := t.New("content").Parse(src); err != nil {
 			return nil, fmt.Errorf("public: %s: %w", origin, err)
+		}
+		if _, err := t.New("stx").Parse(publicHooks); err != nil {
+			return nil, fmt.Errorf("public: Hooks: %w", err)
 		}
 		p.pages[name] = t
 	}
@@ -175,7 +207,7 @@ func (p *Public) home(w http.ResponseWriter, r *http.Request) {
 	if p.serveSource(w, r, "") {
 		return
 	}
-	if p.render(w, r, http.StatusOK, PublicHome, PublicView{}) {
+	if p.render(w, r, http.StatusOK, PublicHome, PublicView{Path: "/"}) {
 		p.countHit(r)
 	}
 }
@@ -210,6 +242,9 @@ func (p *Public) catchAll(w http.ResponseWriter, r *http.Request) {
 		p.serveSource(w, r, strings.TrimPrefix(r.URL.Path, "/")) {
 		return
 	}
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !isAdminPath(r.URL.Path) && p.serveRedirect(w, r) {
+		return
+	}
 	p.Error(w, r, http.StatusNotFound)
 }
 
@@ -236,6 +271,11 @@ func (p *Public) serveSource(w http.ResponseWriter, r *http.Request, path string
 				to += "?" + r.URL.RawQuery
 			}
 			http.Redirect(w, r, to, http.StatusMovedPermanently)
+			return true
+		}
+		if err := p.applyMeta(r.Context(), &page.View); err != nil {
+			slog.Error("public: Metadaten", "path", r.URL.Path, "err", err)
+			p.Error(w, r, http.StatusInternalServerError) // nie ohne „noindex“ ausliefern
 			return true
 		}
 		if p.render(w, r, http.StatusOK, PublicContent, page.View) {
@@ -282,6 +322,7 @@ func (p *Public) Preview(w http.ResponseWriter, r *http.Request, v PublicView) {
 	h := w.Header()
 	h.Set("X-Robots-Tag", "noindex, nofollow")
 	h.Set("Content-Security-Policy", previewCSP)
+	v.NoIndex = true
 	p.renderCache(w, r, http.StatusOK, PublicContent, v, "no-store")
 }
 
@@ -309,7 +350,11 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 		if ValidRegion(all[KeySiteRegion]) {
 			v.Lang = all[KeySiteRegion]
 		}
+		if status == http.StatusOK && !isAdminPath(r.URL.Path) {
+			v.Canonical = AbsoluteURL(all[KeySiteURL], v.Path)
+		}
 	}
+	p.hooks(ctx, &v)
 	var buf bytes.Buffer // erst komplett rendern: bei Fehlern eine saubere 500
 	if err := p.pages[name].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
 		slog.Error("public: Template", "template", name, "err", err)
@@ -333,9 +378,20 @@ func (p *Public) fail(w http.ResponseWriter, r *http.Request) {
 	writeHTML(w, r, http.StatusInternalServerError, "no-store", buf.Bytes())
 }
 
-// writeHTML schreibt eine HTML-Antwort. Bei 200 mit ETag (SHA-256 des Körpers,
-// gekürzt); passt If-None-Match, antwortet sie mit 304 ohne Körper.
+// writeHTML schreibt eine HTML-Antwort (siehe writeBody).
 func writeHTML(w http.ResponseWriter, r *http.Request, status int, cacheControl string, body []byte) {
+	writeBody(w, r, status, cacheControl, "text/html; charset=utf-8", body)
+}
+
+// ServeGenerated liefert einen pro Anfrage erzeugten Text (Sitemap, robots.txt)
+// mit ETag aus; passt If-None-Match, mit 304.
+func ServeGenerated(w http.ResponseWriter, r *http.Request, contentType string, body []byte) {
+	writeBody(w, r, http.StatusOK, "no-cache", contentType, body)
+}
+
+// writeBody schreibt eine Antwort. Bei 200 mit ETag (SHA-256 des Körpers,
+// gekürzt); passt If-None-Match, antwortet sie mit 304 ohne Körper.
+func writeBody(w http.ResponseWriter, r *http.Request, status int, cacheControl, contentType string, body []byte) {
 	h := w.Header()
 	h.Set("Cache-Control", cacheControl)
 	if status == http.StatusOK {
@@ -347,7 +403,7 @@ func writeHTML(w http.ResponseWriter, r *http.Request, status int, cacheControl 
 			return
 		}
 	}
-	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Type", contentType)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {

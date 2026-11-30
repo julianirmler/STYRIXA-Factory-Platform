@@ -1,0 +1,19 @@
+/* STYRIXA – Suchmaschinen (Session 4.2). Ergänzt admin.css. */
+.seo section { margin-top: 2rem; max-width: 48rem; }
+.seo section:first-of-type { margin-top: 0; }
+.seo h2, .seo-panel h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+.seo button[type="submit"]:not(.link) { margin-top: .75rem; }
+.seo textarea, .seo-pre { font: .9rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.seo-pre { padding: .75rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+.seo .label { font-weight: 600; margin: 1rem 0 .25rem; }
+.seo-scroll { overflow-x: auto; margin-top: 1rem; }
+.seo table { border-collapse: collapse; width: 100%; }
+.seo th, .seo td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.seo td code { overflow-wrap: anywhere; }
+.seo td form { margin: 0; }
+
+.seo-panel { max-width: 48rem; margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.seo-panel textarea, .seo-panel input[type="text"] { max-width: none; }
+.seo-panel__count { margin: .25rem 0 0; }
+.seo-panel label.check { display: flex; align-items: center; gap: .4rem; font-weight: 400; }
+.seo-panel__bar { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; }

@@ -1,10 +1,7 @@
 <!doctype html>
 <html lang="{{.Lang}}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-{{with .Description}}<meta name="description" content="{{.}}">
-{{end}}<title>{{with .Title}}{{.}} – {{end}}{{with .SiteTitle}}{{.}}{{else}}STYRIXA{{end}}</title>
+{{template "stx:head" .}}
 <style>
 body{font:17px/1.6 system-ui,sans-serif;margin:0;background:#fafafa;color:#1c1f24}
 header,main{max-width:42rem;margin:0 auto;padding:1.5rem}
@@ -19,5 +16,6 @@ h1{font-size:1.8rem;line-height:1.25}
 <main>
 {{template "content" .}}
 </main>
+{{template "stx:foot" .}}
 </body>
 </html>

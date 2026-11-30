@@ -27,10 +27,14 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 		mediaTmpl     = "../../internal/modules/media/templates/library.html"
 		pickerMarker  = "media-picker__head" // Bildwähler für den Editor
 		pickerJS      = "../../internal/modules/media/static/media-picker.js"
+		seoMarker     = `data-styrixa-template="seo-home"` // Session 4.2
+		seoTmpl       = "../../internal/modules/seo/templates/home.html"
+		panelMarker   = "seo-panel__count" // Feld „Suchmaschinen“ im Editor
+		panelJS       = "../../internal/modules/seo/static/seo-panel.js"
 		coreMarker    = "Dieser Bereich ist noch in Arbeit" // Kern-Template: immer enthalten
 	)
 	for tmpl, marker := range map[string]string{shopTmpl: shopMarker, contentTmpl: contentMarker, editorJS: editorMarker, dashTmpl: dashMarker,
-		mediaTmpl: mediaMarker, pickerJS: pickerMarker} {
+		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker} {
 		src, err := os.ReadFile(tmpl)
 		if err != nil || !bytes.Contains(src, []byte(marker)) {
 			t.Fatalf("Marker fehlt in %s (Test an das Template anpassen): %v", tmpl, err)
@@ -40,14 +44,15 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 	// Auch Pflichtmodule sind isoliert: ohne mod_content kein Content-Code.
 	const req = "mod_content mod_dashboard"
 	for _, tc := range []struct {
-		tags                             string
-		wantShop, wantContent, wantMedia bool
+		tags                                      string
+		wantShop, wantContent, wantMedia, wantSEO bool
 	}{
-		{"", false, false, false},
-		{req, false, true, false},
-		{req + " mod_media", false, true, true},
-		{req + " mod_media mod_shop", true, true, true},
-		{"mod_media mod_shop", true, false, true},
+		{"", false, false, false, false},
+		{req, false, true, false, false},
+		{req + " mod_media", false, true, true, false},
+		{req + " mod_media mod_shop", true, true, true, false},
+		{req + " mod_seo", false, true, false, true},
+		{"mod_media mod_shop", true, false, true, false},
 	} {
 		t.Run("tags="+tc.tags, func(t *testing.T) {
 			t.Parallel()
@@ -80,6 +85,11 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 			for _, mk := range []string{mediaMarker, pickerMarker} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantMedia {
 					t.Errorf("Media-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantMedia)
+				}
+			}
+			for _, mk := range []string{seoMarker, panelMarker} {
+				if got := bytes.Contains(b, []byte(mk)); got != tc.wantSEO {
+					t.Errorf("SEO-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantSEO)
 				}
 			}
 		})

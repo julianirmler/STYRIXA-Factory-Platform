@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -324,5 +325,131 @@ func TestPublicHitCounter(t *testing.T) {
 	want := []Hit{{Path: "/", UserAgent: "Browser/1"}, {Path: "/ueber-uns", UserAgent: "Browser/2"}}
 	if len(hits) != len(want) || hits[0] != want[0] || hits[1] != want[1] {
 		t.Errorf("gezählt: %+v, erwartet %+v", hits, want)
+	}
+}
+
+// metaModule liefert Seiten, Metadaten, Hooks und Weiterleitungen (Session 4.2).
+type metaModule struct {
+	pageModule
+	meta    map[string]Meta
+	metaErr error
+	hookErr error
+}
+
+func (m metaModule) PageMeta(_ context.Context, path string) (Meta, bool, error) {
+	x, ok := m.meta[path]
+	return x, ok, m.metaErr
+}
+
+func (m metaModule) OverrideMeta(_ context.Context, x Meta) (Meta, error) {
+	if x.ID == 2 {
+		x.NoIndex, x.HeadTitle = true, "Eigener <Titel>"
+	}
+	return x, nil
+}
+
+func (m metaModule) PublicHead(_ context.Context, v PublicView) (template.HTML, error) {
+	return template.HTML("<meta name=\"hook\" content=\"" + v.Path + "\">\n"), m.hookErr
+}
+
+func (m metaModule) PublicFoot(context.Context, PublicView) (template.HTML, error) {
+	return "<p>FUSS</p>", m.hookErr
+}
+
+func (m metaModule) Redirect(_ context.Context, path string) (string, bool, error) {
+	to, ok := map[string]string{"/r": "/ziel", "/ext": "https://x.example/", "/boese": "//evil.example",
+		"/boese2": "javascript:alert(1)", "/seite": "/nie"}[path]
+	return to, ok, nil
+}
+
+func TestPublicMetaHooksRedirects(t *testing.T) {
+	var asked []string
+	m := metaModule{pageModule: pageModule{themeModule: themeModule{id: "content"}, asked: &asked, pages: map[string]PublicPage{
+		"seite": {View: PublicView{Title: "Seite", Path: "/seite"}},
+		"zwei":  {View: PublicView{Title: "Zwei", Path: "/zwei"}},
+	}}, meta: map[string]Meta{"/seite": {ID: 1, Description: "Kurz"}, "/zwei": {ID: 2}}}
+	handler := func(m Module) (*Public, http.Handler) {
+		p, err := NewPublic(fakeSettings{KeySiteTitle: "Site", KeySiteURL: "https://example.at/"}, []Module{m})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux := http.NewServeMux()
+		p.Mount(mux)
+		return p, mux
+	}
+	p, h := handler(m)
+	for _, tc := range []struct {
+		path      string
+		code      int
+		loc       string
+		want, not []string
+	}{
+		{"/", 200, "", []string{`<link rel="canonical" href="https://example.at/">`, "FUSS"}, nil},
+		{"/seite", 200, "", []string{"<title>Seite – Site</title>", `name="description" content="Kurz"`,
+			`href="https://example.at/seite"`, `<meta name="hook" content="/seite">`, "<p>FUSS</p>"}, []string{"noindex"}},
+		{"/zwei", 200, "", []string{"<title>Eigener &lt;Titel&gt;</title>", `<meta name="robots" content="noindex">`, "<h1>Zwei</h1>"}, nil},
+		{"/nichts", 404, "", []string{"FUSS"}, []string{"canonical"}},
+		{"/r?a=1", 301, "/ziel?a=1", nil, nil},
+		{"/ext?a=1", 301, "https://x.example/", nil, nil},
+		{"/boese", 500, "", nil, []string{"evil"}},
+		{"/boese2", 500, "", nil, []string{"alert"}},
+	} {
+		w := serve(h, get(tc.path))
+		if w.Code != tc.code || w.Header().Get("Location") != tc.loc {
+			t.Errorf("%s: %d %q", tc.path, w.Code, w.Header().Get("Location"))
+		}
+		for _, s := range tc.want {
+			if !strings.Contains(w.Body.String(), s) {
+				t.Errorf("%s: %s fehlt\n%s", tc.path, s, w.Body)
+			}
+		}
+		for _, s := range tc.not {
+			if strings.Contains(w.Body.String(), s) {
+				t.Errorf("%s: %s unerwartet\n%s", tc.path, s, w.Body)
+			}
+		}
+	}
+	// Vorschau: nie indexierbar, keine kanonische Adresse.
+	w := httptest.NewRecorder()
+	p.Preview(w, get("/admin/x/preview"), PublicView{Title: "V", Path: "/seite"})
+	if b := w.Body.String(); !strings.Contains(b, `content="noindex"`) || strings.Contains(b, "canonical") {
+		t.Errorf("Vorschau\n%s", b)
+	}
+
+	// Ein fehlerhafter Beitrag fehlt nur; fehlende Metadaten (noindex!) sind ein 500.
+	m.hookErr = context.Canceled
+	_, h = handler(m)
+	if w := serve(h, get("/seite")); w.Code != 200 || strings.Contains(w.Body.String(), "FUSS") {
+		t.Errorf("Hook-Fehler: %d", w.Code)
+	}
+	m.metaErr = context.Canceled
+	_, h = handler(m)
+	if w := serve(h, get("/zwei")); w.Code != 500 {
+		t.Errorf("Meta-Fehler: %d", w.Code)
+	}
+
+	// Ein Theme mit eigenem Layout nutzt die Hooks, kann sie aber nicht ersetzen.
+	_, h = handler(metaModule{pageModule: pageModule{asked: &asked, themeModule: themeModule{id: "t", files: fstest.MapFS{
+		"layout.html": file(`{{define "stx:head"}}ERSETZT{{end}}<head>{{template "stx:head" .}}</head>{{template "content" .}}{{template "stx:foot" .}}`),
+	}}}})
+	if b := serve(h, get("/")).Body.String(); strings.Contains(b, "ERSETZT") || !strings.Contains(b, "<title>Site</title>") || !strings.Contains(b, "FUSS") {
+		t.Errorf("Theme-Hooks\n%s", b)
+	}
+}
+
+func TestAbsoluteURL(t *testing.T) {
+	for _, tc := range []struct{ site, path, want string }{
+		{"https://example.at", "/", "https://example.at/"},
+		{"https://example.at/", "/a b", "https://example.at/a%20b"},
+		{"http://example.at:8080/x?y", "/a", "http://example.at:8080/a"},
+		{"", "/", ""},
+		{"example.at", "/", ""},
+		{"javascript:alert(1)", "/", ""},
+		{"https://u:p@example.at", "/", ""},
+		{"https://example.at", "", ""},
+	} {
+		if got := AbsoluteURL(tc.site, tc.path); got != tc.want {
+			t.Errorf("AbsoluteURL(%q, %q) = %q, erwartet %q", tc.site, tc.path, got, tc.want)
+		}
 	}
 }

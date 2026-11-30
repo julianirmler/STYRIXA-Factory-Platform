@@ -1,0 +1,74 @@
+<div data-styrixa-template="seo-home" class="seo">
+{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+
+<section aria-labelledby="seo-sitemap-h">
+	<h2 id="seo-sitemap-h">Sitemap</h2>
+	{{if .Data.SitemapURL}}
+	<p>Adresse zum Einreichen: <a href="{{.Data.SitemapURL}}"><code>{{.Data.SitemapURL}}</code></a></p>
+	<p class="hint">Enthält alle veröffentlichten Seiten außer jenen mit „nicht indexieren“ und ist immer aktuell.</p>
+	{{else}}<p class="err">Für diese Website ist keine Adresse hinterlegt – ohne sie gibt es keine Sitemap und keine kanonischen Adressen.</p>{{end}}
+	{{with .Data.HostMismatch}}<p class="notice">Hinterlegt ist <code>{{$.Data.SiteURL}}</code>, aufgerufen wurde diese Seite unter <code>{{.}}</code>. Sitemap und kanonische Adressen verwenden die hinterlegte Adresse.</p>{{end}}
+</section>
+
+<section aria-labelledby="seo-google-h">
+	<h2 id="seo-google-h">Google Search Console</h2>
+	<form method="post" action="/admin/seo/google">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="seo-code">Bestätigungscode</label>
+		<input id="seo-code" name="code" value="{{.Data.Code}}" maxlength="100" pattern="[A-Za-z0-9_\-]{10,100}" title="Nur der Code: 10 bis 100 Buchstaben, Ziffern, - und _" spellcheck="false" autocomplete="off" aria-describedby="seo-code-hint">
+		<p class="hint" id="seo-code-hint">In der Search Console „HTML-Tag“ wählen und nur den Wert aus <code>content="…"</code> eintragen. Leer lassen entfernt das Tag. Es setzt keine Cookies und lädt nichts von Google.</p>
+		<button type="submit">Code speichern</button>
+	</form>
+	<p class="hint">Alternative ohne Code: in der Search Console eine „Domain“-Property anlegen und den angezeigten TXT-Eintrag beim Domain-Anbieter (DNS) hinterlegen. Danach unter „Sitemaps“ die Adresse oben einreichen.</p>
+</section>
+
+<section aria-labelledby="seo-redirects-h">
+	<h2 id="seo-redirects-h">Weiterleitungen (301)</h2>
+	<p class="hint">Für Adressen, die es nicht mehr gibt, z. B. von der alten Website. Umbenannte Seiten leiten automatisch weiter.</p>
+	<form method="post" action="/admin/seo/redirects">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="seo-from">Alte Adresse</label>
+		<input id="seo-from" name="from" value="{{.Data.From}}" maxlength="255" required placeholder="/alte-seite.html" spellcheck="false" autocomplete="off">
+		<label for="seo-to">Neues Ziel</label>
+		<input id="seo-to" name="to" value="{{.Data.To}}" maxlength="1000" required placeholder="/neue-seite oder https://…" spellcheck="false" autocomplete="off">
+		<button type="submit">Weiterleitung anlegen</button>
+	</form>
+	{{if .Data.Redirects}}
+	<div class="seo-scroll">
+	<table>
+		<thead><tr><th scope="col">Alte Adresse</th><th scope="col">Ziel</th><th scope="col">Aufrufe</th><th scope="col">Angelegt</th><th scope="col">Aktion</th></tr></thead>
+		<tbody>
+		{{- range .Data.Redirects}}
+			<tr>
+				<td><code>{{.From}}</code></td>
+				<td><code>{{.To}}</code></td>
+				<td>{{.Hits}}</td>
+				<td>{{.Created}}</td>
+				<td><form method="post" action="/admin/seo/redirects/delete">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<input type="hidden" name="from" value="{{.From}}">
+					<button type="submit" class="link" aria-label="Weiterleitung von {{.From}} löschen">Löschen</button>
+				</form></td>
+			</tr>
+		{{- end}}
+		</tbody>
+	</table>
+	</div>
+	{{else}}<p class="hint">Noch keine Weiterleitungen.</p>{{end}}
+</section>
+
+<section aria-labelledby="seo-robots-h">
+	<h2 id="seo-robots-h">robots.txt</h2>
+	{{if .Data.BlocksAll}}<p class="notice">Achtung: Die Zusatzzeilen sperren Suchmaschinen von der ganzen Website aus („Disallow: /“).</p>{{end}}
+	<form method="post" action="/admin/seo/robots">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="seo-robots">Zusatzzeilen</label>
+		<textarea id="seo-robots" name="robots" rows="6" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="User-agent: GPTBot&#10;Disallow: /">{{.Data.Robots}}</textarea>
+		<p class="hint">Zeilen vor einem neuen „User-agent“ gelten für alle Suchmaschinen.</p>
+		<button type="submit">Zusatzzeilen speichern</button>
+	</form>
+	<p class="label">Aktuelle <a href="/robots.txt">robots.txt</a></p>
+	<pre class="seo-pre">{{.Data.RobotsFull}}</pre>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "seo/seo.css"}}">
