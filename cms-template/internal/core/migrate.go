@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"encoding/hex"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // CoreID ist die Modul-ID, unter der der Kern seine eigenen Migrationen
@@ -203,8 +205,37 @@ func plan(all []migration, applied map[string]map[int]appliedMigration) ([]migra
 	return pending, nil
 }
 
+// MarkerForeignKeysOff als erste Zeile einer Migration schaltet für ihre
+// Transaktion die Fremdschlüssel ab. Nötig, um eine Tabelle neu aufzubauen
+// (z. B. für einen geänderten CHECK) – sonst löscht DROP TABLE abhängige Zeilen
+// per ON DELETE CASCADE. Vor dem Commit prüft PRAGMA foreign_key_check, dass
+// alle Bezüge noch stimmen (Verfahren nach sqlite.org/lang_altertable.html).
+const MarkerForeignKeysOff = "-- styrixa:foreign-keys-off"
+
 func apply(ctx context.Context, db *sql.DB, m migration) (err error) {
-	tx, err := db.BeginTx(ctx, nil) // BEGIN IMMEDIATE (DSN): serialisiert parallele Prozesse
+	// Eigene Verbindung: Das Pragma gilt pro Verbindung und wirkt nur außerhalb
+	// einer Transaktion.
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("migrate %s/%s: %w", m.module, m.name, err)
+	}
+	defer conn.Close()
+	fkOff := strings.HasPrefix(m.sql, MarkerForeignKeysOff+"\n") || strings.HasPrefix(m.sql, MarkerForeignKeysOff+"\r\n")
+	if fkOff {
+		if _, err = conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+			return fmt.Errorf("migrate %s/%s: %w", m.module, m.name, err)
+		}
+		defer func() {
+			if _, e := conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA foreign_keys = ON`); e != nil {
+				// Verbindung nicht zurück in den Pool geben: Sie liefe sonst ohne Fremdschlüssel.
+				_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+				if err == nil {
+					err = fmt.Errorf("migrate %s/%s: %w", m.module, m.name, e)
+				}
+			}
+		}()
+	}
+	tx, err := conn.BeginTx(ctx, nil) // BEGIN IMMEDIATE (DSN): serialisiert parallele Prozesse
 	if err != nil {
 		return fmt.Errorf("migrate %s/%s: %w", m.module, m.name, err)
 	}
@@ -228,10 +259,35 @@ func apply(ctx context.Context, db *sql.DB, m migration) (err error) {
 	if _, err = tx.ExecContext(ctx, m.sql); err != nil {
 		return fmt.Errorf("migrate %s/%s: %w", m.module, m.name, err)
 	}
+	if fkOff {
+		if err = foreignKeyCheck(ctx, tx); err != nil {
+			return fmt.Errorf("migrate %s/%s: %w", m.module, m.name, err)
+		}
+	}
 	if _, err = tx.ExecContext(ctx,
 		`INSERT INTO schema_migrations (module, version, name, checksum) VALUES (?, ?, ?, ?)`,
 		m.module, m.version, m.name, m.checksum); err != nil {
 		return fmt.Errorf("migrate %s/%s: %w", m.module, m.name, err)
 	}
 	return tx.Commit()
+}
+
+// foreignKeyCheck meldet einen Fehler, wenn eine Zeile auf einen fehlenden
+// Eintrag verweist.
+func foreignKeyCheck(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `PRAGMA foreign_key_check`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		var table, parent string
+		var rowid sql.NullInt64
+		var fkid int
+		if err := rows.Scan(&table, &rowid, &parent, &fkid); err != nil {
+			return err
+		}
+		return fmt.Errorf("Fremdschlüssel verletzt: %s (Zeile %d) → %s", table, rowid.Int64, parent)
+	}
+	return rows.Err()
 }

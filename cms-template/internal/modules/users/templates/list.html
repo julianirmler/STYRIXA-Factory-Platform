@@ -1,0 +1,74 @@
+<div data-styrixa-template="users-list" class="users">
+{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+{{with .Data.Notice}}<p class="notice" role="status">{{.}}{{with $.Data.Link}}<br><code class="users-link">{{.}}</code>{{end}}</p>{{end}}
+
+<section aria-labelledby="users-invite-h">
+	<h2 id="users-invite-h">Benutzer einladen</h2>
+	<form method="post" action="/admin/users">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="invite-email">E-Mail</label>
+		<input id="invite-email" name="email" type="email" value="{{.Data.Email}}" maxlength="254" required autocomplete="off">
+		<label for="invite-role">Rolle</label>
+		<select id="invite-role" name="role">
+			{{- $sel := .Data.Role}}
+			{{- range .Data.Roles}}
+			<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Label}}</option>
+			{{- end}}
+		</select>
+		<p class="hint">Die Person bekommt einen Link (7 Tage gültig), mit dem sie ihr Passwort selbst festlegt. Administratoren müssen danach die Zwei-Faktor-Anmeldung einrichten.</p>
+		<button type="submit">Einladen</button>
+	</form>
+	<details class="hint">
+		<summary>Was dürfen die Rollen?</summary>
+		<ul>
+			<li><strong>Administrator:</strong> alles, auch Einstellungen, Benutzer und HTML-Inhalte.</li>
+			<li><strong>Redakteur:</strong> alle Seiten bearbeiten und veröffentlichen, Medien verwalten.</li>
+			<li><strong>Autor:</strong> eigene Seiten anlegen und bearbeiten, Bilder hochladen – nicht veröffentlichen.</li>
+			<li><strong>Kunde:</strong> kein Zugang zum Verwaltungsbereich (Kundenkonto im Shop).</li>
+		</ul>
+	</details>
+</section>
+
+<section aria-labelledby="users-list-h">
+	<h2 id="users-list-h">Konten</h2>
+	<p><a href="/admin/users/aktivitaet">Aktivitätsprotokoll ansehen</a></p>
+	<table>
+		<thead><tr><th scope="col">E-Mail</th><th scope="col">Rolle</th><th scope="col">2FA</th><th scope="col">Letzte Anmeldung</th><th scope="col">Aktionen</th></tr></thead>
+		<tbody>
+		{{- range .Data.Users}}
+		<tr>
+			<td>{{.Email}}{{if .Self}} <span class="hint">(du)</span>{{end}}</td>
+			<td>{{if .Self}}{{.RoleLabel}}{{else}}
+				<form method="post" action="/admin/users/{{.ID}}/role" class="users-inline">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<label class="users-sr" for="role-{{.ID}}">Rolle von {{.Email}}</label>
+					<select id="role-{{.ID}}" name="role">
+						{{- $r := .Role}}
+						{{- range $.Data.Roles}}
+						<option value="{{.ID}}"{{if eq .ID $r}} selected{{end}}>{{.Label}}</option>
+						{{- end}}
+					</select>
+					<button type="submit">Ändern</button>
+				</form>{{end}}</td>
+			<td>{{if .TwoFA}}aktiv{{else}}–{{end}}</td>
+			<td>{{with .LastLogin}}{{.}}{{else}}<span class="hint">noch nie</span>{{end}}</td>
+			<td>{{if .Self}}<a href="/admin/konto/2fa">Eigenes Konto</a>{{else}}
+				<form method="post" action="/admin/users/{{.ID}}/invite" class="users-inline">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<button type="submit" class="link">Neuer Passwort-Link</button>
+				</form>
+				{{if .TwoFA}}<form method="post" action="/admin/users/{{.ID}}/2fa-reset" class="users-inline">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<button type="submit" class="link">2FA zurücksetzen</button>
+				</form>{{end}}
+				<form method="post" action="/admin/users/{{.ID}}/delete" class="users-inline">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<button type="submit" class="link users-danger">Löschen</button>
+				</form>{{end}}</td>
+		</tr>
+		{{- end}}
+		</tbody>
+	</table>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "users/users.css"}}">

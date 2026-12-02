@@ -57,15 +57,16 @@ type page struct {
 	IsHome    bool
 	PubRev    int64 // 0 = nicht veröffentlicht
 	UpdatedAt int64
+	OwnerID   int64 // Ersteller (Rolle Autor: nur eigene Seiten); 0 = unbekannt
 }
 
-const pageCols = `id, IFNULL(parent_id, 0), slug, path, title, status, is_home, IFNULL(published_revision_id, 0), updated_at`
+const pageCols = `id, IFNULL(parent_id, 0), slug, path, title, status, is_home, IFNULL(published_revision_id, 0), updated_at, IFNULL(owner_id, 0)`
 
 type scanner interface{ Scan(...any) error }
 
 func scanPage(row scanner) (page, error) {
 	var p page
-	err := row.Scan(&p.ID, &p.ParentID, &p.Slug, &p.Path, &p.Title, &p.Status, &p.IsHome, &p.PubRev, &p.UpdatedAt)
+	err := row.Scan(&p.ID, &p.ParentID, &p.Slug, &p.Path, &p.Title, &p.Status, &p.IsHome, &p.PubRev, &p.UpdatedAt, &p.OwnerID)
 	return p, err
 }
 
@@ -182,12 +183,15 @@ func (s *store) create(ctx context.Context, title string, parentID, author int64
 		return 0, badInput(msgPathTooLong)
 	}
 	now := s.unix()
-	var parent any
+	var parent, owner any
 	if parentID != 0 {
 		parent = parentID
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO content_pages (parent_id, slug, path, title, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, parent, slug, path, title, now, now)
+	if author != 0 {
+		owner = author
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO content_pages (parent_id, slug, path, title, created_at, updated_at, owner_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, parent, slug, path, title, now, now, owner)
 	if err != nil {
 		return 0, err
 	}

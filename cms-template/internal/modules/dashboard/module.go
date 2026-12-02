@@ -58,8 +58,8 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	if d.DB != nil {
 		m.st = &store{db: d.DB}
 	}
-	mux.HandleFunc("GET /admin", m.home)
-	mux.HandleFunc("GET /admin/{$}", m.home)
+	mux.Handle("GET /admin", core.RequireRole(core.RoleAuthor, m.home))
+	mux.Handle("GET /admin/{$}", core.RequireRole(core.RoleAuthor, m.home))
 }
 
 // CountHit implementiert core.HitCounter.

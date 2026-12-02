@@ -34,6 +34,18 @@ button{margin-top:1.5rem;padding:.6rem 1.2rem;font:inherit;font-weight:600;borde
 <p class="hint"><a href="/admin/passwort-vergessen">Passwort vergessen?</a></p>
 {{template "foot"}}{{end}}
 
+{{define "code"}}{{template "head"}}
+<h1>Bestätigungscode</h1>
+<form method="post" action="/admin/login/code" novalidate>
+	<label for="code">Code aus der Authenticator-App</label>
+	<input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>
+	<p class="hint">Kein Zugriff auf die App? Einen der Wiederherstellungscodes eingeben.</p>
+	{{with .Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+	<button type="submit">Bestätigen</button>
+</form>
+<p class="hint"><a href="/admin/login">Zurück zur Anmeldung</a></p>
+{{template "foot"}}{{end}}
+
 {{define "forgot"}}{{template "head"}}
 <h1>Passwort vergessen</h1>
 <p>Wir schicken dir einen Link, mit dem du ein neues Passwort festlegen kannst.</p>

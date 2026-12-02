@@ -125,6 +125,98 @@ func TestMigrateIdempotent(t *testing.T) {
 	}
 }
 
+// Session 4.4: Neuaufbau einer Tabelle mit abhängigen Zeilen (ON DELETE CASCADE)
+// – ohne den Marker würden die Kinder gelöscht.
+func TestMigrateForeignKeysOff(t *testing.T) {
+	ctx := context.Background()
+	files := map[string]string{
+		"001_init.sql": `CREATE TABLE p (id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('a')));
+CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER NOT NULL REFERENCES p(id) ON DELETE CASCADE);
+INSERT INTO p VALUES (1, 'a'); INSERT INTO c VALUES (10, 1);`,
+		"002_rebuild.sql": MarkerForeignKeysOff + `
+CREATE TABLE p_new (id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('a', 'b')));
+INSERT INTO p_new SELECT * FROM p;
+DROP TABLE p;
+ALTER TABLE p_new RENAME TO p;`,
+	}
+	db := openTestDB(t, t.TempDir())
+	db.SetMaxOpenConns(1) // dieselbe Verbindung muss danach wieder Fremdschlüssel prüfen
+	if err := Migrate(ctx, db, []Module{testModule{id: "fk", fs: mapFS(files)}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, db, `SELECT count(*) FROM c`); n != 1 {
+		t.Fatalf("abhängige Zeile verloren (%d)", n)
+	}
+	if _, err := db.Exec(`INSERT INTO p VALUES (2, 'b')`); err != nil {
+		t.Fatalf("neuer CHECK greift nicht: %v", err)
+	}
+	if n := countRows(t, db, `PRAGMA foreign_keys`); n != 1 {
+		t.Fatal("Fremdschlüssel nach der Migration nicht wieder an")
+	}
+	if _, err := db.Exec(`DELETE FROM p WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, db, `SELECT count(*) FROM c`); n != 0 {
+		t.Fatal("ON DELETE CASCADE nach dem Neuaufbau wirkungslos")
+	}
+
+	// Verletzte Bezüge → Rollback
+	bad := map[string]string{
+		"001_init.sql": files["001_init.sql"],
+		"002_bad.sql":  MarkerForeignKeysOff + "\nDELETE FROM p;",
+	}
+	db2 := openTestDB(t, t.TempDir())
+	if err := Migrate(ctx, db2, []Module{testModule{id: "fk", fs: mapFS(bad)}}); err == nil || !strings.Contains(err.Error(), "Fremdschlüssel") {
+		t.Fatalf("Verletzung nicht erkannt: %v", err)
+	}
+	if n := countRows(t, db2, `SELECT count(*) FROM p`); n != 1 {
+		t.Fatal("fehlgeschlagene Migration nicht zurückgerollt")
+	}
+}
+
+// Rollen-Migration des Kerns: Sessions überleben den Neuaufbau von core_users.
+func TestCoreRolesMigrationKeepsSessions(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t, t.TempDir())
+	all, err := loadMigrations(CoreID, coreMigrationsFS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before []migration
+	for _, m := range all {
+		if m.version < 5 {
+			before = append(before, m)
+		}
+	}
+	if _, err := db.Exec(schemaMigrationsDDL); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range before {
+		if err := apply(ctx, db, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`INSERT INTO core_users (id, email, password_hash, role) VALUES (1, 'a@b.at', 'x', 'editor');
+		INSERT INTO core_sessions VALUES ('h', 1, 0, 0, 9, 'c')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := Migrate(ctx, db, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, db, `SELECT count(*) FROM core_sessions`); n != 1 {
+		t.Fatal("Session beim Neuaufbau gelöscht")
+	}
+	if n := countRows(t, db, `SELECT count(*) FROM core_users WHERE role = 'editor'`); n != 1 {
+		t.Fatal("Rolle nicht übernommen")
+	}
+	if _, err := db.Exec(`UPDATE core_users SET role = 'author'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE core_users SET role = 'chef'`); err == nil {
+		t.Fatal("unbekannte Rolle angenommen")
+	}
+}
+
 func TestMigrateFailedMigrationRollsBack(t *testing.T) {
 	db := openTestDB(t, t.TempDir())
 	bad := testModule{id: "alpha", fs: mapFS(map[string]string{

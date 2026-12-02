@@ -1,0 +1,14 @@
+/* Users (Session 4.4) */
+.users table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+.users th, .users td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.users-inline { display: inline-flex; gap: .4rem; align-items: center; margin: 0 .6rem .2rem 0; }
+.users-inline label { margin: 0; }
+.users-inline select { width: auto; }
+.users-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.users-danger { color: var(--danger); }
+.users-link, .users-secret { word-break: break-all; }
+.users-secret { font-size: 1.1rem; letter-spacing: .05em; }
+.users-qr { margin: .75rem 0; }
+.users-qr svg { width: 15rem; max-width: 100%; height: auto; display: block; }
+.users-codes { columns: 2; list-style: none; padding: 0; font-size: 1.1rem; }
+.users-steps li { margin-bottom: 1rem; }

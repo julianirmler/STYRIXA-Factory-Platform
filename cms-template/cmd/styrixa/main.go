@@ -159,7 +159,7 @@ func newHandler(db *sql.DB, dataDir string, mods []core.Module) (http.Handler, *
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", core.Health(db, mods))
 	installer.Mount(mux)
-	auth := &core.Auth{DB: db, Settings: settings, Mail: core.SMTPMailer{Settings: settings}}
+	auth := &core.Auth{DB: db, Settings: settings, Mail: core.SMTPMailer{Settings: settings}, Mods: mods}
 	auth.Mount(mux)
 	admin, err := core.NewAdmin(db, settings, mods)
 	if err != nil {

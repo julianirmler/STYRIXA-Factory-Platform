@@ -192,7 +192,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 		}
 	}
 
-	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Role: RoleEditor, Order: 0},
+	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Role: RoleAuthor, Order: 0},
 		{Label: "Website", Path: PathSite, Icon: "globe", Order: 90}}
 	for _, m := range mods {
 		a.nav = append(a.nav, m.AdminNav()...)
@@ -371,8 +371,8 @@ func (a *Admin) extensionURLs(point string) ([]ExtAsset, error) {
 // Mount registriert Startseite und statische Dateien.
 func (a *Admin) Mount(mux *http.ServeMux) {
 	if a.home == "" {
-		mux.HandleFunc("GET /admin", a.dashboard)
-		mux.HandleFunc("GET /admin/{$}", a.dashboard)
+		mux.Handle("GET /admin", RequireRole(RoleAuthor, a.dashboard))
+		mux.Handle("GET /admin/{$}", RequireRole(RoleAuthor, a.dashboard))
 	}
 	mux.HandleFunc("GET "+PathSite, a.siteAdmin(a.site))
 	mux.HandleFunc("POST "+PathSite, a.siteAdmin(a.saveSite))
@@ -452,7 +452,7 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 		v.StyleNonce = newNonce()
 		csp = adminCSPWithStyleNonce(v.StyleNonce)
 	}
-	if id, ok := CurrentUser(ctx); ok {
+	if id, ok := CurrentUser(ctx); ok && a.db != nil { // db = nil nur in Tests
 		if err := a.db.QueryRowContext(ctx, `SELECT email FROM core_users WHERE id = ?`, id).Scan(&v.Email); err != nil {
 			slog.Error("admin: Benutzer nicht lesbar", "err", err)
 			http.Error(w, msgInternal, http.StatusInternalServerError)
@@ -467,10 +467,10 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 	if v.SiteTitle == "" {
 		v.SiteTitle = "STYRIXA"
 	}
-	editor := CurrentRole(ctx) == RoleEditor
+	role := CurrentRole(ctx)
 	for _, n := range a.nav {
-		if editor && n.Role != RoleEditor {
-			continue // Mindestrolle Admin (leer) – für Editoren unsichtbar
+		if !RoleAtLeast(role, n.Role) {
+			continue // Mindestrolle nicht erreicht (leer = Admin)
 		}
 		active := r.URL.Path == n.Path || (n.Path != "/admin" && strings.HasPrefix(r.URL.Path, n.Path+"/"))
 		v.Nav = append(v.Nav, adminNavView{NavItem: n, Active: active})

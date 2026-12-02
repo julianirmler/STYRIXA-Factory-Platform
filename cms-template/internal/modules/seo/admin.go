@@ -213,7 +213,7 @@ func (m *module) editorPage(w http.ResponseWriter, r *http.Request) (p core.Page
 		jsonError(w, http.StatusServiceUnavailable, "Diese Funktion ist noch nicht verfügbar.")
 		return p, false
 	}
-	if role := core.CurrentRole(ctx); role != core.RoleAdmin && role != core.RoleEditor {
+	if !core.HasRole(ctx, core.RoleEditor) {
 		jsonError(w, http.StatusForbidden, "Dafür fehlt die Berechtigung.")
 		return p, false
 	}

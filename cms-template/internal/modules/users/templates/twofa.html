@@ -1,0 +1,57 @@
+<div data-styrixa-template="users-twofa" class="users">
+{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+{{with .Data.Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+
+{{if .Data.Codes}}
+<section aria-labelledby="twofa-codes-h" class="notice">
+	<h2 id="twofa-codes-h">Wiederherstellungscodes</h2>
+	<p>Jetzt ausdrucken oder sicher ablegen – sie werden <strong>nur dieses eine Mal</strong> angezeigt. Jeder Code ersetzt einmal den Code aus der App, falls das Handy verloren geht.</p>
+	<ul class="users-codes">{{range .Data.Codes}}<li><code>{{.}}</code></li>{{end}}</ul>
+</section>
+{{end}}
+
+{{if .Data.Enabled}}
+<p>Die Zwei-Faktor-Anmeldung ist <strong>aktiv</strong>. Bei jeder Anmeldung fragt das CMS nach dem Code aus der Authenticator-App.</p>
+<p>Unbenutzte Wiederherstellungscodes: {{.Data.CodesLeft}}{{if lt .Data.CodesLeft 3}} – bitte neue erzeugen.{{end}}</p>
+
+<form method="post" action="/admin/konto/2fa/codes">
+	<input type="hidden" name="csrf" value="{{.CSRF}}">
+	<label for="codes-code">Aktueller Code aus der App</label>
+	<input id="codes-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
+	<button type="submit">Neue Wiederherstellungscodes erzeugen</button>
+</form>
+
+{{if .Data.Admin}}<p class="hint">Für Administratoren ist die Zwei-Faktor-Anmeldung Pflicht. Bei Verlust des Handys kann ein anderer Administrator sie zurücksetzen.</p>
+{{else}}
+<form method="post" action="/admin/konto/2fa/aus">
+	<input type="hidden" name="csrf" value="{{.CSRF}}">
+	<label for="off-code">Aktueller Code aus der App</label>
+	<input id="off-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
+	<button type="submit">Zwei-Faktor-Anmeldung abschalten</button>
+</form>
+{{end}}
+
+{{else}}
+{{if .Data.Forced}}<p class="notice" role="status">Für Administratoren ist die Zwei-Faktor-Anmeldung Pflicht. Bitte jetzt einrichten – danach geht es weiter.</p>{{end}}
+<ol class="users-steps">
+	<li>Eine Authenticator-App öffnen (z. B. Aegis, 2FAS, Google oder Microsoft Authenticator) und ein neues Konto hinzufügen.</li>
+	<li>Diesen QR-Code scannen{{if not .Data.QR}} (zu lang – bitte den Schlüssel abtippen){{end}}:
+		{{with .Data.QR}}<div class="users-qr">{{.}}</div>{{end}}
+		<details><summary>Kein Scannen möglich?</summary>
+			<p>Schlüssel zum Abtippen (zeitbasiert, 6 Stellen, 30 Sekunden):<br><code class="users-secret">{{.Data.Secret}}</code></p>
+			<p>Oder diese Adresse kopieren:<br><code class="users-link">{{.Data.URI}}</code></p>
+		</details>
+	</li>
+	<li>Den 6-stelligen Code aus der App eingeben:
+		<form method="post" action="/admin/konto/2fa">
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<label for="setup-code">Code</label>
+			<input id="setup-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required autofocus>
+			<button type="submit">Einrichten</button>
+		</form>
+	</li>
+</ol>
+<p class="hint">Der Schlüssel gilt 15 Minuten; danach diese Seite neu laden.</p>
+{{end}}
+</div>
+<link rel="stylesheet" href="{{asset "users/users.css"}}">

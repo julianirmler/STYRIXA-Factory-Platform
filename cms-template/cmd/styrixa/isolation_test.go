@@ -33,10 +33,15 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 		panelJS       = "../../internal/modules/seo/static/seo-panel.js"
 		geoMarker     = "Answer First" // Hinweis im Editor (Session 4.3)
 		geoJS         = "../../internal/modules/seo/static/geo-hint.js"
+		usersMarker   = `data-styrixa-template="users-list"` // Session 4.4
+		usersTmpl     = "../../internal/modules/users/templates/list.html"
+		twofaMarker   = "Authenticator-App öffnen" // 2FA-Einrichtung
+		twofaTmpl     = "../../internal/modules/users/templates/twofa.html"
 		coreMarker    = "Dieser Bereich ist noch in Arbeit" // Kern-Template: immer enthalten
 	)
 	for tmpl, marker := range map[string]string{shopTmpl: shopMarker, contentTmpl: contentMarker, editorJS: editorMarker, dashTmpl: dashMarker,
-		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker, geoJS: geoMarker} {
+		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker, geoJS: geoMarker,
+		usersTmpl: usersMarker, twofaTmpl: twofaMarker} {
 		src, err := os.ReadFile(tmpl)
 		if err != nil || !bytes.Contains(src, []byte(marker)) {
 			t.Fatalf("Marker fehlt in %s (Test an das Template anpassen): %v", tmpl, err)
@@ -46,15 +51,16 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 	// Auch Pflichtmodule sind isoliert: ohne mod_content kein Content-Code.
 	const req = "mod_content mod_dashboard"
 	for _, tc := range []struct {
-		tags                                      string
-		wantShop, wantContent, wantMedia, wantSEO bool
+		tags                                                 string
+		wantShop, wantContent, wantMedia, wantSEO, wantUsers bool
 	}{
-		{"", false, false, false, false},
-		{req, false, true, false, false},
-		{req + " mod_media", false, true, true, false},
-		{req + " mod_media mod_shop", true, true, true, false},
-		{req + " mod_seo", false, true, false, true},
-		{"mod_media mod_shop", true, false, true, false},
+		{"", false, false, false, false, false},
+		{req, false, true, false, false, false},
+		{req + " mod_media", false, true, true, false, false},
+		{req + " mod_media mod_shop", true, true, true, false, false},
+		{req + " mod_seo", false, true, false, true, false},
+		{req + " mod_users", false, true, false, false, true},
+		{"mod_media mod_shop", true, false, true, false, false},
 	} {
 		t.Run("tags="+tc.tags, func(t *testing.T) {
 			t.Parallel()
@@ -92,6 +98,11 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 			for _, mk := range []string{seoMarker, panelMarker, geoMarker} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantSEO {
 					t.Errorf("SEO-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantSEO)
+				}
+			}
+			for _, mk := range []string{usersMarker, twofaMarker} {
+				if got := bytes.Contains(b, []byte(mk)); got != tc.wantUsers {
+					t.Errorf("Users-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantUsers)
 				}
 			}
 		})

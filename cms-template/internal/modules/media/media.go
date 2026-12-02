@@ -59,15 +59,18 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	if d.DB != nil {
 		m.st = &store{db: d.DB, dir: filepath.Join(d.DataDir, "media"), now: time.Now}
 	}
-	mux.HandleFunc("GET /admin/media", m.library)
-	mux.HandleFunc("GET /admin/media/{$}", m.library)
-	mux.HandleFunc("GET /admin/media/api", m.api)
-	mux.HandleFunc("POST /admin/media/upload", m.upload)
-	mux.HandleFunc("POST /admin/media/folders", m.createFolder)
-	mux.HandleFunc("POST /admin/media/folders/{id}/rename", m.renameFolder)
-	mux.HandleFunc("POST /admin/media/folders/{id}/delete", m.deleteFolder)
-	mux.HandleFunc("GET /admin/media/files/{id}", m.fileDetail)
-	mux.HandleFunc("POST /admin/media/files/{id}", m.updateFile)
+	// Mindestrollen (Session 4.4): Autoren nur Bildwähler (api) und Hochladen
+	// im Editor, Mediathek ab Redakteur, Löschen nur Admins (Standard).
+	editor := func(h http.HandlerFunc) http.Handler { return core.RequireRole(core.RoleEditor, h) }
+	mux.Handle("GET /admin/media", editor(m.library))
+	mux.Handle("GET /admin/media/{$}", editor(m.library))
+	mux.Handle("GET /admin/media/api", core.RequireRole(core.RoleAuthor, m.api))
+	mux.Handle("POST /admin/media/upload", core.RequireRole(core.RoleAuthor, m.upload))
+	mux.Handle("POST /admin/media/folders", editor(m.createFolder))
+	mux.Handle("POST /admin/media/folders/{id}/rename", editor(m.renameFolder))
+	mux.Handle("POST /admin/media/folders/{id}/delete", editor(m.deleteFolder))
+	mux.Handle("GET /admin/media/files/{id}", editor(m.fileDetail))
+	mux.Handle("POST /admin/media/files/{id}", editor(m.updateFile))
 	mux.HandleFunc("POST /admin/media/files/{id}/delete", m.deleteFile)
 	mux.HandleFunc("GET /media/{file}", m.serve)
 }

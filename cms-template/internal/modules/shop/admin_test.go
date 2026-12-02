@@ -24,7 +24,8 @@ func TestAdminPlaceholderInLayout(t *testing.T) {
 		{"POST", "/admin/shop/products", "Produkt anlegen"},
 	} {
 		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		mux.ServeHTTP(w, r.WithContext(core.WithUser(r.Context(), 1, core.RoleAdmin))) // Navigation nach Rolle
 		b := w.Body.String()
 		if w.Code != 200 || !strings.Contains(b, tc.want) || !strings.Contains(b, `data-styrixa-template="shop-admin-placeholder"`) {
 			t.Errorf("%s %s: %d\n%s", tc.method, tc.path, w.Code, b)

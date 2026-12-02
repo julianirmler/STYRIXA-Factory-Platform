@@ -52,7 +52,7 @@ func (*module) Assets() fs.FS {
 }
 
 func (*module) AdminNav() []core.NavItem {
-	return []core.NavItem{{Label: "Seiten", Path: "/admin/content", Icon: "file-text", Role: core.RoleEditor, Order: 10}}
+	return []core.NavItem{{Label: "Seiten", Path: "/admin/content", Icon: "file-text", Role: core.RoleAuthor, Order: 10}}
 }
 
 func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
@@ -60,18 +60,22 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	if d.DB != nil {
 		m.st = &store{db: d.DB}
 	}
-	mux.HandleFunc("GET /admin/content", m.list)
-	mux.HandleFunc("GET /admin/content/{$}", m.list)
-	mux.HandleFunc("POST /admin/content/pages", m.create)
-	mux.HandleFunc("GET /admin/content/pages/{id}", m.edit)
-	mux.HandleFunc("POST /admin/content/pages/{id}/draft", m.draft)
-	mux.HandleFunc("POST /admin/content/pages/{id}/settings", m.saveSettings)
-	mux.HandleFunc("POST /admin/content/pages/{id}/publish", m.action((*store).publish))
-	mux.HandleFunc("POST /admin/content/pages/{id}/unpublish", m.action((*store).unpublish))
-	mux.HandleFunc("POST /admin/content/pages/{id}/delete", m.remove)
-	mux.HandleFunc("GET /admin/content/pages/{id}/preview", m.preview)
-	mux.HandleFunc("POST /admin/content/pages/{id}/format", m.switchFormat)
-	mux.HandleFunc("POST /admin/content/pages/{id}/revisions/{rev}/restore", m.restore)
+	// Mindestrollen (Session 4.4): Autoren nur eigene Seiten (m.pageID),
+	// Veröffentlichen und Löschen ab Redakteur.
+	author := func(h http.HandlerFunc) http.Handler { return core.RequireRole(core.RoleAuthor, h) }
+	editor := func(h http.HandlerFunc) http.Handler { return core.RequireRole(core.RoleEditor, h) }
+	mux.Handle("GET /admin/content", author(m.list))
+	mux.Handle("GET /admin/content/{$}", author(m.list))
+	mux.Handle("POST /admin/content/pages", author(m.create))
+	mux.Handle("GET /admin/content/pages/{id}", author(m.edit))
+	mux.Handle("POST /admin/content/pages/{id}/draft", author(m.draft))
+	mux.Handle("POST /admin/content/pages/{id}/settings", author(m.saveSettings))
+	mux.Handle("POST /admin/content/pages/{id}/publish", editor(m.action((*store).publish)))
+	mux.Handle("POST /admin/content/pages/{id}/unpublish", editor(m.action((*store).unpublish)))
+	mux.Handle("POST /admin/content/pages/{id}/delete", editor(m.remove))
+	mux.Handle("GET /admin/content/pages/{id}/preview", author(m.preview))
+	mux.Handle("POST /admin/content/pages/{id}/format", author(m.switchFormat))
+	mux.Handle("POST /admin/content/pages/{id}/revisions/{rev}/restore", author(m.restore))
 	// Öffentliche Seiten liefert der Kern über PageSource (PublicPage).
 }
 

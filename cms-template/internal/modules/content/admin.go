@@ -17,7 +17,10 @@ import (
 // JSON, Veröffentlichen, Zurückziehen, Löschen; Block-Editor seit 3.2.
 // Login und CSRF prüft der Kern (Auth.Require) für alles unter /admin/*.
 
-const msgInternal = "Interner Fehler – bitte später erneut versuchen."
+const (
+	msgInternal   = "Interner Fehler – bitte später erneut versuchen."
+	msgAuthorMove = "Veröffentlichte Seiten kann nur die Redaktion verschieben oder umbenennen."
+)
 
 type pageRow struct {
 	ID                  int64
@@ -36,18 +39,20 @@ type option struct {
 }
 
 type listView struct {
-	Pages   []pageRow
-	Parents []option
-	Error   string
-	Title   string // Formularwert nach Fehler
+	Pages      []pageRow
+	Parents    []option
+	Error      string
+	Title      string // Formularwert nach Fehler
+	CanPublish bool   // Redakteur oder Admin (Autoren: nur eigene Entwürfe)
 }
 
 type editView struct {
-	Page      pageRow
-	Parents   []option
-	Error     string
-	Editor    editorView
-	Revisions []revRow
+	Page       pageRow
+	Parents    []option
+	Error      string
+	Editor     editorView
+	Revisions  []revRow
+	CanPublish bool // Veröffentlichen, Zurückziehen, Löschen, Startseite (ab Redakteur)
 }
 
 // revRow ist eine Zeile der Revisionsliste.
@@ -102,9 +107,33 @@ func (m *module) ready(w http.ResponseWriter) bool {
 	return true
 }
 
-func pageID(r *http.Request) (int64, bool) {
+// pageID liest {id}. Autoren (Session 4.4) erreichen nur eigene Seiten –
+// fremde behandelt der Server, als gäbe es sie nicht (404).
+func (m *module) pageID(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	return id, err == nil && id > 0
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	if core.HasRole(r.Context(), core.RoleEditor) {
+		return id, true
+	}
+	p, err := m.st.page(r.Context(), id)
+	if err != nil {
+		if !errors.Is(err, errNotFound) {
+			slog.Error("content: Seite", "err", err)
+		}
+		return 0, false
+	}
+	return id, m.mayEdit(r.Context(), p)
+}
+
+// mayEdit: Redakteure und Admins alle Seiten, Autoren nur eigene.
+func (m *module) mayEdit(ctx context.Context, p page) bool {
+	if core.HasRole(ctx, core.RoleEditor) {
+		return true
+	}
+	uid, ok := core.CurrentUser(ctx)
+	return ok && core.HasRole(ctx, core.RoleAuthor) && p.OwnerID != 0 && p.OwnerID == uid
 }
 
 // status ordnet einen Fehler einem HTTP-Status und einer Kundenmeldung zu.
@@ -125,6 +154,19 @@ func status(err error) (int, string) {
 	return http.StatusInternalServerError, msgInternal
 }
 
+// ownOnly filtert für Autoren auf eigene Seiten (Liste und Elternseiten).
+func (m *module) ownOnly(ctx context.Context, ps []page) ([]page, []option) {
+	var out []page
+	var opts []option
+	for _, p := range ps {
+		if m.mayEdit(ctx, p) {
+			out = append(out, p)
+			opts = append(opts, option{ID: p.ID, Path: "/" + p.Path})
+		}
+	}
+	return out, opts
+}
+
 func (m *module) allPages(r *http.Request) ([]page, []option, error) {
 	ps, err := m.st.pages(r.Context())
 	if err != nil {
@@ -142,10 +184,14 @@ func (m *module) renderList(w http.ResponseWriter, r *http.Request, code int, v 
 	if err != nil {
 		code, v.Error = status(err)
 	}
+	if !core.HasRole(r.Context(), core.RoleEditor) {
+		ps, opts = m.ownOnly(r.Context(), ps)
+	}
 	for _, p := range ps {
 		v.Pages = append(v.Pages, row(p))
 	}
 	v.Parents = opts
+	v.CanPublish = core.HasRole(r.Context(), core.RoleEditor)
 	m.d.Admin.Render(w, r, code, core.AdminPage{Title: "Seiten", Template: "content/list.html", Data: v})
 }
 
@@ -161,6 +207,12 @@ func (m *module) create(w http.ResponseWriter, r *http.Request) {
 	}
 	parent, _ := strconv.ParseInt(r.PostFormValue("parent_id"), 10, 64)
 	author, _ := core.CurrentUser(r.Context())
+	if parent != 0 && !core.HasRole(r.Context(), core.RoleEditor) {
+		if pp, err := m.st.page(r.Context(), parent); err != nil || !m.mayEdit(r.Context(), pp) {
+			m.renderList(w, r, http.StatusBadRequest, listView{Error: msgParentNotFound, Title: r.PostFormValue("title")})
+			return
+		}
+	}
 	id, err := m.st.create(r.Context(), r.PostFormValue("title"), parent, author)
 	if err != nil {
 		code, msg := status(err)
@@ -177,9 +229,12 @@ func (m *module) renderEdit(w http.ResponseWriter, r *http.Request, id int64, co
 		m.renderList(w, r, code, listView{Error: msg})
 		return
 	}
-	_, opts, err := m.allPages(r)
+	ps, opts, err := m.allPages(r)
 	if err != nil {
 		code, msg = status(err)
+	}
+	if !core.HasRole(r.Context(), core.RoleEditor) {
+		_, opts = m.ownOnly(r.Context(), ps)
 	}
 	// Als Elternseite wählbar: alles außer der Seite selbst und ihren Unterseiten.
 	parents := opts[:0:0]
@@ -212,7 +267,8 @@ func (m *module) renderEdit(w http.ResponseWriter, r *http.Request, id int64, co
 			CanRestore: admin || rv.Format != FormatHTML})
 	}
 	m.d.Admin.Render(w, r, code, core.AdminPage{Title: "Seite · " + p.Title, Template: "content/page.html",
-		Data: editView{Page: row(p), Parents: parents, Error: msg, Editor: ev, Revisions: rows}, StyleNonce: true})
+		Data: editView{Page: row(p), Parents: parents, Error: msg, Editor: ev, Revisions: rows,
+			CanPublish: core.HasRole(r.Context(), core.RoleEditor)}, StyleNonce: true})
 }
 
 func pageURL(id int64) string { return "/admin/content/pages/" + strconv.FormatInt(id, 10) }
@@ -221,7 +277,7 @@ func (m *module) edit(w http.ResponseWriter, r *http.Request) {
 	if !m.ready(w) {
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -233,13 +289,36 @@ func (m *module) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !m.ready(w) {
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	parent, _ := strconv.ParseInt(r.PostFormValue("parent_id"), 10, 64)
-	err := m.st.settings(r.Context(), id, r.PostFormValue("slug"), parent, r.PostFormValue("home") == "1")
+	home := r.PostFormValue("home") == "1"
+	if !core.HasRole(r.Context(), core.RoleEditor) {
+		// Autoren: Startseite bleibt, wie sie ist; veröffentlichte Seiten
+		// verschiebt nur die Redaktion (sonst änderte ein Autor Live-Adressen).
+		p, err := m.st.page(r.Context(), id)
+		if err != nil {
+			code, msg := status(err)
+			m.renderList(w, r, code, listView{Error: msg})
+			return
+		}
+		home = p.IsHome
+		if p.Status == statusPublished && (r.PostFormValue("slug") != p.Slug || parent != p.ParentID) {
+			m.renderEdit(w, r, id, http.StatusForbidden, msgAuthorMove)
+			return
+		}
+		if parent != 0 && parent != p.ParentID {
+			pp, err := m.st.page(r.Context(), parent)
+			if err != nil || !m.mayEdit(r.Context(), pp) {
+				m.renderEdit(w, r, id, http.StatusBadRequest, msgParentNotFound)
+				return
+			}
+		}
+	}
+	err := m.st.settings(r.Context(), id, r.PostFormValue("slug"), parent, home)
 	if err != nil {
 		code, msg := status(err)
 		m.renderEdit(w, r, id, code, msg)
@@ -254,7 +333,7 @@ func (m *module) action(fn func(*store, context.Context, int64) error) http.Hand
 		if !m.ready(w) {
 			return
 		}
-		id, ok := pageID(r)
+		id, ok := m.pageID(r)
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -272,7 +351,7 @@ func (m *module) remove(w http.ResponseWriter, r *http.Request) {
 	if !m.ready(w) {
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -310,7 +389,7 @@ func (m *module) draft(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Diese Funktion ist noch nicht verfügbar."})
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": msgPageNotFound})
 		return
@@ -380,7 +459,7 @@ func (m *module) preview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Die Vorschau ist noch nicht verfügbar.", http.StatusServiceUnavailable)
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -440,7 +519,7 @@ func (m *module) restore(w http.ResponseWriter, r *http.Request) {
 	if !m.ready(w) {
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	revID, err := strconv.ParseInt(r.PathValue("rev"), 10, 64)
 	if !ok || err != nil || revID <= 0 {
 		http.NotFound(w, r)
@@ -461,7 +540,7 @@ func (m *module) switchFormat(w http.ResponseWriter, r *http.Request) {
 	if !m.ready(w) {
 		return
 	}
-	id, ok := pageID(r)
+	id, ok := m.pageID(r)
 	if !ok {
 		http.NotFound(w, r)
 		return

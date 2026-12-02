@@ -23,10 +23,15 @@ func (fakeAdminModule) Migrations() fs.FS     { return nil }
 func (m fakeAdminModule) AdminNav() []NavItem { return m.nav }
 func (m fakeAdminModule) Templates() fs.FS    { return m.files }
 func (m fakeAdminModule) Mount(mux *http.ServeMux, d Deps) {
-	mux.HandleFunc("GET /admin/"+m.id+"/liste", func(w http.ResponseWriter, r *http.Request) {
+	liste := func(w http.ResponseWriter, r *http.Request) {
 		d.Admin.Render(w, r, http.StatusOK, AdminPage{Title: "Liste", Template: m.id + "/pages/liste.html",
 			Data: map[string]string{"Name": `<script>alert(1)</script>`}})
-	})
+	}
+	if len(m.nav) > 0 && m.nav[0].Role != "" {
+		mux.Handle("GET /admin/"+m.id+"/liste", RequireRole(m.nav[0].Role, liste))
+	} else {
+		mux.HandleFunc("GET /admin/"+m.id+"/liste", liste)
+	}
 	mux.HandleFunc("GET /admin/"+m.id+"/kaputt", func(w http.ResponseWriter, r *http.Request) {
 		d.Admin.Render(w, r, http.StatusOK, AdminPage{Title: "X", Template: m.id + "/gibtsnicht.html"})
 	})

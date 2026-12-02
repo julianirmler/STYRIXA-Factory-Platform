@@ -1,0 +1,26 @@
+<div data-styrixa-template="users-activity" class="users">
+<p class="hint">An- und Abmeldungen sowie Änderungen an Konten und Rollen. Ohne IP-Adressen; Einträge werden nach {{.Data.Days}} Tagen gelöscht.</p>
+<form method="get" action="/admin/users/aktivitaet" class="users-inline">
+	<label for="act-user">Konto</label>
+	<select id="act-user" name="user">
+		<option value="0">alle</option>
+		{{- $sel := .Data.UserID}}
+		{{- range .Data.Users}}
+		<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Email}}</option>
+		{{- end}}
+	</select>
+	<button type="submit">Anzeigen</button>
+</form>
+{{if .Data.Rows}}
+<table>
+	<thead><tr><th scope="col">Zeit</th><th scope="col">Konto</th><th scope="col">Ereignis</th><th scope="col">Betrifft</th></tr></thead>
+	<tbody>
+	{{- range .Data.Rows}}
+	<tr><td>{{.At}}</td><td>{{.Who}}</td><td>{{.Action}}</td><td>{{.Target}}</td></tr>
+	{{- end}}
+	</tbody>
+</table>
+{{else}}<p>Noch keine Einträge.</p>{{end}}
+<p><a href="/admin/users">Zurück zu den Benutzern</a></p>
+</div>
+<link rel="stylesheet" href="{{asset "users/users.css"}}">

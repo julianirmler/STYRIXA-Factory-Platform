@@ -65,6 +65,7 @@ type Auth struct {
 	Mail       Mailer           // nil = kein Reset-Versand
 	BcryptCost int              // 0 = 12; Tests setzen bcrypt.MinCost
 	Now        func() time.Time // nil = time.Now; Tests verschieben die Zeit
+	Mods       []Module         // für SecondFactor und ActivityLogger (Session 4.4)
 }
 
 func (a *Auth) now() time.Time {
@@ -130,12 +131,6 @@ type session struct {
 	hash   string
 }
 
-// Rollen der Admin-Konten (core_users.role).
-const (
-	RoleAdmin  = "admin"  // alles, inkl. Raw-HTML
-	RoleEditor = "editor" // Inhalte bearbeiten, kein Raw-HTML
-)
-
 // WithUser hängt einen angemeldeten Benutzer an ctx – so, wie es Require tut.
 // Für Tests von Modul-Handlern; im Betrieb setzt nur Require die Session.
 func WithUser(ctx context.Context, userID int64, role string) context.Context {
@@ -184,6 +179,8 @@ func (a *Auth) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+PathForgot, a.forgot)
 	mux.HandleFunc("GET "+PathReset, a.resetForm)
 	mux.HandleFunc("POST "+PathReset, a.reset)
+	mux.HandleFunc("GET "+PathLoginCode, a.codeForm)
+	mux.HandleFunc("POST "+PathLoginCode, a.code)
 }
 
 func isAdminPath(p string) bool { return p == "/admin" || strings.HasPrefix(p, "/admin/") }
@@ -191,13 +188,18 @@ func isAdminPath(p string) bool { return p == "/admin" || strings.HasPrefix(p, "
 // isPublicAdminPath: Login-Seiten und die statischen Dateien der Admin-Shell
 // (htmx, CSS – nichts Geheimes, darf öffentlich gecacht werden).
 func isPublicAdminPath(p string) bool {
-	return p == PathLogin || p == PathForgot || p == PathReset || strings.HasPrefix(p, pathAdminStatic)
+	return p == PathLogin || p == PathLoginCode || p == PathForgot || p == PathReset || strings.HasPrefix(p, pathAdminStatic)
 }
 
 // Require umschließt /admin/*: ohne gültige Session → Login; bei Nicht-GET
 // zusätzlich das CSRF-Token der Session (Formularfeld oder Header).
 // Andere Pfade reicht es unverändert durch.
+//
+// Ist next ein *http.ServeMux, setzt Require die Mindestrolle der Route durch
+// (RequireRole, Standard Admin – Session 4.4). Kundenkonten kommen nie durch;
+// Admins ohne zweiten Faktor nur auf dessen Einrichtungsseite.
 func (a *Auth) Require(next http.Handler) http.Handler {
+	mux, _ := next.(*http.ServeMux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isAdminPath(r.URL.Path) || isPublicAdminPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
@@ -224,6 +226,32 @@ func (a *Auth) Require(next http.Handler) http.Handler {
 		}
 		if !safeMethod(r.Method) && !csrfOK(r, s.CSRF) {
 			http.Error(w, msgBadCSRF, http.StatusForbidden)
+			return
+		}
+		if !hasAdminAccess(s.Role) && r.URL.Path != PathLogout {
+			http.Error(w, "Dieses Konto hat keinen Zugang zum Admin-Bereich.", http.StatusForbidden)
+			return
+		}
+		if mux != nil && r.URL.Path != PathLogout && !RoleAtLeast(s.Role, minRole(mux, r)) {
+			http.Error(w, msgForbidden, http.StatusForbidden)
+			return
+		}
+		setup, need, err := a.needsSetup(r, s)
+		if err != nil {
+			slog.Error("auth: zweiter Faktor nicht lesbar", "err", err)
+			http.Error(w, msgInternal, http.StatusInternalServerError)
+			return
+		}
+		if need {
+			switch {
+			case r.Header.Get("HX-Request") == "true":
+				w.Header().Set("HX-Redirect", setup)
+				http.Error(w, msgSetup2FAFirst, http.StatusForbidden)
+			case safeMethod(r.Method):
+				http.Redirect(w, r, setup, http.StatusSeeOther)
+			default:
+				http.Error(w, msgSetup2FAFirst, http.StatusForbidden)
+			}
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionCtxKey{}, s)))
@@ -329,7 +357,8 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 
 	var userID int64
 	var hash []byte
-	err = a.DB.QueryRowContext(ctx, `SELECT id, password_hash FROM core_users WHERE email = ?`, email).Scan(&userID, &hash)
+	var role string
+	err = a.DB.QueryRowContext(ctx, `SELECT id, password_hash, role FROM core_users WHERE email = ?`, email).Scan(&userID, &hash, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		userID, hash = 0, dummyHash(bcryptCost(a.BcryptCost))
 	} else if err != nil {
@@ -340,7 +369,9 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if len(password) > maxPasswordBytes {
 		password = "" // bcrypt lehnt > 72 Bytes ab; trotzdem rechnen (gleiche Zeit)
 	}
-	ok := bcrypt.CompareHashAndPassword(hash, []byte(password)) == nil && userID != 0
+	// Kundenkonten (Phase 5) melden sich hier nie an – gleiche Antwort wie bei
+	// falschem Passwort, damit nichts über das Konto verraten wird.
+	ok := bcrypt.CompareHashAndPassword(hash, []byte(password)) == nil && userID != 0 && hasAdminAccess(role)
 	if !ok {
 		a.render(w, http.StatusUnauthorized, "login", authPage{Email: email, Error: msgBadLogin})
 		return
@@ -353,16 +384,26 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.DB.ExecContext(ctx, `DELETE FROM core_login_attempts WHERE rowid = ?`, ipRow); err != nil {
 		slog.Warn("auth: Fehlversuch nicht gelöscht", "err", err)
 	}
-	// Session-Fixation: immer ein neues Token, ein mitgebrachtes wird verworfen.
-	token, err := a.newSession(ctx, r, userID)
-	if err != nil {
-		slog.Error("auth: Session nicht anlegbar", "err", err)
-		http.Error(w, msgInternal, http.StatusInternalServerError)
-		return
+	if sf := secondFactor(a.Mods); sf != nil {
+		on, err := sf.TwoFactorEnabled(ctx, userID)
+		if err != nil {
+			slog.Error("auth: zweiter Faktor nicht lesbar", "err", err)
+			http.Error(w, msgInternal, http.StatusInternalServerError)
+			return
+		}
+		if on {
+			token, err := a.startPending(ctx, userID)
+			if err != nil {
+				slog.Error("auth: ausstehende Anmeldung", "err", err)
+				http.Error(w, msgInternal, http.StatusInternalServerError)
+				return
+			}
+			a.setPendingCookie(w, r, token, int(pendingTTL/time.Second))
+			http.Redirect(w, r, PathLoginCode, http.StatusSeeOther)
+			return
+		}
 	}
-	a.setCookie(w, r, token, int(sessionMax/time.Second))
-	slog.Info("auth: Login", "user", userID)
-	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+	a.finishLogin(w, r, userID)
 }
 
 // reserveAttempt prüft das Limit und zählt den Versuch atomar. Liefert die
@@ -420,6 +461,7 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, msgInternal, http.StatusInternalServerError)
 			return
 		}
+		LogActivity(r.Context(), a.Mods, s.UserID, ActLogout, "")
 	}
 	a.setCookie(w, r, "", -1)
 	http.Redirect(w, r, PathLogin, http.StatusSeeOther)
@@ -589,7 +631,8 @@ func (a *Auth) reset(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, msgInternal, http.StatusInternalServerError)
 		return
 	}
-	switch err := a.redeemReset(ctx, token, string(hash)); {
+	userID, err := a.redeemReset(ctx, token, string(hash))
+	switch {
 	case errors.Is(err, errResetInvalid):
 		a.render(w, http.StatusNotFound, "reset-invalid", authPage{})
 		return
@@ -600,17 +643,18 @@ func (a *Auth) reset(w http.ResponseWriter, r *http.Request) {
 	}
 	a.setCookie(w, r, "", -1)
 	slog.Info("auth: Passwort per Reset geändert")
+	LogActivity(ctx, a.Mods, userID, ActPasswordReset, "")
 	a.render(w, http.StatusOK, "reset-done", authPage{})
 }
 
 // redeemReset verbraucht das Token und setzt das Passwort in einer Transaktion.
-func (a *Auth) redeemReset(ctx context.Context, token, hash string) error {
+func (a *Auth) redeemReset(ctx context.Context, token, hash string) (int64, error) {
 	if token == "" {
-		return errResetInvalid
+		return 0, errResetInvalid
 	}
 	tx, err := a.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer tx.Rollback()
 	now := a.now().Unix()
@@ -619,15 +663,15 @@ func (a *Auth) redeemReset(ctx context.Context, token, hash string) error {
 		`UPDATE core_password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING user_id`,
 		now, hashToken(token), now).Scan(&userID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return errResetInvalid
+		return 0, errResetInvalid
 	}
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if err := setPasswordTx(ctx, tx, userID, hash); err != nil {
-		return err
+		return 0, err
 	}
-	return tx.Commit()
+	return userID, tx.Commit()
 }
 
 func (a *Auth) render(w http.ResponseWriter, status int, name string, p authPage) {

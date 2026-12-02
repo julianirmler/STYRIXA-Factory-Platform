@@ -79,7 +79,9 @@
 				return {};
 			}).then(function (j) {
 				if (!res.ok) {
-					throw new Error(j.error || "Die Angaben konnten nicht übertragen werden (" + res.status + ").");
+					var e = new Error(j.error || "Die Angaben konnten nicht übertragen werden (" + res.status + ").");
+					e.status = res.status;
+					throw e;
 				}
 				return j;
 			});
@@ -149,6 +151,10 @@
 		saved = state();
 		loaded = true;
 	}, function (err) {
+		if (err.status === 403) {
+			panel.remove(); // Autoren: Suchmaschinen-Angaben pflegt die Redaktion (Session 4.4)
+			return;
+		}
 		say(err.message, true);
 	});
 })();

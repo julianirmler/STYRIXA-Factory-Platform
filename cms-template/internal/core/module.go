@@ -16,7 +16,7 @@ type NavItem struct {
 	Label string
 	Path  string
 	Icon  string // lucide-Name, z. B. "shopping-cart"
-	Role  string // Mindestrolle: RoleEditor = auch Editoren; leer = nur Admins
+	Role  string // Mindestrolle (RoleAuthor, RoleEditor); leer = nur Admins. Nur Anzeige – die Route braucht RequireRole.
 	Order int
 }
 

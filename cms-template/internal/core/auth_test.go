@@ -66,7 +66,7 @@ func newAuthEnv(t *testing.T, mods ...Module) *authEnv {
 	e := &authEnv{db: db, mail: &fakeMailer{}, now: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)}
 	e.user, _ = res.LastInsertId()
 	e.a = &Auth{DB: db, Settings: st, Mail: e.mail, BcryptCost: bcrypt.MinCost,
-		Now: func() time.Time { e.mutex.Lock(); defer e.mutex.Unlock(); return e.now }}
+		Now: func() time.Time { e.mutex.Lock(); defer e.mutex.Unlock(); return e.now }, Mods: mods}
 	mux := http.NewServeMux()
 	e.a.Mount(mux)
 	admin, err := NewAdmin(db, st, mods)

@@ -333,6 +333,7 @@ func cleanupJob(ctx context.Context, d Deps) error {
 		{`DELETE FROM core_sessions WHERE expires_at <= ? OR last_seen <= ?`, []any{now, now - int64(sessionIdle/time.Second)}},
 		{`DELETE FROM core_password_resets WHERE expires_at <= ? OR used_at IS NOT NULL`, []any{now}},
 		{`DELETE FROM core_login_attempts WHERE at <= ?`, []any{now - int64(attemptWindow/time.Second)}},
+		{`DELETE FROM core_login_pending WHERE expires_at <= ?`, []any{now}},
 	}
 	var errs []error
 	for _, s := range stmts {

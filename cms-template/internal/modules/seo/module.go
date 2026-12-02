@@ -76,8 +76,10 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("POST /admin/seo/robots", m.adminOnly(m.saveRobots))
 	mux.HandleFunc("POST /admin/seo/redirects", m.adminOnly(m.addRedirect))
 	mux.HandleFunc("POST /admin/seo/redirects/delete", m.adminOnly(m.deleteRedirect))
-	mux.HandleFunc("GET /admin/seo/pages/{id}", m.pageMeta)
-	mux.HandleFunc("POST /admin/seo/pages/{id}", m.savePageMeta)
+	// Feld „Suchmaschinen“ im Editor ab Redakteur; alles andere nur Admins
+	// (Standard des Kerns, adminOnly prüft zusätzlich).
+	mux.Handle("GET /admin/seo/pages/{id}", core.RequireRole(core.RoleEditor, m.pageMeta))
+	mux.Handle("POST /admin/seo/pages/{id}", core.RequireRole(core.RoleEditor, m.savePageMeta))
 	mux.HandleFunc("GET /sitemap.xml", m.sitemap)
 	mux.HandleFunc("GET /robots.txt", m.robots)
 	mux.HandleFunc("POST /admin/seo/org", m.adminOnly(m.saveOrg))
