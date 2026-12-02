@@ -128,7 +128,7 @@ Vorhanden – benutzen, nicht neu bauen:
 
 **Abnahme:** wie im Umsetzungsplan.
 - Banner und Einstellungen über `PublicFoot` (Vanilla-JS-Datei aus `mod_seo`, ausgeliefert unter `/seo/consent.<hash>.js`, kein Inline-Skript). Der Link „Cookie-Einstellungen“ kommt aus `stx:foot`, damit jedes Theme ihn hat.
-- Öffentliche CSP: bisher gibt es keine – in dieser Session für öffentliche Seiten einführen (`script-src 'self'` + Google-Domains nur bei aktiver Mess-ID). Vorher prüfen, dass Raw-Blöcke mit Inline-Skripten dadurch nicht unbemerkt brechen (Hinweis im Admin) – **vor der Session klären**.
+- Öffentliche CSP: bisher gibt es keine – in dieser Session für öffentliche Seiten einführen (`script-src 'self'` + Google-Domains nur bei aktiver Mess-ID). **Entschieden 02.12.2026:** CSP für **alle** öffentlichen Seiten, unabhängig von GA. Inline-Skripte in Raw-Blöcken laufen danach nicht mehr – der Editor weist beim Speichern darauf hin (Hinweis, kein Blockieren). Das `<style>` der Design-Tokens (4.5) braucht `style-src 'self' 'unsafe-inline'` oder einen Hash/Nonce; JSON-LD (`application/ld+json`) ist nicht betroffen.
 - Test ohne Browser: Antwort-HTML ohne Einwilligung enthält keine Google-URL außer in der Datei, die erst nach Klick lädt; JS-Logik mit `node --test` (Cookie setzen, Widerruf löscht `_ga*`).
 
 ## Session 4.6 – Themes: ZIP-Upload, Prüfung, Aktivierung, Rollback 🟣 empfohlen
@@ -167,4 +167,4 @@ Vorhanden – benutzen, nicht neu bauen:
 - ~~4.4: QR-Code für 2FA~~ **Entschieden 30.11.2026:** eigener QR-Encoder (siehe 4.4).
 - ~~4.5: Woher kommt `.Menu`?~~ **Entschieden 02.12.2026:** automatisch aus der Seitenhierarchie (oberste Ebene in Anlage-Reihenfolge, eine Ebene Unterseiten, ohne Startseite).
 - ~~4.5: `.Site.Legal`~~ **Entschieden 02.12.2026:** freie Links im Design-Admin bis 5.1. Logo-Format: PNG (Transparenz), `.CSRF` bis Phase 5 leer.
-- 4.7: Öffentliche CSP für alle Seiten einführen (bricht Inline-Skripte in Raw-Blöcken) oder nur bei aktivem GA?
+- ~~4.7: Öffentliche CSP für alle Seiten oder nur bei aktivem GA?~~ **Entschieden 02.12.2026:** für alle Seiten (Hinweis im Editor bei Inline-Skripten in Raw-Blöcken).
