@@ -168,10 +168,7 @@ func smapsSummary(pid, bin string) string {
 			continue
 		}
 		if strings.Contains(fields[0], "-") && len(fields) >= 5 { // Kopfzeile einer Abbildung
-			name := ""
-			if len(fields) >= 6 {
-				name = fields[5]
-			}
+			name := strings.Join(fields[5:], " ")
 			perm := fields[1][:3]
 			switch {
 			case name == bin:
