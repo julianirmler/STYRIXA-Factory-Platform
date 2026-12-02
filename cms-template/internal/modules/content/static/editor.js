@@ -313,6 +313,10 @@
 			},
 			read: function () {
 				return editor.save().then(function (out) {
+					// Vertrag core.ExtEditor: aktuelle Blocktypen für Skripte anderer Module.
+					document.dispatchEvent(new CustomEvent("styrixa:editor-blocks", {
+						detail: { types: out.blocks.map(function (b) { return b.type; }) }
+					}));
 					return { format: "blocks", body: out, key: out.blocks }; // ohne „time“ – ändert sich bei jedem save()
 				});
 			}

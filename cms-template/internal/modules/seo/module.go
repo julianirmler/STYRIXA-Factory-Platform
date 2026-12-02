@@ -1,8 +1,8 @@
 // Package seo ist Modul 04 (mod_seo): Meta-Felder je Seite, Sitemap,
-// robots.txt, eigene 301-Weiterleitungen und Bestätigung für die Google Search
-// Console. Es wird nur über cmd/styrixa/mod_seo.go (//go:build mod_seo)
+// robots.txt, eigene 301-Weiterleitungen, Bestätigung für die Google Search
+// Console (4.2) sowie GEO: JSON-LD, llms.txt und Answer-First-Hinweis (4.3). Es wird nur über cmd/styrixa/mod_seo.go (//go:build mod_seo)
 // importiert. Seiten kennt es nur über Kern-Schnittstellen (core.PageMeta,
-// core.SitemapSource, core.PageLister).
+// core.SitemapSource, core.PageLister, core.StructuredData).
 package seo
 
 import (
@@ -57,7 +57,7 @@ func (*module) Assets() fs.FS {
 
 // AdminExtensions: Feld „Suchmaschinen“ im Seiten-Editor (core.ExtEditor).
 func (*module) AdminExtensions() map[string][]string {
-	return map[string][]string{core.ExtEditor: {"seo-panel.js", "seo.css"}}
+	return map[string][]string{core.ExtEditor: {"seo-panel.js", "geo-hint.js", "seo.css"}}
 }
 
 // Nur für Admins (Role leer); die Meta-Felder im Editor dürfen auch Editoren.
@@ -80,24 +80,34 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("POST /admin/seo/pages/{id}", m.savePageMeta)
 	mux.HandleFunc("GET /sitemap.xml", m.sitemap)
 	mux.HandleFunc("GET /robots.txt", m.robots)
+	mux.HandleFunc("POST /admin/seo/org", m.adminOnly(m.saveOrg))
+	mux.HandleFunc("GET "+llmsPath, m.llms)
 }
 
 var verificationTag = template.Must(template.New("google").Parse(
 	`<meta name="google-site-verification" content="{{.}}">` + "\n"))
 
 // PublicHead implementiert core.PublicHead: Bestätigung für die Search
-// Console – nur mit hinterlegtem, gültigem Code und nur auf echten Seiten.
+// Console – nur mit hinterlegtem, gültigem Code – und JSON-LD (geo.go), beides
+// nur auf echten Seiten.
 func (m *module) PublicHead(ctx context.Context, v core.PublicView) (template.HTML, error) {
 	if m.d.Settings == nil || v.Status != http.StatusOK {
 		return "", nil
 	}
-	code, err := m.d.Settings.Get(ctx, keyGoogleVerification)
-	if err != nil || !validVerification(code) {
+	all, err := m.d.Settings.GetAll(ctx)
+	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	if err := verificationTag.Execute(&b, code); err != nil {
-		return "", err
+	if code := all[keyGoogleVerification]; validVerification(code) {
+		if err := verificationTag.Execute(&b, code); err != nil {
+			return "", err
+		}
+	}
+	// JSON-LD nur auf indexierbaren Seiten (auch nicht in der Vorschau, die
+	// immer „noindex“ ist – sie zeigte sonst die Daten der veröffentlichten Fassung).
+	if !v.NoIndex {
+		m.headLD(ctx, v, all, &b)
 	}
 	return template.HTML(b.String()), nil
 }

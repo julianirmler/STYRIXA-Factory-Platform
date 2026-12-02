@@ -177,7 +177,10 @@ func TestCheckTo(t *testing.T) {
 // ---------- Handler ----------
 
 // pages steht für ein beliebiges Seitenmodul (kein Import von content).
-type pages struct{ list []fakePage }
+type pages struct {
+	list []fakePage
+	faq  map[int64][]core.QA // für StructuredData (geo_test.go)
+}
 
 type fakePage struct {
 	id        int64

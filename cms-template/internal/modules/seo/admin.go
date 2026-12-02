@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
 )
@@ -40,6 +41,13 @@ type homeView struct {
 	BlocksAll    bool
 	Redirects    []redirectRow
 	From, To     string // Formularwerte nach Fehler
+
+	// GEO (Session 4.3)
+	Org      orgData
+	OrgTypes []struct{ ID, Label string }
+	Hours    string // Öffnungszeiten, eine je Zeile
+	GISA     string // aus der Installation, nur bei de-AT
+	LLMSURL  string
 }
 
 // render zeigt die Seite; edit überschreibt Formularwerte nach einem Fehler.
@@ -63,6 +71,15 @@ func (m *module) render(w http.ResponseWriter, r *http.Request, status int, errM
 	v.Robots = all[keyRobotsExtra]
 	v.RobotsFull = robotsTxt(v.Robots, v.SiteURL)
 	v.BlocksAll = robotsBlocksAll(v.Robots)
+	v.Org, v.OrgTypes = loadOrg(all[keyOrg]), orgTypes
+	if v.Org.Country == "" {
+		v.Org.Country = strings.ToUpper(strings.TrimPrefix(all[core.KeySiteRegion], "de-"))
+	}
+	v.Hours = strings.Join(v.Org.Hours, "\n")
+	if all[core.KeySiteRegion] == "de-AT" && validGISA(all[core.KeySiteGISA]) {
+		v.GISA = all[core.KeySiteGISA]
+	}
+	v.LLMSURL = llmsPath
 	if edit != nil {
 		edit(&v)
 	}
@@ -112,6 +129,23 @@ func (m *module) saveRobots(w http.ResponseWriter, r *http.Request) {
 		err = m.d.Settings.Set(r.Context(), keyRobotsExtra, extra)
 	}
 	m.done(w, r, err, func(v *homeView) { v.Robots = in })
+}
+
+func (m *module) saveOrg(w http.ResponseWriter, r *http.Request) {
+	in := orgData{
+		Type: r.PostFormValue("type"), Name: r.PostFormValue("name"), Street: r.PostFormValue("street"),
+		Postal: r.PostFormValue("postal"), City: r.PostFormValue("city"), Country: r.PostFormValue("country"),
+		Phone: r.PostFormValue("phone"), Hours: strings.Split(r.PostFormValue("hours"), "\n"),
+	}
+	inHours := r.PostFormValue("hours")
+	o, err := checkOrg(in)
+	if err == nil {
+		var b []byte
+		if b, err = json.Marshal(o); err == nil {
+			err = m.d.Settings.Set(r.Context(), keyOrg, string(b))
+		}
+	}
+	m.done(w, r, err, func(v *homeView) { v.Org, v.Hours = in, inHours })
 }
 
 func (m *module) addRedirect(w http.ResponseWriter, r *http.Request) {

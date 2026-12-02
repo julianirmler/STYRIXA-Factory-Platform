@@ -68,6 +68,14 @@ type AdminAssets interface {
 // Für eigene Felder zur Seite (SEO, Session 4.2) enthält die Editor-Seite genau
 // ein Element [data-styrixa-panels] mit data-page-id (ID der Seite) und
 // data-csrf; Skripte hängen dort eigene Abschnitte an und speichern selbst.
+//
+// Im Block-Modus meldet der Editor den aktuellen Inhalt (beim Start und bei
+// jeder Änderungsprüfung, also mindestens alle 5 s) als Ereignis an document:
+//
+//	"styrixa:editor-blocks", detail = {types: ["paragraph", "answer", …]}
+//
+// (GEO-Hinweis auf fehlende Antwort-Blöcke, Session 4.3). Im HTML-Modus kommt
+// das Ereignis nie.
 const ExtEditor = "editor"
 
 // AdminExtensions implementiert ein Modul, das Skripte an Erweiterungspunkte

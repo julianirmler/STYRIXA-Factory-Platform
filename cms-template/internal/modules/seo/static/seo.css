@@ -17,3 +17,7 @@
 .seo-panel__count { margin: .25rem 0 0; }
 .seo-panel label.check { display: flex; align-items: center; gap: .4rem; font-weight: 400; }
 .seo-panel__bar { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; }
+
+.seo-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.seo-row > div:nth-child(2) { flex: 1 1 12rem; }
+.seo-geo-hint { max-width: 48rem; }

@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -55,6 +56,38 @@ func TestMetaSources(t *testing.T) {
 	// Anker für Felder anderer Module.
 	if b := e.get(pageURL(about)).Body.String(); !strings.Contains(b, "data-styrixa-panels data-page-id=") {
 		t.Error("Anker für Erweiterungen fehlt")
+	}
+}
+
+// Session 4.3: Fragen aus FAQ- und Antwort-Blöcken der veröffentlichten Fassung.
+func TestStructuredData(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	const faq = `{"type":"faq","data":{"items":[{"question":"Liefern <b>Sie</b>?","answer":"Ja, in ganz Österreich."},{"question":"","answer":"leer"}]}}`
+	const answer = `{"type":"answer","data":{"question":"Was kostet ein Tisch?","answer":"Ab 1.800 &amp; mehr."}}`
+	home, about := e.create("Start", 0), e.create("Über uns", 0)
+	e.mustDraft(home, "Start", para)
+	e.mustDraft(about, "Über uns", answer, para, faq)
+	e.mustPost(home, "publish")
+	e.mustPost(about, "publish")
+	e.mustPost(home, "settings", "slug", "start", "parent_id", "0", "home", "1")
+	e.mustDraft(about, "Über uns", `{"type":"answer","data":{"question":"GEHEIM?","answer":"Entwurf"}}`)
+
+	d, ok, err := e.m.StructuredData(ctx, "/ueber-uns")
+	if err != nil || !ok || d.ID != about || d.Home || d.Title != "Über uns" || d.UpdatedAt.Unix() <= 0 {
+		t.Fatalf("%+v %v %v", d, ok, err)
+	}
+	got := fmt.Sprint(d.FAQ)
+	if want := "[{Was kostet ein Tisch? Ab 1.800 & mehr.} {Liefern Sie? Ja, in ganz Österreich.}]"; got != want {
+		t.Errorf("FAQ = %s, erwartet %s", got, want)
+	}
+	if d, ok, err := e.m.StructuredData(ctx, "/"); !ok || err != nil || !d.Home || len(d.FAQ) != 0 {
+		t.Errorf("Startseite: %+v %v %v", d, ok, err)
+	}
+	for _, path := range []string{"/start", "/nichts", ""} {
+		if _, ok, err := e.m.StructuredData(ctx, path); ok || err != nil {
+			t.Errorf("StructuredData(%q): %v %v", path, ok, err)
+		}
 	}
 }
 

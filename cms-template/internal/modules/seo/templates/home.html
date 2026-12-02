@@ -10,6 +10,42 @@
 	{{with .Data.HostMismatch}}<p class="notice">Hinterlegt ist <code>{{$.Data.SiteURL}}</code>, aufgerufen wurde diese Seite unter <code>{{.}}</code>. Sitemap und kanonische Adressen verwenden die hinterlegte Adresse. <a href="/admin/website">Adresse ändern</a></p>{{end}}
 </section>
 
+<section aria-labelledby="seo-org-h">
+	<h2 id="seo-org-h">Firmendaten für Suchmaschinen und KI</h2>
+	<p class="hint">Erscheinen als strukturierte Daten (JSON-LD) auf jeder Seite – so können Google und KI-Assistenten Name, Adresse und Öffnungszeiten zuverlässig zuordnen. Fragen aus FAQ- und Antwort-Blöcken werden automatisch ergänzt.</p>
+	<form method="post" action="/admin/seo/org">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="org-type">Art des Unternehmens</label>
+		<select id="org-type" name="type">
+			{{- $t := .Data.Org.Type}}
+			{{- range .Data.OrgTypes}}
+			<option value="{{.ID}}"{{if eq .ID $t}} selected{{end}}>{{.Label}}</option>
+			{{- end}}
+		</select>
+		<label for="org-name">Name</label>
+		<input id="org-name" name="name" value="{{.Data.Org.Name}}" maxlength="120" autocomplete="organization" aria-describedby="org-name-hint">
+		<p class="hint" id="org-name-hint">Leer = Titel der Website.</p>
+		<label for="org-street">Straße und Hausnummer</label>
+		<input id="org-street" name="street" value="{{.Data.Org.Street}}" maxlength="120" autocomplete="street-address">
+		<div class="seo-row">
+			<div><label for="org-postal">PLZ</label>
+			<input id="org-postal" name="postal" value="{{.Data.Org.Postal}}" maxlength="10" autocomplete="postal-code" inputmode="numeric"></div>
+			<div><label for="org-city">Ort</label>
+			<input id="org-city" name="city" value="{{.Data.Org.City}}" maxlength="80" autocomplete="address-level2"></div>
+			<div><label for="org-country">Land</label>
+			<input id="org-country" name="country" value="{{.Data.Org.Country}}" maxlength="2" size="3" pattern="[A-Za-z]{2}" title="Zweistelliger Code, z. B. AT" autocomplete="country"></div>
+		</div>
+		<label for="org-phone">Telefon</label>
+		<input id="org-phone" name="phone" type="tel" value="{{.Data.Org.Phone}}" maxlength="30" autocomplete="tel" placeholder="+43 316 123456">
+		<label for="org-hours">Öffnungszeiten</label>
+		<textarea id="org-hours" name="hours" rows="3" spellcheck="false" autocomplete="off" placeholder="Mo-Fr 08:00-17:00&#10;Sa 09:00-12:00" aria-describedby="org-hours-hint">{{.Data.Hours}}</textarea>
+		<p class="hint" id="org-hours-hint">Eine Zeile je Zeitraum, Tage als Mo Di Mi Do Fr Sa So. Nur bei lokalen Unternehmen (nicht bei „Organisation“) ausgegeben.</p>
+		{{with .Data.GISA}}<p class="hint">GISA-Zahl {{.}} (aus der Installation) wird als Kennung mit ausgegeben.</p>{{end}}
+		<button type="submit">Firmendaten speichern</button>
+	</form>
+	<p class="hint">Für KI-Assistenten gibt es außerdem <a href="{{.Data.LLMSURL}}"><code>llms.txt</code></a> – eine immer aktuelle Liste aller Seiten mit Kurzbeschreibung. Am besten beschreibt jede Seite ein Antwort-Block am Anfang; der Editor weist darauf hin, wenn er fehlt.</p>
+</section>
+
 <section aria-labelledby="seo-google-h">
 	<h2 id="seo-google-h">Google Search Console</h2>
 	<form method="post" action="/admin/seo/google">

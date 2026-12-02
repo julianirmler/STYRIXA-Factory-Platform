@@ -84,6 +84,26 @@ type RedirectSource interface {
 	Redirect(ctx context.Context, path string) (to string, ok bool, err error)
 }
 
+// QA ist eine Frage mit Antwort als reiner Text (ohne HTML), wie sie auf der
+// Seite sichtbar ist (FAQ- und Antwort-Blöcke).
+type QA struct {
+	Question, Answer string
+}
+
+// PageData sind die strukturierten Inhalte einer veröffentlichten Seite für
+// JSON-LD (Session 4.3). Meta wie bei PageMeta, ohne MetaOverrider.
+type PageData struct {
+	Meta
+	Home bool // Startseite
+	FAQ  []QA // in Reihenfolge der Seite
+}
+
+// StructuredData implementiert ein Modul mit öffentlichen Seiten (Content).
+// path und ok wie bei PageMeta.
+type StructuredData interface {
+	StructuredData(ctx context.Context, path string) (d PageData, ok bool, err error)
+}
+
 // publicHooks definiert die Pflicht-Hooks der Theme-Spezifikation v1. Sie werden
 // nach Layout und Seite geparst – ein Theme kann sie nicht ersetzen.
 const publicHooks = `{{define "stx:head"}}<meta charset="utf-8">

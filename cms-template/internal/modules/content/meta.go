@@ -17,23 +17,52 @@ const maxDescription = 160 // Zeichen; länger kürzen Suchmaschinen ohnehin
 // PageMeta implementiert core.PageMeta. Die Kurzbeschreibung ist die Antwort
 // des ersten Answer-First-Blocks der veröffentlichten Fassung.
 func (m *module) PageMeta(ctx context.Context, path string) (core.Meta, bool, error) {
-	if m.st == nil || !strings.HasPrefix(path, "/") {
-		return core.Meta{}, false, nil
+	x, ok, err := m.publishedAt(ctx, path)
+	if err != nil || !ok {
+		return core.Meta{}, false, err
 	}
-	var x published
-	var ok, redirect bool
-	var err error
+	return metaOf(x), true, nil
+}
+
+// StructuredData implementiert core.StructuredData: Metadaten und die Fragen
+// aus FAQ- und Antwort-Blöcken, genau wie sie auf der Seite stehen.
+func (m *module) StructuredData(ctx context.Context, path string) (core.PageData, bool, error) {
+	x, ok, err := m.publishedAt(ctx, path)
+	if err != nil || !ok {
+		return core.PageData{}, false, err
+	}
+	d := core.PageData{Meta: metaOf(x), Home: x.IsHome}
+	if x.Format == FormatBlocks {
+		r, err := RenderPage(x.Body, x.Format)
+		if err != nil {
+			return core.PageData{}, false, err
+		}
+		for _, f := range r.FAQ {
+			d.FAQ = append(d.FAQ, core.QA{Question: f.Question, Answer: f.Answer})
+		}
+	}
+	return d, true, nil
+}
+
+// publishedAt liefert die veröffentlichte Seite unter genau diesem kanonischen
+// Pfad (mit führendem „/“) – keine Weiterleitungen.
+func (m *module) publishedAt(ctx context.Context, path string) (x published, ok bool, err error) {
+	if m.st == nil || !strings.HasPrefix(path, "/") {
+		return x, false, nil
+	}
+	var redirect bool
 	if path == "/" {
 		x, ok, err = m.st.home(ctx)
 	} else if p := path[1:]; plausiblePath(p) {
 		x, redirect, ok, err = m.st.lookup(ctx, p)
 		ok = ok && !redirect && !x.IsHome
 	}
-	if err != nil || !ok {
-		return core.Meta{}, false, err
-	}
+	return x, ok && err == nil, err
+}
+
+func metaOf(x published) core.Meta {
 	return core.Meta{ID: x.ID, Title: x.RevTitle, Description: summary(x.Body, x.Format),
-		CreatedAt: time.Unix(x.CreatedAt, 0), UpdatedAt: time.Unix(x.SavedAt, 0)}, true, nil
+		CreatedAt: time.Unix(x.CreatedAt, 0), UpdatedAt: time.Unix(x.SavedAt, 0)}
 }
 
 // summary: Kurzantwort des ersten Antwort-Blocks als Text, höchstens

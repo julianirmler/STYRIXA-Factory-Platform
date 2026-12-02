@@ -39,30 +39,20 @@ func (m *module) sitemap(w http.ResponseWriter, r *http.Request) {
 		if err != nil || core.SiteBase(site) == "" {
 			return nil, err // ohne site.url keine absoluten Adressen
 		}
-		hidden, err := m.st.metaTimes(ctx, true)
+		entries, err := m.indexable(ctx)
 		if err != nil {
 			return nil, err
 		}
 		var set urlset
-		for _, mod := range m.d.Modules {
-			src, ok := mod.(core.SitemapSource)
-			if !ok {
-				continue
+		for _, e := range entries {
+			if len(set.URLs) >= maxSitemap {
+				break
 			}
-			entries, err := src.SitemapEntries(ctx)
-			if err != nil {
-				return nil, err
+			u := sitemapURL{Loc: core.AbsoluteURL(site, e.Path)}
+			if !e.UpdatedAt.IsZero() {
+				u.LastMod = e.UpdatedAt.UTC().Format(time.RFC3339)
 			}
-			for _, e := range entries {
-				if at, ok := hidden[e.PageID]; (ok && at >= e.CreatedAt.Unix()) || len(set.URLs) >= maxSitemap {
-					continue
-				}
-				u := sitemapURL{Loc: core.AbsoluteURL(site, e.Path)}
-				if !e.UpdatedAt.IsZero() {
-					u.LastMod = e.UpdatedAt.UTC().Format(time.RFC3339)
-				}
-				set.URLs = append(set.URLs, u)
-			}
+			set.URLs = append(set.URLs, u)
 		}
 		out, err := xml.MarshalIndent(set, "", " ")
 		if err != nil {
