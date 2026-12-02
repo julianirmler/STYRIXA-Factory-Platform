@@ -6,7 +6,7 @@ Projektregeln für Claude Code. Vor jeder Session lesen, zusammen mit `docs/adr/
 
 ## Aktuelle Phase
 
-@docs/phasen/PHASE-4.md
+@docs/phasen/PHASE-5.md
 
 ## Was das ist
 
