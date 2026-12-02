@@ -24,9 +24,10 @@ import (
 // Nur unter Linux (Ziel-Plattform der VPS, /proc): Die RSS unter macOS enthält
 // gemeinsam genutzte Systembibliotheken und ist nicht vergleichbar. Läuft in der CI.
 //
-// Mit STYRIXA_RSS_VARIANTS=1 misst der Test zusätzlich Varianten (ohne ein
-// Modul, andere GC-Einstellungen) und schlüsselt die RSS nach Bereichen auf
-// (/proc/<pid>/smaps) – nur zur Anzeige, geprüft wird allein der Standardfall.
+// Die RSS wird nach Bereichen aufgeschlüsselt (/proc/<pid>/smaps). Mit
+// STYRIXA_RSS_VARIANTS=1 misst der Test zusätzlich Varianten (andere
+// GC-Einstellungen, nur Pflichtmodule) – nur zur Anzeige, geprüft wird allein
+// der Standardfall. Siehe trim_linux.go für den wichtigsten Hebel.
 func TestServerRSSBelow20MB(t *testing.T) {
 	if runtime.GOOS != "linux" && os.Getenv("STYRIXA_RSS_ANY_OS") == "" {
 		t.Skip("RSS-Messung nur unter Linux (/proc)")
@@ -144,9 +145,7 @@ func measureRSS(t *testing.T, tags, env []string) int {
 			kb, _ = strconv.Atoi(f[1])
 		}
 	}
-	if os.Getenv("STYRIXA_RSS_VARIANTS") != "" {
-		t.Logf("  Aufschlüsselung (%s %s): %s", strings.Join(tags, ","), strings.Join(env, " "), smapsSummary(pid, bin))
-	}
+	t.Logf("  Aufschlüsselung (%s %s): %s", strings.Join(tags, ","), strings.Join(env, " "), smapsSummary(pid, bin))
 	return kb
 }
 
