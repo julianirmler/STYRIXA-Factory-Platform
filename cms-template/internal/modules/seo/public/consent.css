@@ -1,0 +1,12 @@
+/* STYRIXA – Cookie-Hinweis für Google Analytics (Session 4.7). Farben aus den
+ * Design-Tokens, mit Rückfall für das Kern-Layout. Beide Schaltflächen sind
+ * gleich gestaltet: „Ablehnen“ ist so leicht wie „Akzeptieren“. */
+.stx-consent{position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:1000;box-sizing:border-box;max-width:40rem;margin:0 auto;padding:1rem 1.25rem;background:var(--stx-color-surface,#fff);color:var(--stx-color-on-surface,#1c1f24);border:1px solid var(--stx-color-border,#8a8f98);border-radius:var(--stx-radius,.5rem);box-shadow:0 .5rem 2rem rgba(0,0,0,.25);font-family:var(--stx-font-body,system-ui,sans-serif);font-size:1rem;line-height:1.5}
+.stx-consent[hidden],.stx-consent-settings [hidden]{display:none}
+.stx-consent p{margin:0 0 .75rem}
+.stx-consent__title{font-weight:700}
+.stx-consent__actions{display:flex;flex-wrap:wrap;gap:.75rem}
+.stx-consent__button{flex:1 1 9rem;min-height:2.75rem;padding:.6rem 1rem;font:inherit;font-weight:600;cursor:pointer;background:var(--stx-color-primary,#1d4ed8);color:var(--stx-color-on-primary,#fff);border:0;border-radius:var(--stx-radius,.5rem)}
+.stx-consent__button:focus-visible,.stx-consent-settings button:focus-visible{outline:3px solid var(--stx-color-accent,#f59e0b);outline-offset:2px}
+.stx-consent-settings{margin:0;padding:.75rem 1rem;text-align:center;font-size:.9rem}
+.stx-consent-settings button{padding:0;font:inherit;color:inherit;text-decoration:underline;background:none;border:0;cursor:pointer}

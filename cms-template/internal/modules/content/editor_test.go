@@ -109,6 +109,8 @@ func TestEditorPage(t *testing.T) {
 	e.asAdmin()
 	if w := e.draft(id, `{"title":"Über uns","format":"html","body":"<p>Hallo</p><script>x()</script>"}`); w.Code != 200 {
 		t.Fatalf("HTML-Entwurf: %d %s", w.Code, w.Body)
+	} else if !strings.Contains(w.Body.String(), "Skripte") { // öffentliche CSP (4.7): Hinweis, kein Blockieren
+		t.Errorf("Hinweis auf Inline-Skript fehlt: %s", w.Body)
 	}
 	b = e.get(fmt.Sprintf("/admin/content/pages/%d", id)).Body.String()
 	for _, want := range []string{`data-mode="html"`, `<textarea id="html-body"`, `&lt;p&gt;Hallo&lt;/p&gt;&lt;script&gt;`, `value="blocks"`, `/admin/static/content-editor.`} {

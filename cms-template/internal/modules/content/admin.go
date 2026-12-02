@@ -381,7 +381,7 @@ type draftRequest struct {
 // draftResponse ist die Antwort von POST …/draft.
 type draftResponse struct {
 	RevisionID int64  `json:"revision_id"`
-	Notice     string `json:"notice,omitempty"` // Hinweis auf eine überholte fremde Revision
+	Notice     string `json:"notice,omitempty"` // überholte fremde Revision; Skripte im Raw-HTML (4.7)
 }
 
 func (m *module) draft(w http.ResponseWriter, r *http.Request) {
@@ -427,6 +427,7 @@ func (m *module) draft(w http.ResponseWriter, r *http.Request) {
 		if newer != nil {
 			resp.Notice = conflictNotice(newer, author)
 		}
+		resp.Notice = joinNotices(resp.Notice, scriptNotice(body, req.Format))
 	}
 	if err != nil {
 		code, msg := status(err)

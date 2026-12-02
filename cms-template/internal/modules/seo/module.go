@@ -1,6 +1,7 @@
 // Package seo ist Modul 04 (mod_seo): Meta-Felder je Seite, Sitemap,
 // robots.txt, eigene 301-Weiterleitungen, Bestätigung für die Google Search
-// Console (4.2) sowie GEO: JSON-LD, llms.txt und Answer-First-Hinweis (4.3). Es wird nur über cmd/styrixa/mod_seo.go (//go:build mod_seo)
+// Console (4.2), GEO: JSON-LD, llms.txt und Answer-First-Hinweis (4.3) sowie
+// Google Analytics 4 nur mit Einwilligung (4.7). Es wird nur über cmd/styrixa/mod_seo.go (//go:build mod_seo)
 // importiert. Seiten kennt es nur über Kern-Schnittstellen (core.PageMeta,
 // core.SitemapSource, core.PageLister, core.StructuredData).
 package seo
@@ -84,6 +85,8 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("GET /robots.txt", m.robots)
 	mux.HandleFunc("POST /admin/seo/org", m.adminOnly(m.saveOrg))
 	mux.HandleFunc("GET "+llmsPath, m.llms)
+	mux.HandleFunc("POST /admin/seo/analytics", m.adminOnly(m.saveAnalytics))
+	mux.HandleFunc("GET /seo/{file}", m.servePublic)
 }
 
 var verificationTag = template.Must(template.New("google").Parse(
@@ -93,7 +96,7 @@ var verificationTag = template.Must(template.New("google").Parse(
 // Console – nur mit hinterlegtem, gültigem Code – und JSON-LD (geo.go), beides
 // nur auf echten Seiten.
 func (m *module) PublicHead(ctx context.Context, v core.PublicView) (template.HTML, error) {
-	if m.d.Settings == nil || v.Status != http.StatusOK {
+	if m.d.Settings == nil {
 		return "", nil
 	}
 	all, err := m.d.Settings.GetAll(ctx)
@@ -101,6 +104,14 @@ func (m *module) PublicHead(ctx context.Context, v core.PublicView) (template.HT
 		return "", err
 	}
 	var b strings.Builder
+	if gaID(all) != "" { // Banner-Stil auf jeder Seite, auch 404 (analytics.go)
+		if err := consentHeadHTML(&b); err != nil {
+			return "", err
+		}
+	}
+	if v.Status != http.StatusOK {
+		return template.HTML(b.String()), nil
+	}
 	if code := all[keyGoogleVerification]; validVerification(code) {
 		if err := verificationTag.Execute(&b, code); err != nil {
 			return "", err

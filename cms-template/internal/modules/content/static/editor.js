@@ -108,6 +108,8 @@
 				if (j.notice) {
 					noticeEl.textContent = j.notice;
 					noticeEl.hidden = false;
+				} else if (!auto) {
+					noticeEl.hidden = true; // z. B. Skript aus dem Raw-HTML entfernt
 				}
 				return true;
 			});

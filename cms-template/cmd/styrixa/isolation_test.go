@@ -33,6 +33,8 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 		panelJS       = "../../internal/modules/seo/static/seo-panel.js"
 		geoMarker     = "Answer First" // Hinweis im Editor (Session 4.3)
 		geoJS         = "../../internal/modules/seo/static/geo-hint.js"
+		consentMarker = "googletagmanager.com/gtag/js" // Einwilligung für GA (Session 4.7)
+		consentJS     = "../../internal/modules/seo/public/consent.js"
 		usersMarker   = `data-styrixa-template="users-list"` // Session 4.4
 		usersTmpl     = "../../internal/modules/users/templates/list.html"
 		twofaMarker   = "Authenticator-App öffnen" // 2FA-Einrichtung
@@ -46,7 +48,7 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 		coreMarker    = "Dieser Bereich ist noch in Arbeit" // Kern-Template: immer enthalten
 	)
 	for tmpl, marker := range map[string]string{shopTmpl: shopMarker, contentTmpl: contentMarker, editorJS: editorMarker, dashTmpl: dashMarker,
-		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker, geoJS: geoMarker,
+		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker, geoJS: geoMarker, consentJS: consentMarker,
 		usersTmpl: usersMarker, twofaTmpl: twofaMarker, designTmpl: designMarker, uploadJS: uploadMarker, themeCSS: themeMarker} {
 		src, err := os.ReadFile(tmpl)
 		if err != nil || !bytes.Contains(src, []byte(marker)) {
@@ -102,7 +104,7 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 					t.Errorf("Media-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantMedia)
 				}
 			}
-			for _, mk := range []string{seoMarker, panelMarker, geoMarker} {
+			for _, mk := range []string{seoMarker, panelMarker, geoMarker, consentMarker} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantSEO {
 					t.Errorf("SEO-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantSEO)
 				}

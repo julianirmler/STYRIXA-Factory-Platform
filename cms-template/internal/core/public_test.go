@@ -97,8 +97,8 @@ func TestPublicPages(t *testing.T) {
 			if hd.Get("X-Content-Type-Options") != "nosniff" || hd.Get("Referrer-Policy") != "strict-origin-when-cross-origin" {
 				t.Errorf("Sicherheits-Header fehlen: %v", hd)
 			}
-			if hd.Get("Content-Security-Policy") != "" {
-				t.Errorf("öffentliche Seite mit Admin-CSP: %q", hd.Get("Content-Security-Policy"))
+			if hd.Get("Content-Security-Policy") != publicCSPDefault { // ab 4.7 auf allen öffentlichen Seiten
+				t.Errorf("öffentliche Seite ohne öffentliche CSP: %q", hd.Get("Content-Security-Policy"))
 			}
 		})
 	}

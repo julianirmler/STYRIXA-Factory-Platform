@@ -70,6 +70,7 @@ var routeRoles = map[string]string{
 	"GET /admin/seo/{$}":               core.RoleAdmin,
 	"POST /admin/seo/google":           core.RoleAdmin,
 	"POST /admin/seo/org":              core.RoleAdmin,
+	"POST /admin/seo/analytics":        core.RoleAdmin,
 	"POST /admin/seo/robots":           core.RoleAdmin,
 	"POST /admin/seo/redirects":        core.RoleAdmin,
 	"POST /admin/seo/redirects/delete": core.RoleAdmin,

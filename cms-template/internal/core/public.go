@@ -132,6 +132,8 @@ type Public struct {
 	metas      []PageMeta
 	overriders []MetaOverrider
 	redirects  []RedirectSource
+
+	csps []PublicCSP // Session 4.7, siehe csp.go
 }
 
 // NewPublic sammelt die Templates aus Kern-Standard und höchstens einem Theme.
@@ -197,6 +199,9 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		}
 		if rs, ok := m.(RedirectSource); ok {
 			p.redirects = append(p.redirects, rs)
+		}
+		if c, ok := m.(PublicCSP); ok {
+			p.csps = append(p.csps, c)
 		}
 		if ms, ok := m.(MenuSource); ok {
 			p.menus = append(p.menus, ms)
@@ -432,6 +437,9 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 		p.fail(w, r)
 		return false
 	}
+	if !isAdminPath(r.URL.Path) { // die Vorschau unter /admin hat ihre eigene CSP
+		w.Header().Set("Content-Security-Policy", p.csp(ctx))
+	}
 	writeHTML(w, r, status, cacheControl, buf.Bytes())
 	return true
 }
@@ -517,9 +525,10 @@ func (p *Public) Recover(next http.Handler) http.Handler {
 	})
 }
 
-// SecurityHeaders setzt die Sicherheits-Header für alle Antworten; unter
-// /admin/* zusätzlich CSP und no-store. Handler dürfen sie verschärfen oder
-// (statische Admin-Dateien: immutable) gezielt überschreiben.
+// SecurityHeaders setzt die Sicherheits-Header für alle Antworten: CSP überall
+// (öffentlich siehe csp.go, ab Session 4.7), unter /admin/* zusätzlich
+// no-store. Handler dürfen sie verschärfen oder (statische Admin-Dateien:
+// immutable; öffentliche Seiten: Quellen der Module) gezielt überschreiben.
 func SecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -528,6 +537,8 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		if isAdminPath(r.URL.Path) {
 			h.Set("Content-Security-Policy", adminCSP)
 			h.Set("Cache-Control", "no-store")
+		} else {
+			h.Set("Content-Security-Policy", publicCSPDefault)
 		}
 		next.ServeHTTP(w, r)
 	})

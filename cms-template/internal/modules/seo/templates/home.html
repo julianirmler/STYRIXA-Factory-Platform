@@ -58,6 +58,31 @@
 	<p class="hint">Alternative ohne Code: in der Search Console eine „Domain“-Property anlegen und den angezeigten TXT-Eintrag beim Domain-Anbieter (DNS) hinterlegen. Danach unter „Sitemaps“ die Adresse oben einreichen.</p>
 </section>
 
+<section aria-labelledby="seo-ga-h">
+	<h2 id="seo-ga-h">Google Analytics 4</h2>
+	<p class="hint">Standardmäßig aus: Ohne Mess-ID ist die Website cookiefrei und braucht keinen Cookie-Hinweis. Die eigene Besucherzählung im Dashboard läuft immer, ganz ohne Cookies.</p>
+	<form method="post" action="/admin/seo/analytics">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="seo-ga">Mess-ID</label>
+		<input id="seo-ga" name="ga_id" value="{{.Data.GAID}}" maxlength="22" pattern="[Gg]-[A-Za-z0-9]{4,20}" title="Mess-ID wie G-AB12CD34EF" placeholder="G-AB12CD34EF" spellcheck="false" autocomplete="off" aria-describedby="seo-ga-hint">
+		<p class="hint" id="seo-ga-hint">In Google Analytics unter Verwaltung → Datenstreams → Web. Leer lassen schaltet Google Analytics ab.</p>
+		<button type="submit">Mess-ID speichern</button>
+	</form>
+	{{if .Data.GAID}}
+	<p class="notice">Google Analytics ist aktiv: Besucher sehen einen Cookie-Hinweis mit „Ablehnen“ und „Akzeptieren“. Google wird erst nach „Akzeptieren“ geladen; unten auf jeder Seite gibt es „Cookie-Einstellungen“ zum Widerruf.</p>
+	{{end}}
+	<h3>In Google Analytics einstellen</h3>
+	<ul class="hint">
+		<li>Verwaltung → Kontodetails: die Datenverarbeitungsbedingungen (Auftragsverarbeitung) akzeptieren.</li>
+		<li>Verwaltung → Datenerfassung und -änderung → Datenaufbewahrung: <strong>2 Monate</strong>.</li>
+		<li>Google Signals und Daten für Werbepersonalisierung ausgeschaltet lassen (die Website schaltet beides beim Laden zusätzlich ab).</li>
+		<li>IP-Adressen: Google Analytics 4 kürzt bzw. verwirft sie automatisch – dafür ist nichts einzustellen.</li>
+	</ul>
+	<label for="seo-ga-privacy">Textbaustein für die Datenschutzerklärung</label>
+	<textarea id="seo-ga-privacy" rows="14" readonly aria-describedby="seo-ga-privacy-hint">{{.Data.Privacy}}</textarea>
+	<p class="hint" id="seo-ga-privacy-hint">In die Datenschutzerklärung übernehmen, sobald eine Mess-ID hinterlegt ist. Vorlage ohne Gewähr – bitte an die eigene Website anpassen und rechtlich prüfen lassen.</p>
+</section>
+
 <section aria-labelledby="seo-redirects-h">
 	<h2 id="seo-redirects-h">Weiterleitungen (301)</h2>
 	<p class="hint">Für Adressen, die es nicht mehr gibt, z. B. von der alten Website. Umbenannte Seiten leiten automatisch weiter.</p>

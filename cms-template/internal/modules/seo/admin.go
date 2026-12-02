@@ -48,6 +48,10 @@ type homeView struct {
 	Hours    string // Öffnungszeiten, eine je Zeile
 	GISA     string // aus der Installation, nur bei de-AT
 	LLMSURL  string
+
+	// Google Analytics (Session 4.7)
+	GAID    string
+	Privacy string // Textbaustein für die Datenschutzerklärung
 }
 
 // render zeigt die Seite; edit überschreibt Formularwerte nach einem Fehler.
@@ -80,6 +84,7 @@ func (m *module) render(w http.ResponseWriter, r *http.Request, status int, errM
 		v.GISA = all[core.KeySiteGISA]
 	}
 	v.LLMSURL = llmsPath
+	v.GAID, v.Privacy = all[keyGAID], privacyText(all[core.KeySiteRegion])
 	if edit != nil {
 		edit(&v)
 	}
