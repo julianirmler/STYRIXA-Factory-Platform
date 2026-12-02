@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "weingut-klassik",
+  "name": "Weingut Klassik",
+  "version": "1.0.0",
+  "type": "website",
+  "description": "Ruhiges, edles Theme für Weingüter und Feinkost.",
+  "author": "STYRIXA Digital Technology Studio",
+  "license": "proprietary",
+  "requires": { "cms": ">=0.1.0", "modules": ["design"] },
+  "tokens": {
+    "color": {
+      "primary": "#5B1A2E", "on-primary": "#FFFFFF",
+      "surface": "#FBF8F3", "on-surface": "#1F1A17",
+      "muted": "#6B625C", "border": "#E4DCD2", "accent": "#B08D57"
+    },
+    "font": {
+      "heading": "'Cormorant', Georgia, serif",
+      "body": "'Inter', system-ui, sans-serif"
+    },
+    "radius": "6px",
+    "space": "1rem",
+    "container": "72rem"
+  },
+  "fonts": [
+    { "family": "Cormorant", "file": "assets/fonts/cormorant-600.woff2", "weight": 600, "style": "normal" },
+    { "family": "Inter", "file": "assets/fonts/inter-var.woff2", "weight": "100 900", "style": "normal" }
+  ]
+}

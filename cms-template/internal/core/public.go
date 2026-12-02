@@ -113,12 +113,15 @@ type HitCounter interface {
 // Standardregion schon beim Start, damit Syntaxfehler sofort auffallen).
 type Public struct {
 	settings Settings
-	layout   string            // Quelltext layout.html (Theme oder Kern)
-	srcs     map[string]string // Quelltext je Seite
-	origin   map[string]string // Herkunft je Datei für Fehlermeldungen
-	sets     map[string]*tmplSet
+	static   *tmplSource // Kern + höchstens ein PublicTheme (aus dem Binary)
 	sources  []PageSource
 	counters []HitCounter
+
+	// Session 4.6, siehe theme.go: hochgeladenes Theme aus dem Datenordner.
+	themes  ThemeSource
+	themeMu sync.Mutex
+	dyn     *tmplSource // geparstes aktives Theme (nil = keines oder kaputt)
+	dynKey  string      // Key, zu dem dyn gehört (auch bei Fehler, gegen Wiederholung)
 
 	// Session 4.5, siehe site.go
 	menus     []MenuSource
@@ -167,18 +170,22 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		return string(b), "core/" + name, err
 	}
 
-	p := &Public{settings: settings, srcs: map[string]string{}, origin: map[string]string{}, sets: map[string]*tmplSet{}}
+	p := &Public{settings: settings}
+	p.static = newTmplSource(p.asset)
 	for _, name := range append([]string{PublicLayout}, publicPages...) {
 		src, origin, err := pick(name)
 		if err != nil {
 			return nil, err
 		}
-		p.srcs[name], p.origin[name] = src, origin
-	}
-	for _, r := range Regions {
-		p.sets[r] = &tmplSet{}
+		p.static.srcs[name], p.static.origin[name] = src, origin
 	}
 	for _, m := range mods {
+		if ts, ok := m.(ThemeSource); ok {
+			if p.themes != nil {
+				return nil, fmt.Errorf("public: mehrere Module liefern hochgeladene Themes (%s)", m.ID())
+			}
+			p.themes = ts
+		}
 		if ps, ok := m.(PageSource); ok {
 			p.sources = append(p.sources, ps)
 		}
@@ -216,10 +223,30 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 			p.assets = a
 		}
 	}
-	if _, err := p.pagesFor(Regions[0]); err != nil {
+	if _, err := p.static.pagesFor(Regions[0]); err != nil {
 		return nil, err
 	}
 	return p, nil
+}
+
+// tmplSource sind die Quelltexte eines Template-Satzes (Kern/eingebautes
+// Theme oder hochgeladenes Theme) und ihre je Region geparsten Seiten.
+type tmplSource struct {
+	srcs     map[string]string // layout.html und Seiten
+	origin   map[string]string // Herkunft je Datei für Fehlermeldungen
+	partials map[string]string // weitere Templates unter ihrem Pfad („partials/header.html“)
+	home     bool              // Theme bringt home.html: auch für die Content-Startseite
+	asset    func(string) (string, error)
+	sets     map[string]*tmplSet
+}
+
+func newTmplSource(asset func(string) (string, error)) *tmplSource {
+	s := &tmplSource{srcs: map[string]string{}, origin: map[string]string{}, partials: map[string]string{},
+		asset: asset, sets: map[string]*tmplSet{}}
+	for _, r := range Regions {
+		s.sets[r] = &tmplSet{}
+	}
+	return s
 }
 
 // tmplSet sind die geparsten Seiten einer Region.
@@ -230,35 +257,60 @@ type tmplSet struct {
 }
 
 // pagesFor liefert die Templates der Region (unbekannt → Standardregion).
-func (p *Public) pagesFor(region string) (map[string]*template.Template, error) {
-	s, ok := p.sets[region]
+func (s *tmplSource) pagesFor(region string) (map[string]*template.Template, error) {
+	set, ok := s.sets[region]
 	if !ok {
-		region, s = Regions[0], p.sets[Regions[0]]
+		region, set = Regions[0], s.sets[Regions[0]]
 	}
-	s.once.Do(func() { s.pages, s.err = p.parse(region) })
-	return s.pages, s.err
+	set.once.Do(func() { set.pages, set.err = s.parse(region) })
+	return set.pages, set.err
 }
 
-func (p *Public) parse(region string) (map[string]*template.Template, error) {
-	layout, err := template.New(PublicLayout).Funcs(p.publicFuncs(region)).Parse(p.srcs[PublicLayout])
+func (s *tmplSource) parse(region string) (map[string]*template.Template, error) {
+	layout, err := s.parseLayout(region)
 	if err != nil {
-		return nil, fmt.Errorf("public: %s: %w", p.origin[PublicLayout], err)
+		return nil, err
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range publicPages {
-		t, err := layout.Clone()
+		t, err := s.withContent(layout, s.srcs[name], s.origin[name])
 		if err != nil {
 			return nil, err
-		}
-		if _, err := t.New("content").Parse(p.srcs[name]); err != nil {
-			return nil, fmt.Errorf("public: %s: %w", p.origin[name], err)
-		}
-		if _, err := t.New("stx").Parse(publicHooks); err != nil {
-			return nil, fmt.Errorf("public: Hooks: %w", err)
 		}
 		pages[name] = t
 	}
 	return pages, nil
+}
+
+// parseLayout parst layout.html und alle Partials (sortiert, damit Fehler
+// immer dieselbe Datei nennen).
+func (s *tmplSource) parseLayout(region string) (*template.Template, error) {
+	layout, err := template.New(PublicLayout).Funcs(publicFuncs(region, s.asset)).Parse(s.srcs[PublicLayout])
+	if err != nil {
+		return nil, fmt.Errorf("public: %s: %w", s.origin[PublicLayout], err)
+	}
+	for _, name := range sortedKeys(s.partials) {
+		if _, err := layout.New(name).Parse(s.partials[name]); err != nil {
+			return nil, fmt.Errorf("public: %s: %w", name, err)
+		}
+	}
+	return layout, nil
+}
+
+// withContent klont das Layout, setzt src als „content“ und danach die
+// Pflicht-Hooks (ein Theme kann sie nicht ersetzen).
+func (s *tmplSource) withContent(layout *template.Template, src, origin string) (*template.Template, error) {
+	t, err := layout.Clone()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := t.New("content").Parse(src); err != nil {
+		return nil, fmt.Errorf("public: %s: %w", origin, err)
+	}
+	if _, err := t.New("stx").Parse(publicHooks); err != nil {
+		return nil, fmt.Errorf("public: Hooks: %w", err)
+	}
+	return t, nil
 }
 
 // Mount registriert die Startseite und den Auffang-Handler für alles, was
@@ -425,11 +477,20 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 	}
 	p.siteData(ctx, &v, now())
 	p.hooks(ctx, &v)
-	pages, err := p.pagesFor(v.Lang)
+	src := p.source(ctx)
+	pages, err := src.pagesFor(v.Lang)
+	if err != nil && src != p.static { // kaputtes hochgeladenes Theme: eingebautes Layout
+		slog.Error("public: hochgeladenes Theme", "err", err)
+		src = p.static
+		pages, err = src.pagesFor(v.Lang)
+	}
 	if err != nil {
 		slog.Error("public: Templates", "err", err)
 		p.fail(w, r)
 		return false
+	}
+	if name == PublicContent && v.Path == "/" && src.home {
+		name = PublicHome
 	}
 	var buf bytes.Buffer // erst komplett rendern: bei Fehlern eine saubere 500
 	if err := pages[name].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
@@ -450,7 +511,7 @@ func (p *Public) fail(w http.ResponseWriter, r *http.Request) {
 	var buf bytes.Buffer
 	v := PublicView{Lang: Regions[0], Title: "Interner Fehler", Status: http.StatusInternalServerError}
 	v.Site.Lang, v.Site.Region, v.Page.Title = v.Lang, v.Lang, v.Title
-	pages, err := p.pagesFor(Regions[0]) // beim Start geparst, scheitert hier nicht
+	pages, err := p.static.pagesFor(Regions[0]) // beim Start geparst, scheitert hier nicht
 	if err == nil {
 		err = pages[PublicError].ExecuteTemplate(&buf, PublicLayout, v)
 	}

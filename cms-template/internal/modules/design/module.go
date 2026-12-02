@@ -80,6 +80,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("GET /admin/design/{$}", m.adminOnly(m.home))
 	mux.HandleFunc("POST /admin/design/template", m.adminOnly(m.saveTemplate))
 	mux.HandleFunc("POST /admin/design/tokens", m.adminOnly(m.saveTokens))
+	mux.HandleFunc("POST /admin/design/tokens/reset", m.adminOnly(m.resetTokens))
 	mux.HandleFunc("POST /admin/design/legal", m.adminOnly(m.saveLegal))
 	mux.HandleFunc("POST /admin/design/fonts", m.adminOnly(m.uploadFont))
 	mux.HandleFunc("POST /admin/design/fonts/{id}/delete", m.adminOnly(m.deleteFont))
@@ -152,7 +153,8 @@ func (m *module) PublicHead(ctx context.Context, _ core.PublicView) (template.HT
 	if err != nil {
 		return "", err
 	}
-	t := loadTokens(all[keyTokens], families(fonts))
+	th := m.theme(ctx)
+	t := loadTokens(all[keyTokens], families(fonts), th)
 	tmpl := all[keyTemplate]
 	if !validTemplate(tmpl) {
 		tmpl = layoutTemplates[0].ID
@@ -174,13 +176,27 @@ func (m *module) PublicHead(ctx context.Context, _ core.PublicView) (template.HT
 			}
 		}
 	}
-	css.WriteString(rootCSS(t, tmpl))
+	css.WriteString(rootCSS(t, tmpl, th))
 	var b strings.Builder
 	err = headTmpl.Execute(&b, struct {
 		Preload []string
 		CSS     template.CSS
 	}{preload, template.CSS(css.String())})
 	return template.HTML(b.String()), err
+}
+
+// theme liefert das aktive hochgeladene Theme (core.ThemeSource, Session 4.6);
+// ohne Themes-Modul oder bei Fehlern das eingebaute Layout.
+func (m *module) theme(ctx context.Context) themeCtx {
+	at, ok, err := core.ActiveThemeOf(ctx, m.d.Modules)
+	if err != nil {
+		slog.Error("design: aktives Theme", "err", err)
+		return themeCtx{}
+	}
+	if !ok {
+		return themeCtx{}
+	}
+	return themeCtx{ID: at.ID, Name: at.Name, Tokens: at.Tokens}
 }
 
 // ---------- .Site.Logo, .Site.Legal (core.SiteBranding) ----------

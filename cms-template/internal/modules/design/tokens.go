@@ -3,6 +3,7 @@ package design
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/julianirmler/styrixa-cms/internal/core"
 	"math"
 	"regexp"
 	"strconv"
@@ -96,9 +97,31 @@ func checkLength(key, v string) (string, error) {
 	return v, nil
 }
 
+// themeFont wählt die Schrift aus theme.json des aktiven Themes (Session 4.6).
+const themeFont = "theme"
+
+// themeCtx ist das aktive hochgeladene Theme aus Sicht des Design-Moduls:
+// Tokens werden je Theme gespeichert (Entscheidung 02.12.2026), die Werte aus
+// theme.json sind Standard. ID "" = eingebautes Layout (Vorlagen).
+type themeCtx struct {
+	ID, Name string
+	Tokens   *core.ThemeTokens
+}
+
+// stack liefert den Schriftstapel des Themes für Überschriften oder Text.
+func (c themeCtx) stack(heading bool) string {
+	if c.Tokens == nil {
+		return ""
+	}
+	if heading {
+		return c.Tokens.FontHeading
+	}
+	return c.Tokens.FontBody
+}
+
 // checkTokens prüft alle Werte; families sind die hochgeladenen Schriften.
 // Farben werden klein geschrieben gespeichert.
-func checkTokens(t Tokens, families []string) (Tokens, error) {
+func checkTokens(t Tokens, families []string, th themeCtx) (Tokens, error) {
 	out := Tokens{Colors: map[string]string{}}
 	for _, c := range colorKeys {
 		v := strings.TrimSpace(t.Colors[c.Key])
@@ -115,10 +138,15 @@ func checkTokens(t Tokens, families []string) (Tokens, error) {
 	}
 	var err error
 	for _, f := range []struct {
-		in  string
-		out *string
-		lbl string
-	}{{t.Heading, &out.Heading, "Überschriften"}, {t.Body, &out.Body, "Fließtext"}} {
+		in    string
+		out   *string
+		lbl   string
+		stack string
+	}{{t.Heading, &out.Heading, "Überschriften", th.stack(true)}, {t.Body, &out.Body, "Fließtext", th.stack(false)}} {
+		if f.in == themeFont && f.stack != "" {
+			*f.out = themeFont
+			continue
+		}
 		if *f.out, err = checkFont(f.in, families); err != nil {
 			return Tokens{}, inputError(fmt.Sprintf("Schrift für %s: %s", f.lbl, err))
 		}
@@ -160,7 +188,13 @@ func checkFont(v string, families []string) (string, error) {
 
 // fontStack bildet den CSS-Wert: hochgeladene Familie in Anführungszeichen
 // (Name ist per familyRE geprüft) vor dem serifenlosen Systemstapel.
-func fontStack(v string) string {
+func fontStack(v, themeStack string) string {
+	if v == themeFont {
+		if s, ok := core.FontStack(themeStack); ok {
+			return s
+		}
+		return systemFonts[0].Stack
+	}
 	for _, s := range systemFonts {
 		if v == s.ID {
 			return s.Stack
@@ -170,40 +204,81 @@ func fontStack(v string) string {
 }
 
 // contrast nach WCAG 2.x (relative Luminanz); a, b als #rrggbb.
-func contrast(a, b string) float64 {
-	la, lb := luminance(a), luminance(b)
-	if la < lb {
-		la, lb = lb, la
-	}
-	return (la + 0.05) / (lb + 0.05)
-}
+func contrast(a, b string) float64 { return core.ContrastRatio(a, b) }
 
-func luminance(hex string) float64 {
-	ch := func(i int) float64 {
-		n, _ := strconv.ParseUint(hex[i:i+2], 16, 8)
-		c := float64(n) / 255
-		if c <= 0.04045 {
-			return c / 12.92
-		}
-		return math.Pow((c+0.055)/1.055, 2.4)
-	}
-	return 0.2126*ch(1) + 0.7152*ch(3) + 0.0722*ch(5)
-}
+// tokenSets sind die gespeicherten Tokens je Theme-ID ("" = eingebautes
+// Layout). Gespeichert als {"sets": {…}}; ein einzelner Tokens-Wert (vor
+// Session 4.6) gilt als Eintrag "".
+type tokenSets map[string]Tokens
 
-// loadTokens liest den gespeicherten Wert; leer oder ungültig → Standard.
-func loadTokens(raw string, families []string) Tokens {
+func parseSets(raw string) tokenSets {
+	out := tokenSets{}
 	if raw == "" {
-		return defaultTokens()
+		return out
+	}
+	var v struct {
+		Sets tokenSets `json:"sets"`
+	}
+	if json.Unmarshal([]byte(raw), &v) == nil && v.Sets != nil {
+		return v.Sets
 	}
 	var t Tokens
-	if json.Unmarshal([]byte(raw), &t) != nil {
-		return defaultTokens()
+	if json.Unmarshal([]byte(raw), &t) == nil && t.Colors != nil {
+		out[""] = t
 	}
-	t, err := checkTokens(t, families)
+	return out
+}
+
+func (s tokenSets) String() string {
+	b, _ := json.Marshal(struct {
+		Sets tokenSets `json:"sets"`
+	}{s})
+	return string(b)
+}
+
+// themeDefaults: Standard des Design-Moduls, überschrieben mit theme.json.
+func themeDefaults(th themeCtx) Tokens {
+	d := defaultTokens()
+	if tt := th.Tokens; tt != nil {
+		if len(tt.Colors) > 0 {
+			d.Colors = map[string]string{}
+			for k, v := range tt.Colors {
+				d.Colors[k] = v
+			}
+		}
+		if tt.FontHeading != "" {
+			d.Heading = themeFont
+		}
+		if tt.FontBody != "" {
+			d.Body = themeFont
+		}
+		for _, l := range []struct {
+			in, key string
+			out     *string
+		}{{tt.Radius, "radius", &d.Radius}, {tt.Space, "space", &d.Space}, {tt.Container, "container", &d.Container}} {
+			if l.in != "" {
+				*l.out = l.in
+			}
+		}
+	}
+	if t, err := checkTokens(d, nil, th); err == nil {
+		return t
+	}
+	return defaultTokens()
+}
+
+// loadTokens liest die Tokens des aktiven Themes; fehlen sie, gelten die
+// Standardwerte des Themes. Ungültig → Standard.
+func loadTokens(raw string, families []string, th themeCtx) Tokens {
+	t, ok := parseSets(raw)[th.ID]
+	if !ok {
+		return themeDefaults(th)
+	}
+	t, err := checkTokens(t, families, th)
 	if err != nil {
-		// z. B. eine gelöschte Schrift: Systemschrift statt Standard für alles.
-		d := defaultTokens()
-		if t2, err2 := checkTokens(Tokens{Colors: t.Colors, Heading: d.Heading, Body: d.Body, Radius: t.Radius, Space: t.Space, Container: t.Container}, families); err2 == nil {
+		// z. B. eine gelöschte Schrift: Standardschrift statt Standard für alles.
+		d := themeDefaults(th)
+		if t2, err2 := checkTokens(Tokens{Colors: t.Colors, Heading: d.Heading, Body: d.Body, Radius: t.Radius, Space: t.Space, Container: t.Container}, families, th); err2 == nil {
 			return t2
 		}
 		return d
@@ -233,14 +308,14 @@ func validTemplate(id string) bool {
 }
 
 // rootCSS baut „:root{…}“ aus geprüften Tokens und der Vorlage.
-func rootCSS(t Tokens, tmpl string) string {
+func rootCSS(t Tokens, tmpl string, th themeCtx) string {
 	var b strings.Builder
 	b.WriteString(":root{")
 	for _, c := range colorKeys {
 		b.WriteString("--stx-color-" + c.Key + ":" + t.Colors[c.Key] + ";")
 	}
-	b.WriteString("--stx-font-heading:" + fontStack(t.Heading) + ";")
-	b.WriteString("--stx-font-body:" + fontStack(t.Body) + ";")
+	b.WriteString("--stx-font-heading:" + fontStack(t.Heading, th.stack(true)) + ";")
+	b.WriteString("--stx-font-body:" + fontStack(t.Body, th.stack(false)) + ";")
 	b.WriteString("--stx-radius:" + t.Radius + ";--stx-space:" + t.Space + ";--stx-container:" + t.Container + ";")
 	for _, lt := range layoutTemplates {
 		if lt.ID == tmpl {

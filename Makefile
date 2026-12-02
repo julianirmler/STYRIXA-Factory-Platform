@@ -28,7 +28,7 @@ matrix:
 ui:
 	cd factory-ui && npm ci && npm run build && npm test
 	# Eigene Editor-Skripte des CMS (ohne Build-Schritt): nur Syntax prüfen.
-	for f in cms-template/internal/modules/content/static/editor*.js cms-template/internal/modules/media/static/*.js cms-template/internal/modules/seo/static/*.js cms-template/internal/modules/seo/public/*.js cms-template/internal/modules/design/static/*.js; do node --check "$$f" || exit 1; done
+	for f in cms-template/internal/modules/content/static/editor*.js cms-template/internal/modules/media/static/*.js cms-template/internal/modules/seo/static/*.js cms-template/internal/modules/seo/public/*.js cms-template/internal/modules/design/static/*.js cms-template/internal/modules/themes/static/*.js; do node --check "$$f" || exit 1; done
 	# Einwilligungs-Logik für Google Analytics (Session 4.7)
 	node --test cms-template/internal/modules/seo/*.test.js
 

@@ -45,11 +45,16 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 		uploadJS      = "../../internal/modules/design/static/design-upload.js"
 		themeMarker   = "--stx-header-direction" // öffentliches CSS der Vorlagen
 		themeCSS      = "../../internal/modules/design/public/css/base.css"
+		themesMarker  = `data-styrixa-template="themes-home"` // Session 4.6
+		themesTmpl    = "../../internal/modules/themes/templates/home.html"
+		themesUpMark  = "data-themes-upload-status" // ZIP-Upload im Admin
+		themesUpJS    = "../../internal/modules/themes/static/themes-upload.js"
 		coreMarker    = "Dieser Bereich ist noch in Arbeit" // Kern-Template: immer enthalten
 	)
 	for tmpl, marker := range map[string]string{shopTmpl: shopMarker, contentTmpl: contentMarker, editorJS: editorMarker, dashTmpl: dashMarker,
 		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker, geoJS: geoMarker, consentJS: consentMarker,
-		usersTmpl: usersMarker, twofaTmpl: twofaMarker, designTmpl: designMarker, uploadJS: uploadMarker, themeCSS: themeMarker} {
+		usersTmpl: usersMarker, twofaTmpl: twofaMarker, designTmpl: designMarker, uploadJS: uploadMarker, themeCSS: themeMarker,
+		themesTmpl: themesMarker, themesUpJS: themesUpMark} {
 		src, err := os.ReadFile(tmpl)
 		if err != nil || !bytes.Contains(src, []byte(marker)) {
 			t.Fatalf("Marker fehlt in %s (Test an das Template anpassen): %v", tmpl, err)
@@ -59,17 +64,18 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 	// Auch Pflichtmodule sind isoliert: ohne mod_content kein Content-Code.
 	const req = "mod_content mod_dashboard"
 	for _, tc := range []struct {
-		tags                                                             string
-		wantShop, wantContent, wantMedia, wantSEO, wantUsers, wantDesign bool
+		tags                                                                         string
+		wantShop, wantContent, wantMedia, wantSEO, wantUsers, wantDesign, wantThemes bool
 	}{
-		{"", false, false, false, false, false, false},
-		{req, false, true, false, false, false, false},
-		{req + " mod_media", false, true, true, false, false, false},
-		{req + " mod_media mod_shop", true, true, true, false, false, false},
-		{req + " mod_seo", false, true, false, true, false, false},
-		{req + " mod_users", false, true, false, false, true, false},
-		{req + " mod_design", false, true, false, false, false, true},
-		{"mod_media mod_shop", true, false, true, false, false, false},
+		{"", false, false, false, false, false, false, false},
+		{req, false, true, false, false, false, false, false},
+		{req + " mod_media", false, true, true, false, false, false, false},
+		{req + " mod_media mod_shop", true, true, true, false, false, false, false},
+		{req + " mod_seo", false, true, false, true, false, false, false},
+		{req + " mod_users", false, true, false, false, true, false, false},
+		{req + " mod_design", false, true, false, false, false, true, false},
+		{req + " mod_design mod_themes", false, true, false, false, false, true, true},
+		{"mod_media mod_shop", true, false, true, false, false, false, false},
 	} {
 		t.Run("tags="+tc.tags, func(t *testing.T) {
 			t.Parallel()
@@ -112,6 +118,11 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 			for _, mk := range []string{designMarker, uploadMarker, themeMarker} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantDesign {
 					t.Errorf("Design-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantDesign)
+				}
+			}
+			for _, mk := range []string{themesMarker, themesUpMark} {
+				if got := bytes.Contains(b, []byte(mk)); got != tc.wantThemes {
+					t.Errorf("Themes-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantThemes)
 				}
 			}
 			for _, mk := range []string{usersMarker, twofaMarker} {

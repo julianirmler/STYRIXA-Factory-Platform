@@ -1,0 +1,4 @@
+<footer class="site-footer">
+  <ul>{{ range .Site.Legal }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>{{ end }}</ul>
+  <p>© {{ .Year }} {{ .Site.Title }}</p>
+</footer>

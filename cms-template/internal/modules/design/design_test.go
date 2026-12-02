@@ -64,7 +64,7 @@ func TestCheckTokens(t *testing.T) {
 				tok.Colors[k] = v
 			}
 			tc.edit(&tok)
-			_, err := checkTokens(tok, fams)
+			_, err := checkTokens(tok, fams, themeCtx{})
 			if tc.msg == "" && err != nil {
 				t.Fatalf("unerwarteter Fehler: %v", err)
 			}
@@ -158,7 +158,7 @@ func (page) PublicPage(_ context.Context, path string) (core.PublicPage, bool, e
 	return core.PublicPage{View: core.PublicView{Title: "Kontakt", Body: `<p class="stx-paragraph">Hallo</p>`, Path: "/kontakt"}}, true, nil
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T, extra ...core.Module) *env {
 	t.Helper()
 	dir := t.TempDir()
 	db, err := core.OpenDB(dir)
@@ -167,7 +167,7 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { db.Close() })
 	m := &module{}
-	mods := []core.Module{m, page{}}
+	mods := append([]core.Module{m, page{}}, extra...)
 	ctx := context.Background()
 	if err := core.Migrate(ctx, db, mods); err != nil {
 		t.Fatal(err)
@@ -482,5 +482,105 @@ func TestStaticAsset(t *testing.T) {
 		if w := e.get(p); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
 		}
+	}
+}
+
+// fakeThemes ist ein hochgeladenes Theme (core.ThemeSource, Session 4.6).
+type fakeThemes struct{ at *core.ActiveTheme }
+
+func (*fakeThemes) ID() string                      { return "themes" }
+func (*fakeThemes) Requires() []string              { return nil }
+func (*fakeThemes) Migrations() iofs.FS             { return nil }
+func (*fakeThemes) Mount(*http.ServeMux, core.Deps) {}
+func (*fakeThemes) AdminNav() []core.NavItem        { return nil }
+func (f *fakeThemes) ActiveTheme(context.Context) (core.ActiveTheme, bool, error) {
+	if f.at == nil {
+		return core.ActiveTheme{}, false, nil
+	}
+	return *f.at, true, nil
+}
+
+// Tokens je Theme (Entscheidung 02.12.2026): theme.json ist Standard, eigene
+// Werte gelten je Theme, Zurücksetzen bringt den Theme-Standard zurück.
+func TestTokensPerTheme(t *testing.T) {
+	ft := &fakeThemes{}
+	e := newEnv(t, ft)
+	// Alter Einzelwert (vor 4.6) gilt für die Vorlage.
+	old := defaultTokens()
+	old.Colors["primary"] = "#123456"
+	b, _ := json.Marshal(old)
+	_ = e.set.Set(context.Background(), keyTokens, string(b))
+	if body := e.get("/kontakt").Body.String(); !strings.Contains(body, "--stx-color-primary:#123456;") {
+		t.Fatalf("alter Wert nicht übernommen:\n%s", body)
+	}
+
+	weingut := &core.ActiveTheme{Key: "w@1", ID: "weingut", Name: "Weingut", Tokens: &core.ThemeTokens{
+		Colors: map[string]string{"primary": "#5b1a2e", "on-primary": "#ffffff", "surface": "#fbf8f3", "on-surface": "#1f1a17",
+			"muted": "#6b625c", "border": "#e4dcd2", "accent": "#b08d57"},
+		FontHeading: "'Cormorant', Georgia, serif", Container: "64rem"}}
+	ft.at = weingut
+	body := e.get("/kontakt").Body.String()
+	for _, want := range []string{"--stx-color-primary:#5b1a2e;", "--stx-font-heading:'Cormorant', Georgia, serif;", "--stx-font-body:system-ui", "--stx-container:64rem;"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("Theme-Standard ohne %q:\n%s", want, body)
+		}
+	}
+	admin := e.get("/admin/design").Body.String()
+	if !strings.Contains(admin, "Theme <strong>Weingut</strong>") || !strings.Contains(admin, `<option value="theme" selected>Schrift des Themes`) ||
+		strings.Contains(admin, "Auf Theme-Standard zurücksetzen") {
+		t.Errorf("Admin mit Theme:\n%s", admin)
+	}
+
+	// Eigene Werte für dieses Theme speichern.
+	kv := []string{"heading", "theme", "body", "system-serif", "radius", "0px", "space", "1rem", "container", "64rem"}
+	for k, v := range weingut.Tokens.Colors {
+		kv = append(kv, "color-"+k, v)
+	}
+	kv = append(kv, "color-accent", "#0a7d4b")
+	if w := e.form("/admin/design/tokens", kv...); w.Code != 303 {
+		t.Fatalf("Speichern: %d %s", w.Code, w.Body)
+	}
+	body = e.get("/kontakt").Body.String()
+	if !strings.Contains(body, "--stx-color-accent:#0a7d4b;") || !strings.Contains(body, "--stx-font-heading:'Cormorant'") || !strings.Contains(body, "--stx-font-body:Iowan") {
+		t.Errorf("eigene Werte fehlen:\n%s", body)
+	}
+
+	// Anderes Theme (ohne Tokens) und Vorlage behalten ihre Werte.
+	ft.at = &core.ActiveTheme{Key: "x@1", ID: "anderes", Name: "Anderes"}
+	if body := e.get("/kontakt").Body.String(); !strings.Contains(body, "--stx-color-primary:#1d4ed8;") || strings.Contains(body, "#0a7d4b") {
+		t.Errorf("anderes Theme:\n%s", body)
+	}
+	ft.at = nil
+	if body := e.get("/kontakt").Body.String(); !strings.Contains(body, "--stx-color-primary:#123456;") {
+		t.Errorf("Vorlage verloren:\n%s", body)
+	}
+
+	// Zurück zum Weingut (Rollback): eigene Werte wieder da; Zurücksetzen → theme.json.
+	ft.at = weingut
+	if body := e.get("/kontakt").Body.String(); !strings.Contains(body, "--stx-color-accent:#0a7d4b;") {
+		t.Errorf("Werte nach Rollback verloren")
+	}
+	if !strings.Contains(e.get("/admin/design").Body.String(), "Auf Theme-Standard zurücksetzen") {
+		t.Error("Zurücksetzen fehlt")
+	}
+	if w := e.form("/admin/design/tokens/reset"); w.Code != 303 {
+		t.Fatalf("Zurücksetzen: %d", w.Code)
+	}
+	if body := e.get("/kontakt").Body.String(); !strings.Contains(body, "--stx-color-accent:#b08d57;") {
+		t.Errorf("Theme-Standard nach Zurücksetzen fehlt:\n%s", body)
+	}
+	ft.at = nil
+	if body := e.get("/kontakt").Body.String(); !strings.Contains(body, "--stx-color-primary:#123456;") {
+		t.Error("Zurücksetzen hat die Vorlage gelöscht")
+	}
+
+	// „theme“ ohne Theme-Schrift → abgelehnt; ungültiger Stapel → Systemschrift.
+	kv[1] = "theme"
+	if w := e.form("/admin/design/tokens", kv...); w.Code != 400 {
+		t.Errorf("Theme-Schrift ohne Theme: %d", w.Code)
+	}
+	ft.at = &core.ActiveTheme{Key: "y@1", ID: "boese", Tokens: &core.ThemeTokens{FontBody: "x;}</style><script>"}}
+	if body := e.get("/kontakt").Body.String(); strings.Contains(body, "<script>") || !strings.Contains(body, "--stx-font-body:system-ui") {
+		t.Errorf("ungeprüfter Stapel:\n%s", body)
 	}
 }

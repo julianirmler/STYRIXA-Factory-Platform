@@ -1,0 +1,8 @@
+@font-face { font-family: 'Cormorant'; src: url(../fonts/cormorant-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url(../fonts/inter-var.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+body { margin: 0; background: var(--stx-color-surface); color: var(--stx-color-on-surface); font-family: var(--stx-font-body); }
+h1, h2, h3 { font-family: var(--stx-font-heading); }
+.skip-link { position: absolute; left: -999px; }
+.skip-link:focus-visible { left: var(--stx-space); }
+main { max-width: var(--stx-container); margin: 0 auto; padding: var(--stx-space); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

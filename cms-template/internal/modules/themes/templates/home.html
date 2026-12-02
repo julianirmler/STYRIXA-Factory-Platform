@@ -1,0 +1,68 @@
+<div data-styrixa-template="themes-home" class="themes">
+{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+
+<section aria-labelledby="themes-active-h">
+	<h2 id="themes-active-h">Aktives Design</h2>
+	<p>{{with .Data.Active}}Hochgeladenes Theme <strong>{{.}}</strong>.{{else}}Eingebaute <strong>Design-Vorlage</strong> (Einstellungen unter <a href="/admin/design">Design</a>).{{end}}</p>
+	{{if .Data.CanRoll}}
+	<form method="post" action="/admin/themes/rollback">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<button type="submit">Rollback auf {{with .Data.Previous}}„{{.}}“{{else}}die Design-Vorlage{{end}}</button>
+	</form>
+	{{end}}
+	{{if .Data.Active}}
+	<form method="post" action="/admin/themes/builtin">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<button type="submit" class="link">Design-Vorlage statt Theme verwenden</button>
+	</form>
+	{{end}}
+	<p class="hint">Farben und Schriften des aktiven Themes lassen sich unter <a href="/admin/design">Design</a> anpassen, ohne das Theme zu ändern – je Theme getrennt.</p>
+</section>
+
+<section aria-labelledby="themes-list-h">
+	<h2 id="themes-list-h">Installierte Themes</h2>
+	{{if .Data.Themes}}
+	<ul class="themes-list">
+		{{range .Data.Themes}}
+		<li class="themes-card{{if .Active}} is-active{{end}}">
+			{{if .Screenshot}}<img src="/admin/themes/{{.ID}}/{{.Version}}/screenshot" alt="" width="240" height="180" loading="lazy">{{end}}
+			<div>
+				<h3>{{.Name}} <span class="hint">{{.Version}}</span></h3>
+				<p class="hint">{{if eq .Type "shop"}}Shop-Theme{{else}}Website-Theme{{end}}{{with .Author}} · {{.}}{{end}} · {{.Files}} Dateien · hochgeladen {{.UploadedAt.Format "02.01.2006 15:04"}}</p>
+				{{with .Description}}<p>{{.}}</p>{{end}}
+				{{if .Active}}<p><strong>Aktiv</strong></p>
+				{{else}}
+				{{if .Previous}}<p class="hint">Vorheriges Theme (Ziel des Rollbacks)</p>{{end}}
+				<form method="post" action="/admin/themes/activate">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="theme" value="{{.Ref}}">
+					<button type="submit">Aktivieren</button>
+				</form>
+				{{if not .Previous}}
+				<form method="post" action="/admin/themes/delete">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="theme" value="{{.Ref}}">
+					<button type="submit" class="link">Löschen</button>
+				</form>
+				{{end}}
+				{{end}}
+			</div>
+		</li>
+		{{end}}
+	</ul>
+	{{else}}
+	<p>Noch kein Theme hochgeladen.</p>
+	{{end}}
+</section>
+
+<section aria-labelledby="themes-upload-h">
+	<h2 id="themes-upload-h">Theme hochladen</h2>
+	<form data-themes-upload="/admin/themes/upload" enctype="multipart/form-data">
+		<label for="themes-file">ZIP-Datei (Theme-Spezifikation v1, höchstens 20 MB)</label>
+		<input id="themes-file" type="file" name="file" accept=".zip,application/zip" required aria-describedby="themes-file-hint">
+		<p class="hint" id="themes-file-hint">Das Theme wird vollständig geprüft (Struktur, Dateitypen, keine externen Adressen, Pflicht-Hooks, Probelauf der Templates) und erst nach Klick auf „Aktivieren“ verwendet. Jede neue Fassung braucht eine höhere Version in <code>theme.json</code>.</p>
+		<button type="submit">Hochladen und prüfen</button>
+		<p class="hint" role="status" data-themes-upload-status></p>
+	</form>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "themes/themes.css"}}">
+<script src="{{asset "themes/themes-upload.js"}}" defer></script>

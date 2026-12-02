@@ -120,9 +120,9 @@ func markActive(items []MenuItem, path string) []MenuItem {
 }
 
 // publicFuncs sind die Template-Funktionen der Spezifikation v1 für eine Region.
-func (p *Public) publicFuncs(region string) template.FuncMap {
+func publicFuncs(region string, asset func(string) (string, error)) template.FuncMap {
 	return template.FuncMap{
-		"asset": p.asset,
+		"asset": asset,
 		"t":     func(key string) string { return Translate(region, key) },
 		"money": func(v any) (string, error) { return moneyAny(region, v) },
 	}

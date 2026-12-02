@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="{{ .Site.Lang }}">
+<head>
+  {{ template "stx:head" . }}
+  <link rel="stylesheet" href="{{ asset "css/theme.css" }}">
+  <script src="{{ asset "js/menu.js" }}" defer></script>
+</head>
+<body data-theme="weingut-klassik">
+  <a class="skip-link" href="#inhalt">{{ t "nav.skip" }}</a>
+  {{ template "partials/header.html" . }}
+  <main id="inhalt">{{ block "content" . }}{{ end }}</main>
+  {{ template "partials/footer.html" . }}
+  {{ template "stx:foot" . }}
+</body>
+</html>

@@ -1,0 +1,9 @@
+<header class="site-header">
+  <a class="brand" href="/">{{ with .Site.Logo }}<img src="{{ . }}" alt="{{ $.Site.Title }}">{{ else }}{{ .Site.Title }}{{ end }}</a>
+  <details class="menu"><summary>{{ t "nav.menu" }}</summary>
+  <nav aria-label="{{ t "nav.menu" }}"><ul>
+  {{- range .Menu }}<li><a href="{{ .URL }}"{{ if .Active }} aria-current="page"{{ end }}>{{ .Title }}</a>
+    {{- with .Children }}<ul>{{ range . }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>{{ end }}</ul>{{ end }}</li>{{ end }}
+  </ul></nav></details>
+  <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4"/></svg>
+</header>

@@ -1,0 +1,7 @@
+{{ define "content" }}
+<article class="page" data-theme-page="page">
+  <h1>{{ .Page.Title }}</h1>
+  {{ with .Page.Summary }}<p class="lead">{{ . }}</p>{{ end }}
+  {{ .Page.Content }}
+</article>
+{{ end }}

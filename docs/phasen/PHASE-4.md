@@ -150,7 +150,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 4.4 Rollen je Route, TOTP mit RFC-Testvektoren, Aktivitätsprotokoll
 - [x] 4.5 Tokens als CSS-Variablen, lokale Fonts, Datenvertrag v1
 - [x] 4.7 GA nur nach Einwilligung, 0 Google-Anfragen ohne Zustimmung
-- [ ] 4.6 Theme-ZIP aus dem Skill angenommen, Negativ-Suite grün, Rollback
+- [x] 4.6 Theme-ZIP aus dem Skill angenommen, Negativ-Suite grün, Rollback
 - [ ] Alle 36 Kombinationen gebaut und getestet, `make check` und CI grün (M3)
 
 ## Abschluss jeder Session
@@ -167,4 +167,6 @@ Vorhanden – benutzen, nicht neu bauen:
 - ~~4.4: QR-Code für 2FA~~ **Entschieden 30.11.2026:** eigener QR-Encoder (siehe 4.4).
 - ~~4.5: Woher kommt `.Menu`?~~ **Entschieden 02.12.2026:** automatisch aus der Seitenhierarchie (oberste Ebene in Anlage-Reihenfolge, eine Ebene Unterseiten, ohne Startseite).
 - ~~4.5: `.Site.Legal`~~ **Entschieden 02.12.2026:** freie Links im Design-Admin bis 5.1. Logo-Format: PNG (Transparenz), `.CSRF` bis Phase 5 leer.
+- ~~4.6: Theme-Tokens vs. Design-Tokens~~ **Entschieden 02.12.2026:** je Theme – `theme.json` ist Standard, Anpassungen im Design-Modul werden je Theme-ID gespeichert, Zurücksetzen möglich.
+- ~~4.6: Finder-ZIPs (`__MACOSX/`)~~ **Entschieden 02.12.2026:** ignorieren (nicht entpackt, nicht geprüft); andere versteckte Dateien → Ablehnung.
 - ~~4.7: Öffentliche CSP für alle Seiten oder nur bei aktivem GA?~~ **Entschieden 02.12.2026:** für alle Seiten (Hinweis im Editor bei Inline-Skripten in Raw-Blöcken).

@@ -53,6 +53,8 @@ type homeView struct {
 	Logo      logo
 	LogoURL   string
 	Legal     string
+	Theme     string // Name des aktiven hochgeladenen Themes; leer = Vorlagen
+	ThemeSet  bool   // eigene Tokens für dieses Theme gespeichert (Zurücksetzen möglich)
 
 	headingCur, bodyCur string // gewählte Schriften (nach Fehler: Eingabe)
 }
@@ -70,9 +72,11 @@ func (m *module) render(w http.ResponseWriter, r *http.Request, status int, errM
 		http.Error(w, msgInternal, http.StatusInternalServerError)
 		return
 	}
-	t := loadTokens(all[keyTokens], families(fonts))
+	th := m.theme(ctx)
+	t := loadTokens(all[keyTokens], families(fonts), th)
+	_, set := parseSets(all[keyTokens])[th.ID]
 	v := homeView{Error: errMsg, Fonts: fonts, Radius: t.Radius, Space: t.Space, Container: t.Container,
-		headingCur: t.Heading, bodyCur: t.Body}
+		headingCur: t.Heading, bodyCur: t.Body, Theme: th.Name, ThemeSet: set && th.ID != ""}
 	tmpl := all[keyTemplate]
 	if !validTemplate(tmpl) {
 		tmpl = layoutTemplates[0].ID
@@ -86,8 +90,11 @@ func (m *module) render(w http.ResponseWriter, r *http.Request, status int, errM
 	if edit != nil {
 		edit(&v)
 	}
-	sel := func(cur string) []option {
+	sel := func(cur string, heading bool) []option {
 		var out []option
+		if s := th.stack(heading); s != "" {
+			out = append(out, option{ID: themeFont, Label: "Schrift des Themes (" + s + ")", Selected: cur == themeFont})
+		}
 		for _, s := range systemFonts {
 			out = append(out, option{ID: s.ID, Label: s.Label, Selected: s.ID == cur})
 		}
@@ -96,7 +103,7 @@ func (m *module) render(w http.ResponseWriter, r *http.Request, status int, errM
 		}
 		return out
 	}
-	v.Heading, v.Body = sel(v.headingCur), sel(v.bodyCur)
+	v.Heading, v.Body = sel(v.headingCur, true), sel(v.bodyCur, false)
 	v.Logo = parseLogo(all[keyLogo])
 	v.LogoURL = v.Logo.URL()
 	if v.Legal == "" {
@@ -141,12 +148,18 @@ func (m *module) saveTokens(w http.ResponseWriter, r *http.Request) {
 	for _, c := range colorKeys {
 		in.Colors[c.Key] = r.PostFormValue("color-" + c.Key)
 	}
+	th := m.theme(r.Context())
 	fonts, err := m.st.fonts(r.Context())
+	var raw string
+	if err == nil {
+		raw, err = m.d.Settings.Get(r.Context(), keyTokens)
+	}
 	if err == nil {
 		var t Tokens
-		if t, err = checkTokens(in, families(fonts)); err == nil {
-			b, _ := json.Marshal(t)
-			err = m.d.Settings.Set(r.Context(), keyTokens, string(b))
+		if t, err = checkTokens(in, families(fonts), th); err == nil {
+			sets := parseSets(raw)
+			sets[th.ID] = t
+			err = m.d.Settings.Set(r.Context(), keyTokens, sets.String())
 		}
 	}
 	m.done(w, r, err, func(v *homeView) {
@@ -156,6 +169,19 @@ func (m *module) saveTokens(w http.ResponseWriter, r *http.Request) {
 		v.Radius, v.Space, v.Container = in.Radius, in.Space, in.Container
 		v.headingCur, v.bodyCur = in.Heading, in.Body
 	})
+}
+
+// resetTokens löscht die eigenen Tokens des aktiven Themes: danach gelten die
+// Werte aus theme.json (bzw. ohne Theme der Standard).
+func (m *module) resetTokens(w http.ResponseWriter, r *http.Request) {
+	th := m.theme(r.Context())
+	raw, err := m.d.Settings.Get(r.Context(), keyTokens)
+	if err == nil {
+		sets := parseSets(raw)
+		delete(sets, th.ID)
+		err = m.d.Settings.Set(r.Context(), keyTokens, sets.String())
+	}
+	m.done(w, r, err, nil)
 }
 
 func (m *module) saveLegal(w http.ResponseWriter, r *http.Request) {
@@ -172,11 +198,12 @@ func (m *module) deleteFont(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	all, err := m.d.Settings.GetAll(r.Context())
 	if err == nil {
-		var fonts []font
-		if fonts, err = m.st.fonts(r.Context()); err == nil {
-			t := loadTokens(all[keyTokens], families(fonts))
-			err = m.st.deleteFont(r.Context(), id, map[string]bool{t.Heading: true, t.Body: true})
+		// Schriften, die irgendein Theme (oder die Vorlage) verwendet.
+		inUse := map[string]bool{}
+		for _, t := range parseSets(all[keyTokens]) {
+			inUse[t.Heading], inUse[t.Body] = true, true
 		}
+		err = m.st.deleteFont(r.Context(), id, inUse)
 	}
 	m.done(w, r, err, nil)
 }
