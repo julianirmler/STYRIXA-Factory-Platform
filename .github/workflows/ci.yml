@@ -26,6 +26,8 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l cms-template factory-api)"
       - name: Tests
+        env:
+          STYRIXA_RSS_VARIANTS: "1"
         run: make test
       - name: M1 – RSS mit allen Modulen anzeigen (< 20 MB, läuft auch in make test)
         env:
