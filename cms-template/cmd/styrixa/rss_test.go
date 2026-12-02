@@ -61,24 +61,13 @@ func TestServerRSSBelow20MB(t *testing.T) {
 		tags []string
 		env  []string
 	}{
-		{"GOMEMLIMIT=6MiB", all, []string{"GOMEMLIMIT=6MiB"}},
+		{"Wiederholung", all, nil},
 		{"GOMEMLIMIT=8MiB", all, []string{"GOMEMLIMIT=8MiB"}},
-		{"GOGC=10", all, []string{"GOGC=10"}},
+		{"GOMAXPROCS=2", all, []string{"GOMAXPROCS=2"}},
 		{"GOMAXPROCS=1", all, []string{"GOMAXPROCS=1"}},
 		{"nur Pflichtmodule", []string{"mod_content", "mod_dashboard"}, nil},
 	} {
 		t.Logf("Variante %s: %d KB", v.name, measureRSS(t, v.tags, v.env))
-	}
-	for _, drop := range all {
-		var rest []string
-		for _, tg := range all {
-			if tg != drop && !(drop == "mod_design" && tg == "mod_themes") && !(drop == "mod_media" && tg == "mod_shop") {
-				rest = append(rest, tg)
-			}
-		}
-		if len(rest) == len(all)-1 || drop == "mod_design" || drop == "mod_media" {
-			t.Logf("Variante ohne %s: %d KB", drop, measureRSS(t, rest, nil))
-		}
 	}
 }
 

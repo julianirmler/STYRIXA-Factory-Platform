@@ -98,6 +98,9 @@ func main() {
 		Handler:           core.AfterResponse(handler, lazyJob(jobs)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	// Der Start (Templates parsen, Migrationen) braucht kurz ein Vielfaches des
+	// laufenden Heaps; Go gäbe ihn nur langsam zurück. Einmal sofort freigeben (M1).
+	debug.FreeOSMemory()
 	slog.Info("STYRIXA CMS lauscht", "addr", *addr, "module", len(mods), "daten", dataDir)
 	fatal("Server", srv.ListenAndServe())
 }
