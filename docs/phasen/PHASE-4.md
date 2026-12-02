@@ -151,7 +151,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 4.5 Tokens als CSS-Variablen, lokale Fonts, Datenvertrag v1
 - [x] 4.7 GA nur nach Einwilligung, 0 Google-Anfragen ohne Zustimmung
 - [x] 4.6 Theme-ZIP aus dem Skill angenommen, Negativ-Suite grün, Rollback
-- [ ] Alle 36 Kombinationen gebaut und getestet, `make check` und CI grün (M3)
+- [x] Alle 36 Kombinationen gebaut und getestet, `make check` und CI grün (M3)
 
 ## Abschluss jeder Session
 
