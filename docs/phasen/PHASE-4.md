@@ -148,7 +148,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 4.2 Meta-Felder, Sitemap, robots.txt, Redirects, Search-Console-Tag
 - [x] 4.3 JSON-LD gültig, `llms.txt`, Answer-First-Hinweis
 - [x] 4.4 Rollen je Route, TOTP mit RFC-Testvektoren, Aktivitätsprotokoll
-- [ ] 4.5 Tokens als CSS-Variablen, lokale Fonts, Datenvertrag v1
+- [x] 4.5 Tokens als CSS-Variablen, lokale Fonts, Datenvertrag v1
 - [ ] 4.7 GA nur nach Einwilligung, 0 Google-Anfragen ohne Zustimmung
 - [ ] 4.6 Theme-ZIP aus dem Skill angenommen, Negativ-Suite grün, Rollback
 - [ ] Alle 36 Kombinationen gebaut und getestet, `make check` und CI grün (M3)
@@ -165,6 +165,6 @@ Vorhanden – benutzen, nicht neu bauen:
 - ~~4.1: Logos mit Transparenz~~ **Entschieden 30.11.2026:** Das Logo wird über das **Design-Modul (4.5)** hochgeladen, nicht über die Mediathek. Offen für 4.5: welches Format dort für Transparenz zugelassen wird (z. B. PNG nur für das Logo, mit Magic-Bytes-Prüfung und Größengrenze; SVG bleibt wegen XSS ausgeschlossen).
 - ~~4.2: Speicherort der Meta-Felder~~ **Entschieden 30.11.2026:** eigene Tabelle im SEO-Modul, über die Seiten-ID verknüpft.
 - ~~4.4: QR-Code für 2FA~~ **Entschieden 30.11.2026:** eigener QR-Encoder (siehe 4.4).
-- 4.5: Woher kommt `.Menu` – automatisch aus der Seitenhierarchie (oberste Ebene) oder eigener Menü-Editor?
-- 4.5: `.Site.Legal` ist bis Phase 5.1 leer bzw. kommt aus freien Links im Design-Admin?
+- ~~4.5: Woher kommt `.Menu`?~~ **Entschieden 02.12.2026:** automatisch aus der Seitenhierarchie (oberste Ebene in Anlage-Reihenfolge, eine Ebene Unterseiten, ohne Startseite).
+- ~~4.5: `.Site.Legal`~~ **Entschieden 02.12.2026:** freie Links im Design-Admin bis 5.1. Logo-Format: PNG (Transparenz), `.CSRF` bis Phase 5 leer.
 - 4.7: Öffentliche CSP für alle Seiten einführen (bricht Inline-Skripte in Raw-Blöcken) oder nur bei aktivem GA?

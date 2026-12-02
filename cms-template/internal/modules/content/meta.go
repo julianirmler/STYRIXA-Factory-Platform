@@ -152,3 +152,52 @@ func (m *module) PageRefs(ctx context.Context) ([]core.PageRef, error) {
 	}
 	return out, rows.Err()
 }
+
+// Menu implementiert core.MenuSource (Session 4.5, Nutzerentscheidung
+// 02.12.2026): oberste veröffentlichte Seiten ohne die Startseite in
+// Anlage-Reihenfolge, darunter ihre veröffentlichten direkten Unterseiten.
+// Titel ist der der veröffentlichten Fassung.
+func (m *module) Menu(ctx context.Context) ([]core.MenuItem, error) {
+	if m.st == nil {
+		return nil, nil
+	}
+	rows, err := m.st.db.QueryContext(ctx, `SELECT p.id, IFNULL(p.parent_id, 0), p.path, r.title
+		FROM content_pages p JOIN content_revisions r ON r.id = p.published_revision_id
+		WHERE p.status = 'published' AND p.is_home = 0 AND (p.parent_id IS NULL OR p.parent_id IN (
+			SELECT id FROM content_pages WHERE parent_id IS NULL AND status = 'published' AND is_home = 0))
+		ORDER BY p.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var top []core.MenuItem
+	index := map[int64]int{} // Seiten-ID → Position in top
+	type child struct {
+		parent int64
+		item   core.MenuItem
+	}
+	var children []child
+	for rows.Next() {
+		var id, parent int64
+		var path, title string
+		if err := rows.Scan(&id, &parent, &path, &title); err != nil {
+			return nil, err
+		}
+		it := core.MenuItem{Title: title, URL: "/" + path}
+		if parent == 0 {
+			index[id] = len(top)
+			top = append(top, it)
+		} else {
+			children = append(children, child{parent, it})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, c := range children {
+		if i, ok := index[c.parent]; ok {
+			top[i].Children = append(top[i].Children, c.item)
+		}
+	}
+	return top, nil
+}

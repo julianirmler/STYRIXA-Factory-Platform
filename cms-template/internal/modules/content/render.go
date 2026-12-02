@@ -73,11 +73,11 @@ func (r *renderer) block(v any) {
 	case quoteData:
 		r.quote(d)
 	case struct{}:
-		r.w("<hr>\n")
+		r.w(`<hr class="stx-delimiter">` + "\n")
 	case imageData:
 		r.image(d)
 	case rawData:
-		r.w(d.HTML, "\n") // Vertrauenssache: nur Admins speichern Raw-Blöcke
+		r.w(`<div class="stx-raw">`, d.HTML, "</div>\n") // Vertrauenssache: nur Admins speichern Raw-Blöcke
 	case faqData:
 		r.faqBlock(d)
 	case answerData:
@@ -89,14 +89,14 @@ func (r *renderer) block(v any) {
 
 func (r *renderer) paragraph(d paragraphData) {
 	if t := SanitizeInline(d.Text); plainText(t) != "" || strings.Contains(t, "<br>") {
-		r.w("<p>", t, "</p>\n")
+		r.w(`<p class="stx-paragraph">`, t, "</p>\n")
 	}
 }
 
 func (r *renderer) header(d headerData) {
 	t := SanitizeInline(d.Text)
 	h := "h" + strconv.Itoa(d.Level)
-	r.w("<", h, ` id="`, r.ids.id(plainText(t)), `">`, t, "</", h, ">\n")
+	r.w("<", h, ` class="stx-heading" id="`, r.ids.id(plainText(t)), `">`, t, "</", h, ">\n")
 }
 
 func (r *renderer) list(d listData) {
@@ -104,18 +104,18 @@ func (r *renderer) list(d listData) {
 	if d.Style == "ordered" {
 		tag = "ol"
 	}
-	r.items(tag, d.Items)
+	r.items(tag, d.Items, ` class="stx-list"`)
 	r.w("\n")
 }
 
-func (r *renderer) items(tag string, items []listItem) {
+func (r *renderer) items(tag string, items []listItem, attr string) {
 	if len(items) == 0 {
 		return
 	}
-	r.w("<", tag, ">")
+	r.w("<", tag, attr, ">")
 	for _, it := range items {
 		r.w("<li>", SanitizeInline(it.Content))
-		r.items(tag, it.Items)
+		r.items(tag, it.Items, "")
 		r.w("</li>")
 	}
 	r.w("</", tag, ">")
@@ -128,10 +128,10 @@ func (r *renderer) quote(d quoteData) {
 	}
 	c := SanitizeInline(d.Caption)
 	if plainText(c) == "" {
-		r.w("<blockquote><p>", t, "</p></blockquote>\n")
+		r.w(`<blockquote class="stx-quote"><p>`, t, "</p></blockquote>\n")
 		return
 	}
-	r.w("<figure><blockquote><p>", t, "</p></blockquote><figcaption>", c, "</figcaption></figure>\n")
+	r.w(`<figure class="stx-quote"><blockquote><p>`, t, "</p></blockquote><figcaption>", c, "</figcaption></figure>\n")
 }
 
 func (r *renderer) image(d imageData) {
@@ -139,7 +139,7 @@ func (r *renderer) image(d imageData) {
 	if !ok {
 		return // nur /… oder https:// – sonst Block auslassen
 	}
-	r.w(`<figure><img src="`, html.EscapeString(src), `"`)
+	r.w(`<figure class="stx-image"><img src="`, html.EscapeString(src), `"`)
 	if set := srcset(d.Variants); set != "" {
 		r.w(` srcset="`, html.EscapeString(set), `" sizes="(min-width: 48rem) 42rem, 100vw"`)
 	}
@@ -183,12 +183,12 @@ func (r *renderer) faqBlock(d faqData) {
 		return
 	}
 	r.faq = append(r.faq, items...)
-	r.w(`<section class="faq">`, b.String(), "</section>\n")
+	r.w(`<section class="faq stx-faq">`, b.String(), "</section>\n")
 }
 
 func (r *renderer) answer(d answerData) {
 	q, a := SanitizeInline(d.Question), SanitizeInline(d.Answer)
-	r.w(`<section class="answer"><h2 id="`, r.ids.id(plainText(q)), `">`, q, `</h2><p class="answer-short">`, a, "</p>")
+	r.w(`<section class="answer stx-answer"><h2 id="`, r.ids.id(plainText(q)), `">`, q, `</h2><p class="answer-short">`, a, "</p>")
 	if det := SanitizeInline(d.Details); plainText(det) != "" {
 		r.w(`<div class="answer-details"><p>`, det, "</p></div>")
 	}
@@ -203,7 +203,7 @@ func (r *renderer) cta(d ctaData) {
 	if plainText(t) == "" && (!ok || label == "") {
 		return
 	}
-	r.w(`<p class="cta">`, t)
+	r.w(`<p class="cta stx-cta">`, t)
 	if ok && label != "" {
 		if plainText(t) != "" {
 			r.w(" ")

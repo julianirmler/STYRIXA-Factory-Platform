@@ -137,7 +137,7 @@ func TestSmoke(t *testing.T) {
 	if r.code != http.StatusOK {
 		t.Fatalf("öffentlich %s: %d\n%s", path, r.code, r.body)
 	}
-	for _, want := range []string{"Über uns", `<h2 id="wer-wir-sind">Wer wir sind</h2>`,
+	for _, want := range []string{"Über uns", `<h2 class="stx-heading" id="wer-wir-sind">Wer wir sind</h2>`,
 		"<b>Familienbetrieb</b>", "&lt;script&gt;", "<li>Beratung</li>"} {
 		if !strings.Contains(r.body, want) {
 			t.Errorf("öffentliche Seite enthält %q nicht:\n%s", want, r.body)

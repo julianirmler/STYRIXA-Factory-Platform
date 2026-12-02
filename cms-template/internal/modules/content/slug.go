@@ -18,7 +18,7 @@ const (
 // dass jede registrierte Route hier steht). Unterseiten sind nicht betroffen.
 var Reserved = []string{
 	"admin", "install", "healthz", "cron", "api", "static", "assets",
-	"media", "shop", "feed", "robots.txt", "sitemap.xml",
+	"media", "shop", "feed", "robots.txt", "sitemap.xml", "design", "theme",
 }
 
 func isReserved(slug string) bool {

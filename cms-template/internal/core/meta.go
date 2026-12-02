@@ -124,6 +124,7 @@ func (p *Public) applyMeta(ctx context.Context, v *PublicView) error {
 		if !ok {
 			continue
 		}
+		v.Page.Summary = m.Description // Answer-First-Kurztext, vor SEO-Überschreibung
 		for _, o := range p.overriders {
 			if m, err = o.OverrideMeta(ctx, m); err != nil {
 				return err

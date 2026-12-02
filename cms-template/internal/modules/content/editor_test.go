@@ -159,12 +159,12 @@ func TestEditorOutputRoundTrip(t *testing.T) {
 		t.Fatalf("%d\n%s", w.Code, b)
 	}
 	want := []string{
-		"<p>Tischlerei &amp; Werkstatt, <mark>seit</mark> 1987 –\u00a0<code>Holz</code> <a href=\"https://example.org\" rel=\"noopener\">Link</a></p>",
-		`<h3 id="unsere-werkstatt">Unsere <i>Werkstatt</i></h3>`,
-		`<ol><li>Massivholz<ol><li>Eiche</li></ol></li><li>Montage</li></ol>`,
-		`<figure><blockquote><p>Holz lebt.</p></blockquote><figcaption>Meister</figcaption></figure>`,
-		`<hr>`,
-		`<figure><img src="/media/werkstatt.webp" alt="Hobelbank" loading="lazy" decoding="async"><figcaption>In <b>Graz</b></figcaption></figure>`,
+		"<p class=\"stx-paragraph\">Tischlerei &amp; Werkstatt, <mark>seit</mark> 1987 –\u00a0<code>Holz</code> <a href=\"https://example.org\" rel=\"noopener\">Link</a></p>",
+		`<h3 class="stx-heading" id="unsere-werkstatt">Unsere <i>Werkstatt</i></h3>`,
+		`<ol class="stx-list"><li>Massivholz<ol><li>Eiche</li></ol></li><li>Montage</li></ol>`,
+		`<figure class="stx-quote"><blockquote><p>Holz lebt.</p></blockquote><figcaption>Meister</figcaption></figure>`,
+		`<hr class="stx-delimiter">`,
+		`<figure class="stx-image"><img src="/media/werkstatt.webp" alt="Hobelbank" loading="lazy" decoding="async"><figcaption>In <b>Graz</b></figcaption></figure>`,
 		`<summary>Wie lange dauert es?</summary><div><b>Meist</b> zwei Wochen.</div>`,
 		`<h2 id="was-kostet-ein-tisch">Was kostet ein Tisch?</h2><p class="answer-short">Ab 1.800 Euro.</p>`,
 		`<a class="cta-button" href="/kontakt">Jetzt anfragen</a>`,

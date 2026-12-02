@@ -1,4 +1,4 @@
-//go:build mod_content && mod_dashboard && mod_media && mod_seo && mod_shop && mod_users
+//go:build mod_content && mod_dashboard && mod_design && mod_media && mod_seo && mod_shop && mod_users
 
 package main
 
@@ -29,6 +29,16 @@ var routeRoles = map[string]string{
 	// Dashboard
 	"GET /admin":     core.RoleAuthor,
 	"GET /admin/{$}": core.RoleAuthor,
+	// Design (Session 4.5): nur Admins
+	"GET /admin/design":                    core.RoleAdmin,
+	"GET /admin/design/{$}":                core.RoleAdmin,
+	"POST /admin/design/template":          core.RoleAdmin,
+	"POST /admin/design/tokens":            core.RoleAdmin,
+	"POST /admin/design/legal":             core.RoleAdmin,
+	"POST /admin/design/fonts":             core.RoleAdmin,
+	"POST /admin/design/fonts/{id}/delete": core.RoleAdmin,
+	"POST /admin/design/logo":              core.RoleAdmin,
+	"POST /admin/design/logo/delete":       core.RoleAdmin,
 	// Content
 	"GET /admin/content":                                     core.RoleAuthor,
 	"GET /admin/content/{$}":                                 core.RoleAuthor,

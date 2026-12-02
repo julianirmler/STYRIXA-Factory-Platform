@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{ .Site.Lang }}">
+<head>
+{{ template "stx:head" . }}
+<link rel="stylesheet" href="{{ asset "css/base.css" }}">
+</head>
+<body>
+<a class="skip-link" href="#inhalt">{{ t "nav.skip" }}</a>
+<header class="stx-site-header"><div class="stx-frame stx-site-header__inner">
+<a class="stx-brand" href="/">{{ with .Site.Logo }}<img src="{{ . }}"{{ with $.Site.LogoWidth }} width="{{ . }}"{{ end }}{{ with $.Site.LogoHeight }} height="{{ . }}"{{ end }} alt="{{ with $.Site.Title }}{{ . }}{{ else }}{{ t "nav.home" }}{{ end }}">{{ else }}{{ with .Site.Title }}{{ . }}{{ else }}STYRIXA{{ end }}{{ end }}</a>
+{{ with .Menu }}<nav class="stx-nav" aria-label="{{ t "nav.menu" }}"><ul>
+{{- range . }}
+<li><a href="{{ .URL }}"{{ if .Active }} aria-current="page"{{ end }}>{{ .Title }}</a>
+{{- with .Children }}<ul>{{ range . }}<li><a href="{{ .URL }}"{{ if .Active }} aria-current="page"{{ end }}>{{ .Title }}</a></li>{{ end }}</ul>{{ end }}</li>
+{{- end }}
+</ul></nav>{{ end }}
+</div></header>
+<main id="inhalt" class="stx-measure">
+{{ block "content" . }}{{ end }}
+</main>
+<footer class="stx-site-footer"><div class="stx-frame">
+{{ with .Site.Legal }}<nav aria-label="{{ t "footer.legal" }}"><ul>{{ range . }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>{{ end }}</ul></nav>{{ end }}
+<p>© {{ .Year }} {{ .Site.Title }}</p>
+</div></footer>
+{{ template "stx:foot" . }}
+</body>
+</html>

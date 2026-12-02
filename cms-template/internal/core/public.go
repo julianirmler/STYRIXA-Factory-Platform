@@ -15,6 +15,8 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 )
 
 // Öffentliches Rendering (Session 1.5): Startseite, 404 und 500 als Templates.
@@ -63,6 +65,14 @@ type PublicView struct {
 	NoIndex   bool          // Seite nicht indexieren
 	HeadHTML  template.HTML // Beiträge für stx:head (setzt der Kern)
 	FootHTML  template.HTML // Beiträge für stx:foot (setzt der Kern)
+
+	// Ab Session 4.5: Datenvertrag der Theme-Spezifikation v1 (siehe site.go).
+	// Setzt der Kern beim Rendern; Page.Summary kommt aus PageMeta.
+	Site SiteInfo
+	Page PageInfo
+	Menu []MenuItem
+	Year int
+	CSRF string // für öffentliche Formulare; bis Phase 5 (Shop) leer
 }
 
 // PublicPage ist die Antwort einer PageSource.
@@ -97,13 +107,24 @@ type HitCounter interface {
 	CountHit(ctx context.Context, h Hit) error
 }
 
-// Public rendert die öffentlichen Seiten. Templates werden einmal beim Start
-// geparst – sie stammen aus dem Binary, sind also kein veraltender Zustand.
+// Public rendert die öffentlichen Seiten. Templates stammen aus dem Binary,
+// sind also kein veraltender Zustand. Die Funktionen t und money hängen von
+// der Region ab: je Region ein Satz, geparst beim ersten Gebrauch (der der
+// Standardregion schon beim Start, damit Syntaxfehler sofort auffallen).
 type Public struct {
 	settings Settings
-	pages    map[string]*template.Template
+	layout   string            // Quelltext layout.html (Theme oder Kern)
+	srcs     map[string]string // Quelltext je Seite
+	origin   map[string]string // Herkunft je Datei für Fehlermeldungen
+	sets     map[string]*tmplSet
 	sources  []PageSource
 	counters []HitCounter
+
+	// Session 4.5, siehe site.go
+	menus     []MenuSource
+	brandings []SiteBranding
+	assets    ThemeAssets
+	now       func() time.Time // nil = time.Now
 
 	// Session 4.2, siehe meta.go
 	heads      []PublicHead
@@ -113,7 +134,7 @@ type Public struct {
 	redirects  []RedirectSource
 }
 
-// NewPublic baut die Templates aus Kern-Standard und höchstens einem Theme.
+// NewPublic sammelt die Templates aus Kern-Standard und höchstens einem Theme.
 func NewPublic(settings Settings, mods []Module) (*Public, error) {
 	coreFS, _ := fs.Sub(publicFS, "public/templates")
 	var theme fs.FS
@@ -144,15 +165,17 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		return string(b), "core/" + name, err
 	}
 
-	src, origin, err := pick(PublicLayout)
-	if err != nil {
-		return nil, err
+	p := &Public{settings: settings, srcs: map[string]string{}, origin: map[string]string{}, sets: map[string]*tmplSet{}}
+	for _, name := range append([]string{PublicLayout}, publicPages...) {
+		src, origin, err := pick(name)
+		if err != nil {
+			return nil, err
+		}
+		p.srcs[name], p.origin[name] = src, origin
 	}
-	layout, err := template.New(PublicLayout).Parse(src)
-	if err != nil {
-		return nil, fmt.Errorf("public: %s: %w", origin, err)
+	for _, r := range Regions {
+		p.sets[r] = &tmplSet{}
 	}
-	p := &Public{settings: settings, pages: map[string]*template.Template{}}
 	for _, m := range mods {
 		if ps, ok := m.(PageSource); ok {
 			p.sources = append(p.sources, ps)
@@ -175,25 +198,62 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		if rs, ok := m.(RedirectSource); ok {
 			p.redirects = append(p.redirects, rs)
 		}
-	}
-	for _, name := range publicPages {
-		src, origin, err := pick(name)
-		if err != nil {
-			return nil, err
+		if ms, ok := m.(MenuSource); ok {
+			p.menus = append(p.menus, ms)
 		}
+		if b, ok := m.(SiteBranding); ok {
+			p.brandings = append(p.brandings, b)
+		}
+		if a, ok := m.(ThemeAssets); ok {
+			if p.assets != nil {
+				return nil, fmt.Errorf("public: mehrere Module liefern Theme-Dateien (%s)", m.ID())
+			}
+			p.assets = a
+		}
+	}
+	if _, err := p.pagesFor(Regions[0]); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// tmplSet sind die geparsten Seiten einer Region.
+type tmplSet struct {
+	once  sync.Once
+	pages map[string]*template.Template
+	err   error
+}
+
+// pagesFor liefert die Templates der Region (unbekannt → Standardregion).
+func (p *Public) pagesFor(region string) (map[string]*template.Template, error) {
+	s, ok := p.sets[region]
+	if !ok {
+		region, s = Regions[0], p.sets[Regions[0]]
+	}
+	s.once.Do(func() { s.pages, s.err = p.parse(region) })
+	return s.pages, s.err
+}
+
+func (p *Public) parse(region string) (map[string]*template.Template, error) {
+	layout, err := template.New(PublicLayout).Funcs(p.publicFuncs(region)).Parse(p.srcs[PublicLayout])
+	if err != nil {
+		return nil, fmt.Errorf("public: %s: %w", p.origin[PublicLayout], err)
+	}
+	pages := map[string]*template.Template{}
+	for _, name := range publicPages {
 		t, err := layout.Clone()
 		if err != nil {
 			return nil, err
 		}
-		if _, err := t.New("content").Parse(src); err != nil {
-			return nil, fmt.Errorf("public: %s: %w", origin, err)
+		if _, err := t.New("content").Parse(p.srcs[name]); err != nil {
+			return nil, fmt.Errorf("public: %s: %w", p.origin[name], err)
 		}
 		if _, err := t.New("stx").Parse(publicHooks); err != nil {
 			return nil, fmt.Errorf("public: Hooks: %w", err)
 		}
-		p.pages[name] = t
+		pages[name] = t
 	}
-	return p, nil
+	return pages, nil
 }
 
 // Mount registriert die Startseite und den Auffang-Handler für alles, was
@@ -354,9 +414,20 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 			v.Canonical = AbsoluteURL(all[KeySiteURL], v.Path)
 		}
 	}
+	now := time.Now
+	if p.now != nil {
+		now = p.now
+	}
+	p.siteData(ctx, &v, now())
 	p.hooks(ctx, &v)
+	pages, err := p.pagesFor(v.Lang)
+	if err != nil {
+		slog.Error("public: Templates", "err", err)
+		p.fail(w, r)
+		return false
+	}
 	var buf bytes.Buffer // erst komplett rendern: bei Fehlern eine saubere 500
-	if err := p.pages[name].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
+	if err := pages[name].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
 		slog.Error("public: Template", "template", name, "err", err)
 		p.fail(w, r)
 		return false
@@ -370,7 +441,12 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 func (p *Public) fail(w http.ResponseWriter, r *http.Request) {
 	var buf bytes.Buffer
 	v := PublicView{Lang: Regions[0], Title: "Interner Fehler", Status: http.StatusInternalServerError}
-	if err := p.pages[PublicError].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
+	v.Site.Lang, v.Site.Region, v.Page.Title = v.Lang, v.Lang, v.Title
+	pages, err := p.pagesFor(Regions[0]) // beim Start geparst, scheitert hier nicht
+	if err == nil {
+		err = pages[PublicError].ExecuteTemplate(&buf, PublicLayout, v)
+	}
+	if err != nil {
 		slog.Error("public: 500-Template", "err", err)
 		http.Error(w, msgInternal, http.StatusInternalServerError)
 		return

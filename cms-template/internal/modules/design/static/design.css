@@ -1,0 +1,18 @@
+/* STYRIXA – Design (Session 4.5). Ergänzt admin.css. */
+.design section { margin-top: 2rem; max-width: 48rem; }
+.design section:first-of-type { margin-top: 0; }
+.design h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+.design fieldset { border: 0; padding: 0; margin: 0; }
+.design legend { font-weight: 600; margin-bottom: .25rem; }
+.design label.check { display: flex; align-items: flex-start; gap: .5rem; font-weight: 400; margin: .4rem 0; }
+.design button[type="submit"]:not(.link) { margin-top: .75rem; }
+.design textarea { font: .9rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.design-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .25rem 1rem; }
+.design-color { display: flex; align-items: center; gap: .4rem; }
+.design-color input[type="color"] { width: 2.4rem; height: 2.2rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.design-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.design table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+.design th, .design td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
+.design td form { margin: 0; }
+.design-logo img { max-width: 16rem; height: auto; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.design .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -80,7 +80,7 @@ func TestAutosaveCoalesces(t *testing.T) {
 	if d.RevisionID == c.RevisionID {
 		t.Error("Auto-Save überschreibt die veröffentlichte Revision")
 	}
-	e.expect("/seite", 200, "", "<p>vier</p>")
+	e.expect("/seite", 200, "", "<p class=\"stx-paragraph\">vier</p>")
 
 	// Nach 10 Minuten beginnt eine neue Auto-Save-Revision.
 	now = now.Add(autosaveWindow * time.Second)
@@ -146,7 +146,7 @@ func TestPreview(t *testing.T) {
 	pv := fmt.Sprintf("/admin/content/pages/%d/preview", id)
 	w := e.get(pv)
 	b := w.Body.String()
-	if w.Code != 200 || !strings.Contains(b, "<p>GEHEIMER ENTWURF</p>") || !strings.Contains(b, "Vorschau – nicht öffentlich") {
+	if w.Code != 200 || !strings.Contains(b, "<p class=\"stx-paragraph\">GEHEIMER ENTWURF</p>") || !strings.Contains(b, "Vorschau – nicht öffentlich") {
 		t.Fatalf("Vorschau: %d\n%s", w.Code, b)
 	}
 	h := w.Header()
@@ -194,7 +194,7 @@ func TestRestoreRevision(t *testing.T) {
 		t.Errorf("wiederhergestellt: %+v", d)
 	}
 	e.mustPost(id, "publish")
-	e.expect("/seite", 200, "", "<p>ALTER STAND</p>")
+	e.expect("/seite", 200, "", "<p class=\"stx-paragraph\">ALTER STAND</p>")
 
 	// Revisionsliste: Zeit, Autor, Markierungen, Aktionen.
 	b := e.get(fmt.Sprintf("/admin/content/pages/%d", id)).Body.String()
@@ -242,7 +242,7 @@ func TestSwitchFormat(t *testing.T) {
 	}
 	e.mustPost(id, "format", "format", "html")
 	d, _ := e.m.st.latestDraft(t.Context(), id)
-	if d.Format != FormatHTML || !strings.Contains(d.Body, `<h2 id="hallo">Hallo</h2>`) || !strings.Contains(d.Body, "<b>Graz</b>") {
+	if d.Format != FormatHTML || !strings.Contains(d.Body, `<h2 class="stx-heading" id="hallo">Hallo</h2>`) || !strings.Contains(d.Body, "<b>Graz</b>") {
 		t.Errorf("Blöcke → HTML: %+v", d)
 	}
 	n := e.revCount(id)
@@ -251,12 +251,12 @@ func TestSwitchFormat(t *testing.T) {
 		t.Error("gleicher Modus legt Revision an")
 	}
 	e.mustPost(id, "publish")
-	e.expect("/seite", 200, "", `<h2 id="hallo">Hallo</h2>`)
+	e.expect("/seite", 200, "", `<h2 class="stx-heading" id="hallo">Hallo</h2>`)
 
 	e.mustPost(id, "format", "format", "blocks")
 	d, _ = e.m.st.latestDraft(t.Context(), id)
 	if d.Format != FormatBlocks || d.Body != emptyDoc {
 		t.Errorf("HTML → Blöcke: %+v", d)
 	}
-	e.expect("/seite", 200, "", `<h2 id="hallo">Hallo</h2>`) // veröffentlicht bleibt
+	e.expect("/seite", 200, "", `<h2 class="stx-heading" id="hallo">Hallo</h2>`) // veröffentlicht bleibt
 }

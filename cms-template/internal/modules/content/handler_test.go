@@ -154,7 +154,7 @@ func TestDraftPublishDelete(t *testing.T) {
 	e.expect("/ueber-uns", 404, "", "") // Entwurf bleibt privat
 
 	e.mustPost(id, "publish")
-	e.expect("/ueber-uns", 200, "", "<h1>Über uns</h1>\n<p>Seit 1987 in <b>Graz</b>.</p>")
+	e.expect("/ueber-uns", 200, "", "<h1>Über uns</h1>\n<p class=\"stx-paragraph\">Seit 1987 in <b>Graz</b>.</p>")
 
 	// Neuer Entwurf ändert die öffentliche Seite nicht.
 	e.mustDraft(id, "Über uns (neu)", `{"type":"paragraph","data":{"text":"GEHEIMER ENTWURF"}}`)
@@ -162,7 +162,7 @@ func TestDraftPublishDelete(t *testing.T) {
 		t.Errorf("Entwurf öffentlich sichtbar:\n%s", w.Body)
 	}
 	e.mustPost(id, "publish")
-	e.expect("/ueber-uns", 200, "", "<h1>Über uns (neu)</h1>\n<p>GEHEIMER ENTWURF</p>")
+	e.expect("/ueber-uns", 200, "", "<h1>Über uns (neu)</h1>\n<p class=\"stx-paragraph\">GEHEIMER ENTWURF</p>")
 
 	e.mustPost(id, "unpublish")
 	e.expect("/ueber-uns", 404, "", "")

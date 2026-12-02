@@ -1,0 +1,102 @@
+<div data-styrixa-template="design-home" class="design">
+{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+
+<section aria-labelledby="design-tmpl-h">
+	<h2 id="design-tmpl-h">Vorlage</h2>
+	<form method="post" action="/admin/design/template">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<fieldset>
+			<legend>Aufbau der öffentlichen Seiten</legend>
+			{{range .Data.Templates}}
+			<label class="check"><input type="radio" name="template" value="{{.ID}}"{{if .Selected}} checked{{end}}> <span><strong>{{.Label}}</strong> – {{.Hint}}</span></label>
+			{{end}}
+		</fieldset>
+		<button type="submit">Vorlage speichern</button>
+	</form>
+</section>
+
+<section aria-labelledby="design-tokens-h">
+	<h2 id="design-tokens-h">Farben und Schriften</h2>
+	<p class="hint">Erscheinen als CSS-Variablen (<code>--stx-…</code>) auf jeder Seite – auch hochgeladene Themes verwenden sie. Text auf Flächen muss mindestens 4,5 : 1 Kontrast haben (WCAG AA), sonst wird nicht gespeichert.</p>
+	<form method="post" action="/admin/design/tokens">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<div class="design-colors">
+			{{range .Data.Colors}}
+			<div><label for="t-{{.Key}}">{{.Label}}</label>
+			<span class="design-color"><input type="color" id="c-{{.Key}}" value="{{.Value}}" data-design-mirror="t-{{.Key}}" aria-hidden="true" tabindex="-1">
+			<input id="t-{{.Key}}" name="color-{{.Key}}" value="{{.Value}}" maxlength="7" size="8" pattern="#[0-9A-Fa-f]{6}" title="Farbe als #RRGGBB" spellcheck="false" autocomplete="off"></span></div>
+			{{end}}
+		</div>
+		<div class="design-row">
+			<div><label for="d-heading">Schrift für Überschriften</label>
+			<select id="d-heading" name="heading">{{range .Data.Heading}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+			<div><label for="d-body">Schrift für Fließtext</label>
+			<select id="d-body" name="body">{{range .Data.Body}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+		</div>
+		<div class="design-row">
+			<div><label for="d-radius">Eckenradius</label><input id="d-radius" name="radius" value="{{.Data.Radius}}" maxlength="10" size="8" spellcheck="false"></div>
+			<div><label for="d-space">Abstand</label><input id="d-space" name="space" value="{{.Data.Space}}" maxlength="10" size="8" spellcheck="false"></div>
+			<div><label for="d-container">Containerbreite</label><input id="d-container" name="container" value="{{.Data.Container}}" maxlength="10" size="8" spellcheck="false"></div>
+		</div>
+		<p class="hint">Längen in <code>px</code> oder <code>rem</code>, z. B. <code>6px</code>, <code>1rem</code>, <code>72rem</code>.</p>
+		<button type="submit">Farben und Schriften speichern</button>
+	</form>
+</section>
+
+<section aria-labelledby="design-fonts-h">
+	<h2 id="design-fonts-h">Schriften hochladen</h2>
+	<p class="hint">Schriften werden nur von dieser Website geladen – keine Verbindung zu Google Fonts oder anderen Anbietern (DSGVO). Erlaubt sind WOFF2-Dateien bis 1 MB; bitte die Lizenz beachten (z. B. SIL Open Font License).</p>
+	{{if .Data.Fonts}}
+	<table>
+		<thead><tr><th scope="col">Name</th><th scope="col">Stärke</th><th scope="col">Stil</th><th scope="col">Größe</th><th scope="col"><span class="visually-hidden">Aktion</span></th></tr></thead>
+		<tbody>
+		{{range .Data.Fonts}}
+		<tr><td>{{.Family}}</td><td>{{.Weight}}</td><td>{{if eq .Style "italic"}}kursiv{{else}}normal{{end}}</td><td>{{.Bytes}} Byte</td>
+		<td><form method="post" action="/admin/design/fonts/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="link">Löschen</button></form></td></tr>
+		{{end}}
+		</tbody>
+	</table>
+	{{else}}<p class="hint">Noch keine Schriften hochgeladen.</p>{{end}}
+	<form data-design-upload="/admin/design/fonts" enctype="multipart/form-data">
+		<label for="f-file">WOFF2-Datei</label>
+		<input id="f-file" name="file" type="file" accept=".woff2,font/woff2" required>
+		<div class="design-row">
+			<div><label for="f-family">Name der Schrift</label><input id="f-family" name="family" maxlength="40" required placeholder="Inter" spellcheck="false"></div>
+			<div><label for="f-weight">Stärke</label><input id="f-weight" name="weight" maxlength="7" size="8" value="400" spellcheck="false"></div>
+			<div><label for="f-style">Stil</label><select id="f-style" name="style"><option value="normal">normal</option><option value="italic">kursiv</option></select></div>
+		</div>
+		<p class="hint">Mehrere Dateien mit demselben Namen (z. B. 400 und 700) ergeben eine Schriftfamilie. Variable Schriften: Stärke als Bereich, z. B. <code>100 900</code>.</p>
+		<button type="submit">Schrift hochladen</button>
+		<p class="hint" role="status" data-design-upload-status></p>
+	</form>
+</section>
+
+<section aria-labelledby="design-logo-h">
+	<h2 id="design-logo-h">Logo</h2>
+	{{if .Data.LogoURL}}
+	<p class="design-logo"><img src="{{.Data.LogoURL}}" width="{{.Data.Logo.Width}}" height="{{.Data.Logo.Height}}" alt="Aktuelles Logo"></p>
+	<p class="hint">{{.Data.Logo.Width}} × {{.Data.Logo.Height}} Pixel</p>
+	<form method="post" action="/admin/design/logo/delete"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="link">Logo entfernen</button></form>
+	{{else}}<p class="hint">Ohne Logo zeigt die Website ihren Titel.</p>{{end}}
+	<form data-design-upload="/admin/design/logo" enctype="multipart/form-data">
+		<label for="l-file">PNG-Datei</label>
+		<input id="l-file" name="file" type="file" accept=".png,image/png" required>
+		<p class="hint">PNG mit transparentem Hintergrund, höchstens 512 KB und 2048 × 2048 Pixel. Am besten doppelt so groß wie angezeigt (scharf auf hochauflösenden Bildschirmen).</p>
+		<button type="submit">Logo hochladen</button>
+		<p class="hint" role="status" data-design-upload-status></p>
+	</form>
+</section>
+
+<section aria-labelledby="design-legal-h">
+	<h2 id="design-legal-h">Rechtslinks im Footer</h2>
+	<form method="post" action="/admin/design/legal">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="d-legal">Links</label>
+		<textarea id="d-legal" name="legal" rows="5" maxlength="4000" spellcheck="false" autocomplete="off" placeholder="Impressum | /impressum&#10;Datenschutz | /datenschutz" aria-describedby="d-legal-hint">{{.Data.Legal}}</textarea>
+		<p class="hint" id="d-legal-hint">Eine Zeile je Link: „Titel | Adresse“. Adresse ist ein eigener Pfad (<code>/impressum</code>) oder eine <code>https://</code>-Adresse, höchstens 10 Links. Impressum und Datenschutz am besten als eigene Seiten anlegen.</p>
+		<button type="submit">Rechtslinks speichern</button>
+	</form>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "design/design.css"}}">
+<script src="{{asset "design/design-upload.js"}}" defer></script>
