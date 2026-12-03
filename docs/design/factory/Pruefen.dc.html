@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Server-Identität prüfen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7490}a:hover{color:#155E75}
+</style>
+</helmet>
+<div role="dialog" aria-labelledby="pt" style="width: 100%; max-width: 720px; min-height: 700px; box-sizing: border-box; padding: 24px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #0F172A; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #ECFEFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></div>
+<div>
+<h2 id="pt" style="margin: 0 0 6px; font-family: 'Space Grotesk', sans-serif; font-size: 24px">Ist das wirklich dein Server?</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #475569">Jeder Server hat einen eindeutigen Fingerabdruck. Stimmt er mit dem Wert bei deinem Hoster überein, bist du sicher verbunden.</p>
+</div>
+</div>
+<div style="padding: 16px; border-radius: 12px; background: #0F172A; color: #FFFFFF; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #A5F3FC">Fingerabdruck von 203.0.113.10 · Typ ED25519</span>
+<code style="font-family: ui-monospace, Menlo, monospace; font-size: 15px; line-height: 1.5; word-break: break-all">SHA256:rxoQHU2mCe0GhAA3Fld5Z+x0XQVdvqQI5+sRo/Y4ITY</code>
+</div>
+<div style="font-size: 14px; line-height: 1.55; color: #334155">
+<strong style="display: block; margin-bottom: 4px">Wo finde ich den Vergleichswert?</strong>
+Im Hoster-Panel bei den SSH-Angaben deines Servers – oder in der Web-Konsole mit<br>
+<code style="font-size: 13px; background: #F1F5F9; padding: 2px 6px; border-radius: 6px">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Wert aus dem Panel einfügen (optional, wir vergleichen für dich)
+<input type="text" value="SHA256:rxoQHU2mCe0GhAA3Fld5Z+x0XQVdvqQI5+sRo/Y4ITY" aria-describedby="pm" style="font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 14px; padding: 11px 12px; border: 2px solid #15803D; border-radius: 10px; color: #0F172A">
+</label>
+<p id="pm" style="margin: -10px 0 0; display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: #15803D"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Stimmt Zeichen für Zeichen überein</p>
+<div style="display: flex; gap: 12px; margin-top: auto; flex-wrap: wrap">
+<a href="Fertig.dc.html" style="flex: 1 1 260px; display: flex; justify-content: center; align-items: center; min-height: 48px; border-radius: 12px; background: #0E7490; color: #FFFFFF; font-weight: 600; font-size: 16px; text-decoration: none">Ja, übereinstimmend – übertragen</a>
+<a href="Ausliefern.dc.html" style="flex: 0 1 160px; display: flex; justify-content: center; align-items: center; min-height: 48px; border-radius: 12px; border: 1px solid #CBD5E1; color: #0F172A; font-weight: 500; font-size: 15px; text-decoration: none">Abbrechen</a>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #64748B">Passt der Wert nicht, brich ab und frag deinen Hoster. Dann wird nichts übertragen.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":700}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ Diese Datei wird über `CLAUDE.md` geladen, seit Phase 4 abgeschlossen ist (Rele
 
 **Ziel:** Ein Shop, der in Österreich und der EU an Verbraucher verkaufen darf: Waren, Downloads und Dienstleistungen, auch altersbeschränkte Waren. Das CMS macht einen unvollständigen Shop technisch unmöglich (Bereitschaftsprüfung), führt den Kunden gesetzeskonform durch Bestellung, Bestätigung, Widerruf und Rechnung und liefert dem Betreiber die OSS-Daten.
 **Abnahmekriterien:** die `R-…`-IDs aus [`docs/shop/RECHTSRAHMEN-AT.md`](../shop/RECHTSRAHMEN-AT.md). Jede Session nennt ihre IDs; ein Prüftest je ID (5.10 sammelt sie).
-**Umfang:** 10 Sessions in der Reihenfolge 5.1 → 5.10, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für 5.4 (Steuern/OSS) und 5.5 (Checkout)** 🟣 – dort entscheidet ein Fehler über Geld bzw. Vertragsgültigkeit.
+**Umfang:** 10 Shop-Sessions plus 2 Design-Sessions in der Reihenfolge **5.1 ✓ → D.1 → D.2 → 5.2 → … → 5.10**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für 5.4 (Steuern/OSS) und 5.5 (Checkout)** 🟣 – dort entscheidet ein Fehler über Geld bzw. Vertragsgültigkeit.
 
 ## Ausgangslage (nach Phase 4)
 
@@ -40,6 +40,30 @@ Vorhanden – benutzen, nicht neu bauen:
 - **Pflicht-Hooks:** `stx:foot` gibt Impressum-Link und (mit `mod_shop`) den Link „Vertrag widerrufen“ aus. Theme-Prüfung (4.6) lehnt Shop-Themes ohne `stx:foot` ohnehin ab.
 - **Bereitschaftsprüfung** `ShopReadiness` (Kern-Schnittstelle): Liste fehlender Punkte mit Link zur Behebung (Dashboard-Kachel + Banner im Shop-Admin). Solange sie nicht grün ist: Warenkorb ja, **Kasse gesperrt** mit neutraler Kundenmeldung (R-SYS-1).
 - **Versionierung:** Jede veröffentlichte Revision einer Pflichtseite hat eine ID; `LegalPages.Current(ctx, kind)` liefert ID + Text für Snapshots.
+
+## Session D.1 – CMS-Admin im neuen Design (vor 5.2)
+
+**Abnahme:** alle Admin-Seiten in der neuen Shell; bei 360, 768 und 1280 px kein waagrechtes Scrollen (außer Tabellen-Boxen); Kontraste WCAG AA; Klickflächen ≥ 44 px; Tastaturbedienung inkl. Burger-Menü; Admin-CSP unverändert streng; `make check` und Smoke-Test grün.
+- **Quelle:** `docs/design/cms/*.dc.html` + `docs/design/README.md`. Die Dateien sind **Entwürfe aus einem Design-Werkzeug** – Farben, Abstände, Struktur und Texte übernehmen, **nicht** deren Syntax (`dc-import`, `sc-if`, `sc-for`, Inline-Stile). Zahlen und Namen darin sind Platzhalter; angezeigt werden nur echte Werte.
+- **Grundlage (Kern):** ein Admin-Stylesheet mit CSS-Variablen (Farben laut README, Abstände, Radius) und Bausteinen Button, Karte, Badge, Tabelle (in Scroll-Box), Formularfeld, Reiter, Hinweis. **Mobile First:** Basis 360 px, `min-width` 768/1024 px, Raster mit `auto-fit`/`minmax`. Schriften Inter + Space Grotesk als `woff2` **lokal** eingebettet (OFL, Quelle + SHA-256 in `VENDOR.md`, keine externen Anfragen).
+- **Shell:** ab 1024 px feste dunkle Seitenleiste aus `AdminNav()` (mit Badges, Benutzer unten, „Website ansehen“); darunter Kopfzeile mit **Burger-Menü**: Button mit `aria-expanded`/`aria-controls`, öffnet die komplette Navigation unter der Kopfzeile, schließt per Button und Escape, Fokus springt ins Menü; **ohne JavaScript** per `<details>` bedienbar. Skript als eingebettete Datei, keine Inline-Skripte (CSP).
+- **Übersicht:** Kacheln aus vorhandenen Daten (Aufrufe 7 Tage aus der cookiefreien Zählung, Seiten/Entwürfe, offene Bestellungen nur mit Shop, Systemstatus), **„Zu erledigen“** über eine neue Kern-Schnittstelle (`core.TaskSource` o. ä.: Module melden Aufgaben – Shop-Bereitschaft aus 5.1, Seiten ohne Kurzantwort, wartende Entwürfe), „Zuletzt geändert“.
+- **Seiten:** Baum mit Einrückung, Status „Veröffentlicht / Entwurf / Änderungen offen“, Filter-Reiter mit Anzahl, Suche, Markierung Startseite/Pflichtseite.
+- **Editor im Fokusmodus:** ohne Seitenleiste; Kopfzeile mit Speicheranzeige, Blöcke/HTML (nur Admin), Vorschau, Veröffentlichen; rechts „Seite“, „Suchmaschinen“ (nur mit `mod_seo`) und „Versionen“; mobil Seitenbereich unter dem Inhalt, ohne Zieh-Griffe.
+- **Medien:** Raster, Ordner als Reiter, Detailbereich mit Alt-Text-Erklärung, Größen, „Verwendet auf“ vor dem Löschen.
+- **Anmeldung/2FA und `/install`:** zweigeteilte Anmeldeseite (mobil gestapelt), Code als **ein** Feld mit `autocomplete="one-time-code"` und `inputmode="numeric"` (optisch sechs Kästchen), Einrichtung mit nummerierten Abschnitten.
+- Templates und Assets bleiben per `embed` in ihrem Modul (Build-Tag-Isolierung); der Kern liefert nur Shell und Bausteine. Öffentliche Seiten und Themes bleiben unberührt.
+- Tests: Handler-Tests prüfen Shell/Burger-Markup (`aria-expanded`, `<details>`-Rückfall), kein `<script>` ohne `src`, `TaskSource` tabellengetrieben; Smoke-Test um eine Admin-Seite ergänzen.
+
+## Session D.2 – Factory im neuen Design (vor 5.2)
+
+**Abnahme:** alle drei Schritte wie im Entwurf; bei 360, 768 und 1280 px kein waagrechtes Scrollen; Tastaturbedienung durchgängig; keine externen Anfragen; `npm run build` und `node --test` grün.
+- **Quelle:** `docs/design/factory/*.dc.html` (Main, Ausliefern, Prüfen, Fertig, jeweils mit `-Mobil`). Gleiche Regel wie D.1: Gestaltung übernehmen, nicht die Syntax; IP, Benutzer und Codes im Entwurf sind Platzhalter.
+- **Nur Darstellung:** React + Tailwind bleiben; Logik in `factory-ui/src/lib/` unverändert, fehlende Tests dort ergänzen. Ablauf Zusammenstellen → Ausliefern → Installieren; Schnellstart-Vorlagen „Website“, „Website mit eigenem Design“, „Online-Shop“; Module mit verständlichen Texten und Abhängigkeits-Hinweis; Technik (Paket-ID, SHA-256, Ports) eingeklappt.
+- **KI-Karte „KI-Assistent“ (Erweiterung):** wird aus dem Katalog gespeist und **nur angezeigt, wenn `mod_ai` im Katalog steht** (bis Phase K also ausgeblendet, Test dafür).
+- Ausliefern: SSH-Schlüssel als Datei-Auswahl (Inhalt bleibt im Browser bzw. geht nur an die lokale factory-api, nie in Logs), Fingerprint-Dialog mit Schlüsseltyp (ED25519/ECDSA/RSA – Erfahrung aus 2.3) und optionalem automatischen Vergleich.
+- Fertig-Seite mit Einrichtungs-Code und Erledigt-Liste.
+- **Mobile First:** Basis 360 px, Schritt-Leiste mobil nur Nummern + aktueller Schritt, Zusammenfassung unter dem Inhalt, ab 1024 px daneben. Schriften als `woff2` in `factory-ui/public/fonts/` mit `VENDOR.md` (keine neue npm-Abhängigkeit, keine Google-Fonts-Verbindung).
 
 ## Session 5.2 – Produkt- und Kategorie-Admin
 
@@ -122,6 +146,8 @@ Vorhanden – benutzen, nicht neu bauen:
 ## Abnahme Phase 5 (alles muss erfüllt sein)
 
 - [x] 5.1 Betreiberangaben, Impressum, Pflichtseiten vorbefüllt, Bereitschaftsprüfung sperrt die Kasse
+- [ ] D.1 CMS-Admin in neuer Shell, Burger-Menü mobil, „Zu erledigen“, responsiv 360/768/1280
+- [ ] D.2 Factory im neuen Design, KI-Karte nur mit `mod_ai`, responsiv 360/768/1280
 - [ ] 5.2 Produkt-Admin vollständig, Downloads privat
 - [ ] 5.3 Preisangaben, Tiefstpreis, Labels, Hinweise je Produkttyp
 - [ ] 5.4 Steuern je Land und OSS, CSV-Export

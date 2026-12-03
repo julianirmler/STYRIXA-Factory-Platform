@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **47 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **47 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -276,7 +276,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 
 **M3:** Alle 8 Module fertig, alle 36 Kombinationen gebaut und getestet.
 
-## Phase 5 – Shop komplett nach österreichischem und EU-Recht (10 Sessions)
+## Phase 5 – Shop komplett nach österreichischem und EU-Recht (10 Sessions + D.1/D.2 Design)
 
 Anforderungskatalog mit Quellen: [`docs/shop/RECHTSRAHMEN-AT.md`](shop/RECHTSRAHMEN-AT.md) – die `R-…`-IDs sind die Abnahmekriterien. Rahmen (Entscheidung 25.11.2026): Verkauf an Verbraucher in **Österreich und der EU**, **Waren, Downloads und Dienstleistungen**, **altersbeschränkte Waren** möglich, gesetzliche Muster **vorbefüllt**. Voraussetzung: Phase 3 (Pflichtseiten sind Content-Seiten) und 4.1 Media.
 
@@ -293,6 +293,21 @@ Anforderungskatalog mit Quellen: [`docs/shop/RECHTSRAHMEN-AT.md`](shop/RECHTSRAH
     - **Bereitschaftsprüfung:** Betreiberangaben, Pflichtseiten zugeordnet **und** veröffentlicht, aktive Versandart, gültiger AT-Normalsatz, Zahlungsart (vorerst nur Stripe-Schlüssel; Vorkasse ab 5.5). Gesperrt → `POST /shop/kasse` 503 mit neutraler Meldung im öffentlichen Layout (`Retry-After`), Banner im Shop-Admin, Kachel im Dashboard (nur Admins). Fehler der Prüfung sperren ebenfalls.
     - `cmd/styrixa/buildtags_{dashboard,media,shop}_test.go` ergänzt, damit der CGI-/Server-Vergleichstest auch mit Shop baut.
     - Im Browser (lokal, alle Module außer `mod_users`): Betreiberangaben speichern, Vorlage Widerrufsbelehrung als Entwurf → Editor → veröffentlichen, öffentlicher Text, Impressum, Footer-Hook, Kasse 503, Dashboard-Kachel. **Nicht** geprüft: CGI-Modus im Browser, Safari.
+**Design-Sessions vor 5.2** (Entscheidung 03.12.2026): Beide Oberflächen werden zuerst auf das neue, responsive Design umgestellt, damit alle folgenden Shop-Admin-Seiten gleich mit den neuen Bausteinen entstehen. Reihenfolge: 5.1 ✓ → **D.1** → **D.2** → 5.2 … 5.10.
+
+- [ ] **D.1** CMS-Admin-Redesign (vorher 6.0b) nach dem [Designvorschlag STYRIXA CMS](https://claude.ai/artifact/LTiadpY5qA44EhFXvCL2PM) (03.12.2026; Quelle im Repo: [`docs/design/cms/`](design/cms/), siehe [`docs/design/README.md`](design/README.md)), gleiche Gestaltung wie die Factory: dunkle Navigationsleiste, helle Arbeitsfläche, STYRIXA-Türkis als einziger Akzent, Inter/Space Grotesk **lokal** (OFL, Eintrag in `VENDOR.md`). Nur Admin, öffentliche Seiten und Themes bleiben unberührt; weiter `html/template` + htmx (ADR-002), kein Build-Schritt.
+  - **Kern:** ein Admin-Stylesheet mit CSS-Variablen (Farben, Abstände, Radius) und Bausteinen (Button, Karte, Badge, Tabelle, Formularfeld, Reiter, Hinweis); Shell mit Seitenleiste aus `AdminNav()` inkl. Badges (z. B. „3 offen“), Benutzer unten, „Website ansehen“; auf Handybreite stapelt die Leiste.
+  - **Übersicht:** Kacheln (Aufrufe 7 Tage, Seiten/Entwürfe, offene Bestellungen, Systemstatus), Balken der cookiefreien Zählung, **„Zu erledigen“** über eine neue Kern-Schnittstelle (Module melden Aufgaben: Shop-Bereitschaft, Seiten ohne Kurzantwort, wartende Entwürfe), „Zuletzt geändert“.
+  - **Seiten:** Baum mit Einrückung, Status „Veröffentlicht / Entwurf / Änderungen offen“, Filter-Reiter mit Anzahl, Suche, Markierung Startseite/Pflichtseite.
+  - **Editor im Fokusmodus:** ohne Seitenleiste; Kopfzeile mit Speicheranzeige, Umschalter Blöcke/HTML (nur Admin), Vorschau, Veröffentlichen; rechts „Seite“, „Suchmaschinen“ (Zeichenzähler + Google-Vorschau, nur mit `mod_seo`) und „Versionen“; Answer-First-Block hervorgehoben.
+  - **Medien:** Raster, Ordner als Reiter, Detailbereich mit Alt-Text-Erklärung, Größen und „Verwendet auf“ vor dem Löschen.
+  - **Anmeldung/2FA und `/install`:** zweigeteilte Anmeldeseite, Code-Eingabe als **ein** Feld mit `autocomplete="one-time-code"` (optisch in sechs Kästchen), Einrichtung mit nummerierten Abschnitten und Passwort-Hinweis.
+  - Zahlen im Entwurf sind Platzhalter; angezeigt werden nur echte Werte. Shop-Admin-Seiten aus Phase 5 übernehmen die Bausteine.
+  - **Mobile First** (Entwurf enthält Handy-Ansichten in 390 px): mobil Kopfzeile mit **Burger-Menü** (Button mit `aria-expanded`/`aria-controls`, öffnet die komplette Navigation unter der Kopfzeile, schließt per Button und Escape, Fokus springt ins Menü; ohne JavaScript per `<details>` bedienbar), ab 1024 px feste Seitenleiste; Editor mobil ohne Zieh-Griffe, Seitenbereich unter dem Inhalt; Tabellen in eigener Scroll-Box.
+  - *Abnahme:* alle Admin-Seiten in der neuen Shell und bei 360, 768 und 1280 px ohne waagrechtes Scrollen, Kontraste WCAG AA, Klickflächen ≥ 44 px, Tastaturbedienung, Admin-CSP unverändert streng (keine Inline-Skripte), Smoke-Test grün. Vorgezogen vor 5.2, damit die Shop-Admin-Seiten gleich im neuen Design entstehen.
+- [ ] **D.2** Factory-Redesign (vorher 6.0) nach dem [Designvorschlag](https://claude.ai/artifact/W1DkGwB1WXXt7BYaDa9P1j) (03.12.2026; Quelle im Repo: [`docs/design/factory/`](design/factory/)): Ablauf in drei Schritten (Zusammenstellen → Ausliefern → Installieren), Schnellstart-Vorlagen „Website“, „Website mit eigenem Design“, „Online-Shop“, Module mit verständlichen Texten und Abhängigkeits-Hinweis, **Karte „KI-Assistent“ (Erweiterung)** aus dem Katalog, Technik (Paket-ID, SHA-256, Ports) eingeklappt, SSH-Schlüssel als Datei-Auswahl, Fingerprint-Dialog mit Schlüsseltyp und optionalem automatischen Vergleich, Fertig-Seite mit Einrichtungs-Code und Erledigt-Liste; helles Layout, Inter/Space Grotesk **lokal** (keine Google-Fonts-Verbindung), WCAG AA, Klickflächen ≥ 44 px. Nur Darstellung – Logik in `src/lib/` bleibt, Tests ergänzen. Unabhängig von Phase 5 und K; die KI-Karte erscheint erst, wenn `mod_ai` im Katalog steht (bis dahin ausgeblendet, Test).
+  - **Mobile First** (Entwurf enthält Handy-Ansichten in 390 px): Basis für 360 px, Erweiterung ab 768/1024 px, Schritt-Leiste zeigt mobil nur Nummern + aktuellen Schritt, Zusammenfassung rutscht unter den Inhalt.
+  - *Abnahme:* alle drei Schritte wie im Entwurf, bei 360, 768 und 1280 px ohne waagrechtes Scrollen, `node --test` grün, Tastaturbedienung durchgängig, keine externen Anfragen
 - [ ] **5.2** Produkt- und Kategorie-Admin: Produkttypen Ware/Download/Dienstleistung, Varianten, Lager, Preisverlauf, Grundpreis, Lieferzeit (≤ 30 Tage), Altersgrenze 16/18, Herstellergarantie (Dauer, Marke, Modell), Speditionsware, private Download-Dateien im Datenordner
   - *Abnahme:* alle Felder mit Validierung; Download-Dateien nicht öffentlich abrufbar (Server- und CGI-Modus)
 - [ ] **5.3** Katalog- und Produktseiten: Preis „inkl. USt.“ bzw. Kleinunternehmer-Hinweis, Versandkosten-Link, Grundpreis, 30-Tage-Tiefstpreis, Lieferzeit, **EU-Gewährleistungslabel** (zentral) und **Garantielabel** (je Produkt), Alters- und Widerrufs-Hinweise je Produkttyp, JSON-LD
@@ -328,21 +343,9 @@ Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“
 
 *Auswirkung auf die Factory:* ein weiteres frei wählbares Modul verdoppelt die vorgebauten Kombinationen (36 → 72, Pakete 144 → 288) und etwa die Dauer des Release-Laufs.
 
-## Phase 6 – Factory produktreif → M4 (6 Sessions)
+## Phase 6 – Factory produktreif → M4 (4 Sessions)
 
-- [ ] **6.0** Factory-Redesign nach dem [Designvorschlag](https://claude.ai/artifact/W1DkGwB1WXXt7BYaDa9P1j) (03.12.2026): Ablauf in drei Schritten (Zusammenstellen → Ausliefern → Installieren), Schnellstart-Vorlagen „Website“, „Website mit eigenem Design“, „Online-Shop“, Module mit verständlichen Texten und Abhängigkeits-Hinweis, **Karte „KI-Assistent“ (Erweiterung)** aus dem Katalog, Technik (Paket-ID, SHA-256, Ports) eingeklappt, SSH-Schlüssel als Datei-Auswahl, Fingerprint-Dialog mit Schlüsseltyp und optionalem automatischen Vergleich, Fertig-Seite mit Einrichtungs-Code und Erledigt-Liste; helles Layout, Inter/Space Grotesk **lokal** (keine Google-Fonts-Verbindung), WCAG AA, Klickflächen ≥ 44 px. Nur Darstellung – Logik in `src/lib/` bleibt, Tests ergänzen. Kann vorgezogen werden, da unabhängig von Phase 5 und K.
-  - **Mobile First** (Entwurf enthält Handy-Ansichten in 390 px): Basis für 360 px, Erweiterung ab 768/1024 px, Schritt-Leiste zeigt mobil nur Nummern + aktuellen Schritt, Zusammenfassung rutscht unter den Inhalt.
-  - *Abnahme:* alle drei Schritte wie im Entwurf, bei 360, 768 und 1280 px ohne waagrechtes Scrollen, `node --test` grün, Tastaturbedienung durchgängig, keine externen Anfragen
-- [ ] **6.0b** CMS-Admin-Redesign nach dem [Designvorschlag STYRIXA CMS](https://claude.ai/artifact/LTiadpY5qA44EhFXvCL2PM) (03.12.2026), gleiche Gestaltung wie die Factory: dunkle Navigationsleiste, helle Arbeitsfläche, STYRIXA-Türkis als einziger Akzent, Inter/Space Grotesk **lokal** (OFL, Eintrag in `VENDOR.md`). Nur Admin, öffentliche Seiten und Themes bleiben unberührt; weiter `html/template` + htmx (ADR-002), kein Build-Schritt.
-  - **Kern:** ein Admin-Stylesheet mit CSS-Variablen (Farben, Abstände, Radius) und Bausteinen (Button, Karte, Badge, Tabelle, Formularfeld, Reiter, Hinweis); Shell mit Seitenleiste aus `AdminNav()` inkl. Badges (z. B. „3 offen“), Benutzer unten, „Website ansehen“; auf Handybreite stapelt die Leiste.
-  - **Übersicht:** Kacheln (Aufrufe 7 Tage, Seiten/Entwürfe, offene Bestellungen, Systemstatus), Balken der cookiefreien Zählung, **„Zu erledigen“** über eine neue Kern-Schnittstelle (Module melden Aufgaben: Shop-Bereitschaft, Seiten ohne Kurzantwort, wartende Entwürfe), „Zuletzt geändert“.
-  - **Seiten:** Baum mit Einrückung, Status „Veröffentlicht / Entwurf / Änderungen offen“, Filter-Reiter mit Anzahl, Suche, Markierung Startseite/Pflichtseite.
-  - **Editor im Fokusmodus:** ohne Seitenleiste; Kopfzeile mit Speicheranzeige, Umschalter Blöcke/HTML (nur Admin), Vorschau, Veröffentlichen; rechts „Seite“, „Suchmaschinen“ (Zeichenzähler + Google-Vorschau, nur mit `mod_seo`) und „Versionen“; Answer-First-Block hervorgehoben.
-  - **Medien:** Raster, Ordner als Reiter, Detailbereich mit Alt-Text-Erklärung, Größen und „Verwendet auf“ vor dem Löschen.
-  - **Anmeldung/2FA und `/install`:** zweigeteilte Anmeldeseite, Code-Eingabe als **ein** Feld mit `autocomplete="one-time-code"` (optisch in sechs Kästchen), Einrichtung mit nummerierten Abschnitten und Passwort-Hinweis.
-  - Zahlen im Entwurf sind Platzhalter; angezeigt werden nur echte Werte. Shop-Admin-Seiten aus Phase 5 übernehmen die Bausteine.
-  - **Mobile First** (Entwurf enthält Handy-Ansichten in 390 px): mobil Kopfzeile mit **Burger-Menü** (Button mit `aria-expanded`/`aria-controls`, öffnet die komplette Navigation unter der Kopfzeile, schließt per Button und Escape, Fokus springt ins Menü; ohne JavaScript per `<details>` bedienbar), ab 1024 px feste Seitenleiste; Editor mobil ohne Zieh-Griffe, Seitenbereich unter dem Inhalt; Tabellen in eigener Scroll-Box.
-  - *Abnahme:* alle Admin-Seiten in der neuen Shell und bei 360, 768 und 1280 px ohne waagrechtes Scrollen, Kontraste WCAG AA, Klickflächen ≥ 44 px, Tastaturbedienung, Admin-CSP unverändert streng (keine Inline-Skripte), Smoke-Test grün. **Kann vorgezogen werden** – sinnvoll vor 5.2, damit die Shop-Admin-Seiten gleich im neuen Design entstehen.
+*6.0 und 6.0b wurden am 03.12.2026 als **D.1** (CMS-Admin) und **D.2** (Factory) in Phase 5 vor 5.2 vorgezogen.*
 
 - [ ] **6.1** Kundenkonten per Magic-Link (ADR-011), Projekte (mehrere CMS pro Kunde)
 - [ ] **6.2** Gespeicherte Deploy-Ziele (Fingerprints ja, Passwörter nein), verschlüsselte Deploy-Keys

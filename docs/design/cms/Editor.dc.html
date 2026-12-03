@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Admin – Seite bearbeiten</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F7FA}
+a{color:#0E7490}a:hover{color:#155E75}
+</style>
+<style>
+.stx-wrap{padding:16px 12px 32px}
+.stx-paper{padding:20px 16px 24px}
+.stx-handle{display:none}
+.stx-title{font-size:28px}
+.stx-save{display:none}
+@media (min-width:768px){.stx-wrap{padding:32px 24px 48px}.stx-paper{padding:40px 56px 32px 72px}.stx-handle{display:inline}.stx-title{font-size:36px}.stx-save{display:flex}}
+</style>
+</helmet>
+<div style="min-height: 1040px; background: #F5F7FA; font-family: Inter, system-ui, sans-serif; color: #0F172A">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 0 24px">
+<div style="min-height: 64px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<a href="Seiten.dc.html" aria-label="Zurück zu Seiten" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: #0F172A"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
+<div style="display: flex; flex-direction: column"><span style="font-size: 13px; color: #64748B">Seiten › Leistungen</span><strong style="font-size: 16px">Leistungen</strong></div>
+<span class="stx-save" style="align-items: center; gap: 6px; font-size: 13px; color: #64748B"><span style="width: 8px; height: 8px; border-radius: 999px; background: #15803D"></span>Automatisch gespeichert · vor 5 Sekunden</span>
+<div role="tablist" aria-label="Bearbeitungsmodus" style="display: flex; gap: 4px; padding: 4px; background: #F1F5F9; border-radius: 10px; margin-left: auto">
+<button type="button" role="tab" aria-selected="true" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: #FFFFFF; color: #0F172A; box-shadow: 0 1px 2px rgba(15,23,42,0.08)">Blöcke</button>
+<button type="button" role="tab" style="font: inherit; font-size: 14px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #475569">HTML</button>
+</div>
+<a href="#" style="display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #CBD5E1; color: #0F172A; text-decoration: none; font-weight: 500; font-size: 15px">Vorschau</a>
+<button type="button" style="font: inherit; font-weight: 600; font-size: 15px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #0E7490; color: #FFFFFF; cursor: pointer">Veröffentlichen</button>
+</div>
+</header>
+<div class="stx-wrap" style="max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<article class="stx-paper" style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; display: flex; flex-direction: column; gap: 10px">
+<label style="font-size: 13px; color: #64748B">Seitentitel<input class="stx-title" type="text" value="Leistungen" style="display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: #0F172A; border: 0; outline: none; padding: 0"></label>
+<div style="position: relative; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent; background: #ECFEFF; border-color: #A5F3FC; display: flex; flex-direction: column; gap: 6px"><span class="stx-handle" aria-hidden="true" style="position: absolute; left: -30px; top: 12px; color: #94A3B8; font-size: 14px; letter-spacing: -2px">⋮⋮</span><span style="font-size: 12px; font-weight: 600; color: #0E7490; text-transform: uppercase; letter-spacing: 0.06em">Kurzantwort · Answer-First</span><strong style="font-size: 17px">Was macht STYRIXA?</strong><p style="margin: 0; font-size: 16px; line-height: 1.6; color: #334155">[Kurzantwort in ein bis zwei Sätzen – wird von Suchmaschinen und KI-Assistenten bevorzugt zitiert.]</p></div>
+<div style="position: relative; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent"><span class="stx-handle" aria-hidden="true" style="position: absolute; left: -30px; top: 12px; color: #94A3B8; font-size: 14px; letter-spacing: -2px">⋮⋮</span><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px">Webdesign aus Graz</h2></div>
+<div style="position: relative; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent; border-color: #0E7490; box-shadow: 0 0 0 3px #CFFAFE"><span class="stx-handle" aria-hidden="true" style="position: absolute; left: -30px; top: 12px; color: #94A3B8; font-size: 14px; letter-spacing: -2px">⋮⋮</span><p style="margin: 0; font-size: 16px; line-height: 1.65; color: #334155">[Absatz: Hier steht dein Text. Markiere Wörter, um sie <strong>fett</strong>, <em>kursiv</em> oder als <a href="#">Link</a> zu formatieren.]</p>
+<div role="toolbar" aria-label="Textformat" style="position: absolute; top: -46px; left: 14px; display: flex; gap: 2px; padding: 4px; background: #0F172A; border-radius: 10px">
+<button type="button" aria-label="Fett" style="font: inherit; font-weight: 700; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: #FFFFFF">B</button><button type="button" aria-label="Kursiv" style="font: inherit; font-style: italic; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: #FFFFFF">I</button><button type="button" aria-label="Link" style="font: inherit; width: 36px; height: 36px; border: 0; border-radius: 6px; background: #334155; color: #FFFFFF">↗</button><button type="button" aria-label="Markieren" style="font: inherit; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: #FDE68A">M</button>
+</div></div>
+<div style="position: relative; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent"><span class="stx-handle" aria-hidden="true" style="position: absolute; left: -30px; top: 12px; color: #94A3B8; font-size: 14px; letter-spacing: -2px">⋮⋮</span><div style="height: 220px; border-radius: 12px; border: 2px dashed #CBD5E1; background: #F8FAFC; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #475569; font-size: 14px"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"></path></svg><span>Bild-Block</span><div style="display: flex; gap: 8px"><a href="Medien.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #0E7490; color: #FFFFFF; text-decoration: none; font-weight: 600">Aus Mediathek wählen</a><button type="button" style="font: inherit; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A">Hochladen</button></div></div></div>
+<div style="position: relative; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent"><span class="stx-handle" aria-hidden="true" style="position: absolute; left: -30px; top: 12px; color: #94A3B8; font-size: 14px; letter-spacing: -2px">⋮⋮</span><details open style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px 16px"><summary style="font-weight: 600; cursor: pointer">FAQ · Was kostet eine Website?</summary><p style="margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: #475569">[Antwort]</p></details></div>
+<button type="button" style="align-self: flex-start; margin-top: 8px; font: inherit; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px dashed #94A3B8; background: #FFFFFF; color: #334155; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Block hinzufügen <span style="color: #64748B">oder „/“ tippen</span></button>
+</article>
+<aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px">Seite</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #334155">Adresse<input type="text" value="/leistungen" style="font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; color: #0F172A; font-family: ui-monospace, Menlo, monospace"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #334155">Übergeordnete Seite<select style="font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; color: #0F172A"><option>Keine (oberste Ebene)</option><option>Über uns</option></select></label>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #0E7490">Als Startseite verwenden</label>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px">Suchmaschinen</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #334155"><span style="display: flex; justify-content: space-between">SEO-Titel<span style="font-weight: 400; color: #64748B">41 / 70</span></span><input type="text" value="Leistungen – Webdesign &amp; SEO aus Graz" style="font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; color: #0F172A"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #334155"><span style="display: flex; justify-content: space-between">Beschreibung<span style="font-weight: 400; color: #64748B">0 / 160</span></span><textarea rows="3" placeholder="[Kurze Beschreibung für Google]" style="font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; color: #0F172A; resize: vertical"></textarea></label>
+<div style="padding: 12px; border-radius: 10px; background: #F8FAFC; font-size: 13px; line-height: 1.45"><span style="color: #15803D">styrixa.at › leistungen</span><br><span style="color: #1D4ED8; font-size: 16px">Leistungen – Webdesign &amp; SEO aus Graz</span><br><span style="color: #475569">Ohne Beschreibung zeigt Google die Kurzantwort.</span></div>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #0E7490">Nicht in Suchmaschinen anzeigen</label>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px">Versionen</h2>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+<li style="display: flex; justify-content: space-between"><span>Entwurf · heute 10:41</span><span style="color: #64748B">aktuell</span></li>
+<li style="display: flex; justify-content: space-between"><span>Veröffentlicht · gestern</span><a href="#">Wiederherstellen</a></li>
+<li style="display: flex; justify-content: space-between"><span>Entwurf · 28. Nov.</span><a href="#">Wiederherstellen</a></li>
+</ul>
+</section>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

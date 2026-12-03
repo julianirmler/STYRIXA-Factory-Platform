@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Anmeldung – Bestätigungscode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F7FA}
+a{color:#0E7490}a:hover{color:#155E75}
+</style>
+<style>
+.stx-brand{padding:24px;gap:16px}
+.stx-brand h1{font-size:28px}
+.stx-brand .stx-hide{display:none}
+@media (min-width:768px){.stx-brand{padding:48px;gap:32px}.stx-brand h1{font-size:40px}.stx-brand .stx-hide{display:block}}
+</style>
+</helmet>
+<div style="min-height: 800px; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #0F172A; background: #F5F7FA">
+<section class="stx-brand" style="flex: 1 1 420px; background: #0F172A; color: #E2E8F0; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px"><div style="width: 22px; height: 22px; transform: rotate(45deg); border: 2px solid #22D3EE; border-radius: 4px"></div><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px; color: #FFFFFF">styrixa.at</span></div>
+<div><h1 style="margin: 0 0 12px; font-family: 'Space Grotesk', sans-serif; line-height: 1.1; color: #FFFFFF">Willkommen zurück.</h1><p style="margin: 0; font-size: 17px; line-height: 1.55; color: #CBD5E1; max-width: 380px">Verwalte Seiten, Bilder und deinen Shop an einem Ort.</p></div>
+<p class="stx-hide" style="margin: 0; font-size: 13px; color: #94A3B8">STYRIXA CMS · v0.4.0</p>
+</section>
+<section style="flex: 999 1 520px; display: flex; align-items: center; justify-content: center; padding: 32px 20px; box-sizing: border-box">
+<form style="width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; gap: 8px; font-size: 13px; color: #64748B"><span style="color: #15803D; font-weight: 600">1 Anmelden ✓</span><span>›</span><span style="color: #0F172A; font-weight: 600">2 Bestätigen</span></div>
+<div><h2 style="margin: 0 0 8px; font-family: 'Space Grotesk', sans-serif; font-size: 28px">Bestätigungscode</h2><p style="margin: 0; font-size: 15px; line-height: 1.55; color: #475569">Gib den 6-stelligen Code aus deiner Authenticator-App ein. Angemeldet als <strong>name@firma.at</strong> · <a href="#">ändern</a></p></div>
+<fieldset style="margin: 0; padding: 0; border: 0"><legend style="position: absolute; left: -9999px">Bestätigungscode</legend><div style="display: flex; gap: 10px; flex-wrap: wrap"><input type="text" inputmode="numeric" maxlength="1" aria-label="Ziffer 1" value="4" style="width: 48px; height: 56px; box-sizing: border-box; text-align: center; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 12px; color: #0F172A; background: #FFFFFF"><input type="text" inputmode="numeric" maxlength="1" aria-label="Ziffer 2" value="8" style="width: 48px; height: 56px; box-sizing: border-box; text-align: center; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 12px; color: #0F172A; background: #FFFFFF"><input type="text" inputmode="numeric" maxlength="1" aria-label="Ziffer 3" value="2" style="width: 48px; height: 56px; box-sizing: border-box; text-align: center; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 12px; color: #0F172A; background: #FFFFFF"><input type="text" inputmode="numeric" maxlength="1" aria-label="Ziffer 4" value="" style="width: 48px; height: 56px; box-sizing: border-box; text-align: center; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 600; border: 2px solid #0E7490; border-radius: 12px; color: #0F172A; background: #FFFFFF"><input type="text" inputmode="numeric" maxlength="1" aria-label="Ziffer 5" value="" style="width: 48px; height: 56px; box-sizing: border-box; text-align: center; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 12px; color: #0F172A; background: #FFFFFF"><input type="text" inputmode="numeric" maxlength="1" aria-label="Ziffer 6" value="" style="width: 48px; height: 56px; box-sizing: border-box; text-align: center; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 12px; color: #0F172A; background: #FFFFFF"></div></fieldset>
+<button type="submit" style="font: inherit; font-weight: 600; font-size: 16px; min-height: 48px; border: 0; border-radius: 12px; background: #0E7490; color: #FFFFFF; cursor: pointer">Anmelden</button>
+<a href="#" style="font-size: 14px; text-align: center">Kein Zugriff auf die App? Wiederherstellungscode verwenden</a>
+</form>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
