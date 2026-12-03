@@ -142,3 +142,17 @@ Erlaubte Abhängigkeiten: `modernc.org/sqlite`, `golang.org/x/crypto`. Sonst nur
 - Betreiber-Hinweis im Admin: Mit aktivem GA ist die Website nicht mehr bannerfrei; Datenschutzerklärung ergänzen (Textbaustein), Auftragsverarbeitung mit Google in den GA-Einstellungen bestätigen.
 
 **Warum:** Kunden fragen Google Analytics nach; die rechtssichere Variante in Österreich ist nur Opt-in. Standard „aus“ hält das Versprechen „ohne Cookie-Banner“ für alle, die es nicht brauchen.
+
+## 014 – KI-Modul als Claude-Connector (`mod_ai`)
+
+**Anlass:** 03.12.2026 – Wunsch, jede Seite mit KI zu bearbeiten und Prozesse zu unterstützen; nur in CMS-Paketen, bei denen die Funktion in der Factory gewählt wurde.
+
+**Entscheidung:**
+- **Eigenes optionales Modul `mod_ai`** (Build-Tag), in der Factory als „KI-Assistent“ (Erweiterung) wählbar, in keiner Vorlage vorausgewählt. Ohne Auswahl kein KI-Code im Binary.
+- **Erste Version = Claude-Connector:** Das CMS ist ein Remote-MCP-Server (Streamable HTTP, JSON-RPC mit der Standardbibliothek). Bearbeitet wird aus Claude heraus; dem CMS entstehen keine KI-Kosten, es gibt keine neue Abhängigkeit.
+- **Anmeldung per OAuth 2.1** (Authorization Code + PKCE, dynamische Client-Registrierung), weil Claude für authentifizierte Connectors keinen reinen Maschinen-Zugang unterstützt; der Benutzer meldet sich mit CMS-Konto und 2FA an und stimmt zu. Zugriff immer mit den Rechten dieses Benutzers, Tokens nur als Hash, widerrufbar.
+- **Leitplanken:** standardmäßig nur Entwürfe; Veröffentlichen nur per eigener Freigabe; Pflichtseiten, Steuer-/Rechtswerte, Kundendaten und Raw-HTML sind für die KI gesperrt; jede Änderung ist eine Revision mit Herkunft und steht im Aktivitätsprotokoll.
+- **Datenschutz:** Seiteninhalte werden an Anthropic übermittelt → Textbaustein für die Datenschutzerklärung; Kundendaten verlassen das CMS nie über den Connector.
+- **Offen (vor K.1 bzw. K.4 klären):** ob die Freigabe „veröffentlichen“ überhaupt angeboten wird; ob zusätzlich ein Editor-Button über die Claude-API (Schlüssel des Betreibers) kommt (K.4).
+
+**Warum:** Günstigste Lösung, die „jede Seite mit KI bearbeiten“ vollständig löst, ohne SDK und ohne laufende Kosten im CMS; die Build-Tag-Architektur hält das Modul aus allen anderen Paketen heraus.

@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **41 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **46 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul und +1 Factory-Redesign am 03.12.2026), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -312,7 +312,26 @@ Anforderungskatalog mit Quellen: [`docs/shop/RECHTSRAHMEN-AT.md`](shop/RECHTSRAH
 - [ ] **5.10** Compliance-Abnahme: Testbestellungen je Produkttyp (Ware AT, Ware DE mit OSS, Download, Dienstleistung, Wein 18+) im Stripe-Testmodus inkl. EPS/PayPal, Widerruf, Erstattung, Gutschrift; automatischer Prüftest aller `R-…`; Betreiber-Checkliste aus dem Katalog in die Kunden-Doku übernehmen
   - *Abnahme:* alle `R-…` grün oder begründet als Betreiberpflicht markiert
 
-## Phase 6 – Factory produktreif → M4 (4 Sessions)
+## Phase K – KI-Modul `mod_ai` (4 Sessions, nach Phase 5)
+
+Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“ (Erweiterung)** wählbar und standardmäßig nicht ausgewählt; ohne Häkchen enthält das CMS keinen KI-Code (Build-Tag `mod_ai`). Kern der ersten Version: das CMS als **Claude-Connector** (Remote-MCP-Server), mit dem Seiten, SEO-Felder und Alt-Texte aus Claude heraus bearbeitet werden – standardmäßig nur als Entwurf.
+
+- [ ] 🟣 **K.1** Grundlage und Anmeldung: Eintrag in `modules.json` (keine Pflicht-Abhängigkeit), `mod_ai.go` + Isolationstest; Einstellungsseite „KI für Seiten und Prozesse“ (Hauptschalter aus, Bereiche einzeln freigeben, Rechte „nur Entwürfe“ / optional „veröffentlichen“); **OAuth 2.1** (Authorization Code + PKCE, dynamische Client-Registrierung, Zustimmungsseite mit CMS-Login und 2FA, Tokens nur als Hash, widerrufbar, Liste „Verbindungen“); Rechte = Rechte des angemeldeten Benutzers
+  - *Abnahme:* OAuth-Flow mit Testclient (PKCE, falsche Redirect-URI, abgelaufener/widerrufener Token → 401); ohne `mod_ai` weder Routen noch Templates im Binary
+- [ ] **K.2** MCP-Server (Streamable HTTP, JSON-RPC mit Standardbibliothek, CGI-tauglich ohne dauerhafte Verbindung): Werkzeuge Seiten auflisten/lesen/als Entwurf anlegen/Entwurf speichern/Vorschau-Link, SEO-Titel und -Beschreibung, Medien suchen, Alt-Text setzen; Veröffentlichen nur bei Freigabe. Jedes Werkzeug mit `title`, `readOnlyHint`, `destructiveHint`. Werkzeuge erscheinen nur, wenn das zuständige Modul gebaut ist (Kern-Schnittstellen, kein Modulimport). Jede Änderung = Revision „Entwurf von Claude im Auftrag von …“ + Aktivitätsprotokoll; Rate-Limit
+  - *Leitplanken (fest):* keine Pflichtseiten, keine Steuer-/Rechtswerte, keine Kundendaten (Bestellungen, Adressen), kein Raw-HTML – nur Blöcke durch den Sanitizer aus 3.1
+  - *Abnahme:* Integrationstest mit MCP-Testclient; echter Test: Connector in Claude verbinden (HTTPS auf Port 443), Seite überarbeiten lassen, Entwurf im CMS prüfen und veröffentlichen
+- [ ] **K.3** Prozesse und Shop: Produkttexte aus Stichworten (Entwurf), Content-Prüfung (Seiten ohne Kurzantwort, schwache Beschreibungen, Bilder ohne guten Alt-Text), Monatsbericht aus der cookiefreien Zählung; Datenschutz-Textbaustein (Übermittlung von Seiteninhalten an Anthropic) im Admin
+  - *Abnahme:* Werkzeuge nur mit `mod_shop` bzw. passender Freigabe sichtbar; keine personenbezogenen Daten in Werkzeug-Antworten (Test)
+- [ ] **K.4** *(optional, Entscheidung offen)* KI-Button direkt im Editor („Mit KI überarbeiten“) über die Claude-API per HTTPS mit API-Schlüssel des Betreibers – Vorschlag als Entwurf, Übernahme nur per Klick
+  - *Abnahme:* Schlüssel nie im Log, Vorschlag durchläuft den Sanitizer, Fehler/Timeout ohne Datenverlust
+
+*Auswirkung auf die Factory:* ein weiteres frei wählbares Modul verdoppelt die vorgebauten Kombinationen (36 → 72, Pakete 144 → 288) und etwa die Dauer des Release-Laufs.
+
+## Phase 6 – Factory produktreif → M4 (5 Sessions)
+
+- [ ] **6.0** Factory-Redesign nach dem [Designvorschlag](https://claude.ai/artifact/W1DkGwB1WXXt7BYaDa9P1j) (03.12.2026): Ablauf in drei Schritten (Zusammenstellen → Ausliefern → Installieren), Schnellstart-Vorlagen „Website“, „Website mit eigenem Design“, „Online-Shop“, Module mit verständlichen Texten und Abhängigkeits-Hinweis, **Karte „KI-Assistent“ (Erweiterung)** aus dem Katalog, Technik (Paket-ID, SHA-256, Ports) eingeklappt, SSH-Schlüssel als Datei-Auswahl, Fingerprint-Dialog mit Schlüsseltyp und optionalem automatischen Vergleich, Fertig-Seite mit Einrichtungs-Code und Erledigt-Liste; helles Layout, Inter/Space Grotesk **lokal** (keine Google-Fonts-Verbindung), WCAG AA, Klickflächen ≥ 44 px. Nur Darstellung – Logik in `src/lib/` bleibt, Tests ergänzen. Kann vorgezogen werden, da unabhängig von Phase 5 und K.
+  - *Abnahme:* alle drei Schritte wie im Entwurf, `node --test` grün, Tastaturbedienung durchgängig, keine externen Anfragen
 
 - [ ] **6.1** Kundenkonten per Magic-Link (ADR-011), Projekte (mehrere CMS pro Kunde)
 - [ ] **6.2** Gespeicherte Deploy-Ziele (Fingerprints ja, Passwörter nein), verschlüsselte Deploy-Keys
