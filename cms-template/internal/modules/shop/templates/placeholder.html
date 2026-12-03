@@ -1,5 +1,11 @@
 {{/* Marker für den Build-Tag-Test (cmd/styrixa/isolation_test.go): */}}
-<div class="notice" data-styrixa-template="shop-admin-placeholder">
+<p class="notice" role="note"><strong>Hinweis:</strong> {{.Data.Disclaimer}}</p>
+{{with .Data.Ready}}{{if .Error}}<p class="err" role="alert">Die Shop-Bereitschaft ist gerade nicht prüfbar – die Kasse bleibt gesperrt.</p>
+{{else if .Issues}}<div class="notice" role="alert" data-styrixa-readiness>
+	<p><strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:</p>
+	<ul>{{range .Issues}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
+</div>
+{{end}}{{end}}<div class="notice" data-styrixa-template="shop-admin-placeholder">
 	<p>Der Shop-Bereich „{{.Data.What}}“ ist noch in Arbeit.</p>
 	<p class="hint">Bestellungen, Produkte, Gutscheine und Einstellungen folgen mit dem Shop-Ausbau.</p>
 </div>

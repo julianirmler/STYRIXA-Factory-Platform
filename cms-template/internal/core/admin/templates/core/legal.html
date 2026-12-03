@@ -1,0 +1,129 @@
+{{with .Data}}<p class="notice" role="note"><strong>Hinweis:</strong> {{.Disclaimer}}</p>
+{{with .Error}}<p class="err" role="alert" id="legal-error">{{.}}</p>{{end}}
+{{with .Saved}}<p class="notice" role="status">{{.}}</p>{{end}}
+
+<section aria-labelledby="ready-h">
+<h2 id="ready-h">{{if .Shop}}Shop-Bereitschaft{{else}}Pflichtangaben{{end}}</h2>
+{{if .ReadyErr}}<p class="err">Die Prüfung ist gerade nicht möglich.{{if .Shop}} Die Kasse bleibt gesperrt.{{end}}</p>
+{{else if .Issues}}<p>{{if .Shop}}<strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:{{else}}Noch offen:{{end}}</p>
+<ul>{{range .Issues}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
+{{else}}<p role="status">{{if .Shop}}Alle Pflichtangaben sind vorhanden – die Kasse ist freigegeben.{{else}}Alle Pflichtangaben sind vorhanden.{{end}}</p>{{end}}
+</section>
+
+<section aria-labelledby="betreiber">
+<h2 id="betreiber">Betreiberangaben</h2>
+<p class="hint">Daraus entsteht das <a href="/impressum">Impressum</a> (§ 5 ECG, § 14 UGB, § 63 GewO, § 25 MedienG). Die Angaben stehen auch in geschäftlichen E-Mails des Shops.</p>
+{{if .OwnImprint}}<p class="notice">Unter <code>/impressum</code> ist eine eigene Seite veröffentlicht – sie wird statt des erzeugten Impressums angezeigt. Bitte prüfen, ob sie alle Pflichtangaben enthält, oder sie zurückziehen.</p>{{end}}
+{{$f := .ErrorField}}
+<form method="post" action="/admin/rechtliches/betreiber">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+	<label for="op-name">Name bzw. Firma</label>
+	<input id="op-name" name="name" value="{{.Op.Name}}" maxlength="200" autocomplete="organization"{{if eq $f "name"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-form">Rechtsform</label>
+	<select id="op-form" name="legal_form"{{if eq $f "legal_form"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+		<option value="">– bitte wählen –</option>
+		{{range .Forms}}<option value="{{.ID}}"{{if eq .ID $.Data.Op.LegalForm}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+	<label for="op-street">Straße und Hausnummer der Niederlassung</label>
+	<input id="op-street" name="street" value="{{.Op.Street}}" maxlength="200" autocomplete="street-address"{{if eq $f "street"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-zip">Postleitzahl</label>
+	<input id="op-zip" name="zip" value="{{.Op.Zip}}" maxlength="10" autocomplete="postal-code"{{if eq $f "zip"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-city">Ort</label>
+	<input id="op-city" name="city" value="{{.Op.City}}" maxlength="100" autocomplete="address-level2"{{if eq $f "city"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-country">Land</label>
+	<select id="op-country" name="country">
+		{{range .Countries}}<option value="{{.Code}}"{{if eq .Code $.Data.Op.Country}} selected{{end}}>{{.Name}}</option>{{end}}
+	</select>
+	<label for="op-phone">Telefon</label>
+	<input id="op-phone" name="phone" type="tel" value="{{.Op.Phone}}" maxlength="30" autocomplete="tel" aria-describedby="op-phone-hint{{if eq $f "phone"}} legal-error{{end}}"{{if eq $f "phone"}} aria-invalid="true"{{end}}>
+	<p class="hint" id="op-phone-hint">Keine Mehrwertnummer (0900, 0930, 0939) – Kunden müssen Sie zum Grundtarif erreichen (§ 6b KSchG).</p>
+	<label for="op-email">E-Mail</label>
+	<input id="op-email" name="email" type="email" value="{{.Op.Email}}" maxlength="254" autocomplete="email"{{if eq $f "email"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-purpose">Unternehmensgegenstand</label>
+	<input id="op-purpose" name="purpose" value="{{.Op.Purpose}}" maxlength="300"{{if eq $f "purpose"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-regno">Firmenbuchnummer (bzw. ZVR-Zahl)</label>
+	<input id="op-regno" name="register_no" value="{{.Op.RegisterNo}}" maxlength="40" placeholder="FN 123456a" aria-describedby="op-regno-hint{{if eq $f "register_no"}} legal-error{{end}}"{{if eq $f "register_no"}} aria-invalid="true"{{end}}>
+	<p class="hint" id="op-regno-hint">Pflicht für eingetragene Unternehmen (e.U., GmbH, FlexCo, OG, KG, AG).</p>
+	<label for="op-court">Firmenbuchgericht</label>
+	<input id="op-court" name="register_court" value="{{.Op.RegisterCourt}}" maxlength="100"{{if eq $f "register_court"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-uid">UID</label>
+	<input id="op-uid" name="vat_id" value="{{.Op.VATID}}" maxlength="20" placeholder="ATU12345678"{{if eq $f "vat_id"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-gisa">GISA-Zahl</label>
+	<input id="op-gisa" name="gisa" value="{{.GISA}}" maxlength="12" inputmode="numeric"{{if eq $f "gisa"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-chamber">Kammer/Berufsverband</label>
+	<input id="op-chamber" name="chamber" value="{{.Op.Chamber}}" maxlength="200" placeholder="Wirtschaftskammer Steiermark"{{if eq $f "chamber"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-authority">Aufsichtsbehörde (Gewerbebehörde)</label>
+	<input id="op-authority" name="authority" value="{{.Op.Authority}}" maxlength="200" placeholder="Bezirkshauptmannschaft …"{{if eq $f "authority"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-law">Berufsrecht</label>
+	<input id="op-law" name="profession_law" value="{{.Op.ProfessionLaw}}" maxlength="300" placeholder="Gewerbeordnung: www.ris.bka.gv.at"{{if eq $f "profession_law"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-owner">Medieninhaber (nur wenn abweichend)</label>
+	<input id="op-owner" name="media_owner" value="{{.Op.MediaOwner}}" maxlength="300"{{if eq $f "media_owner"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<label for="op-line">Grundlegende Richtung (Blattlinie, optional)</label>
+	<textarea id="op-line" name="editorial_line" rows="2" maxlength="1000"{{if eq $f "editorial_line"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>{{.Op.EditorialLine}}</textarea>
+
+	<fieldset>
+		<legend>Alternative Streitbeilegung (AStG)</legend>
+		<label><input type="radio" name="adr" value="no"{{if eq .Op.ADR "no"}} checked{{end}}> Wir nehmen nicht an Schlichtungsverfahren teil</label>
+		<label><input type="radio" name="adr" value="yes"{{if eq .Op.ADR "yes"}} checked{{end}}> Wir nehmen an Schlichtungsverfahren teil</label>
+		<label for="op-adr-body">Schlichtungsstelle (bei Teilnahme)</label>
+		<input id="op-adr-body" name="adr_body" value="{{.Op.ADRBody}}" maxlength="300" placeholder="Internetombudsstelle, www.ombudsstelle.at"{{if eq $f "adr_body"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+		<label for="op-complaint">E-Mail für Beschwerden (leer = allgemeine E-Mail)</label>
+		<input id="op-complaint" name="complaint_email" type="email" value="{{.Op.ComplaintEmail}}" maxlength="254"{{if eq $f "complaint_email"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	</fieldset>
+	<fieldset>
+		<legend>Schalter</legend>
+		<label><input type="checkbox" name="small_business" value="1"{{if .Op.SmallBusiness}} checked{{end}}> Kleinunternehmer (keine USt-Ausweisung)</label>
+		<label><input type="checkbox" name="micro_enterprise" value="1"{{if .Op.MicroEnterprise}} checked{{end}}> Kleinstunternehmen nach BaFG (weniger als 10 Beschäftigte und höchstens 2 Mio. € Umsatz oder Bilanzsumme)</label>
+		<p class="hint">Die Shop-Seiten bleiben auch für Kleinstunternehmen barrierefrei; die Barrierefreiheitserklärung bleibt Pflichtseite.</p>
+	</fieldset>
+	<button type="submit">Betreiberangaben speichern</button>
+</form>
+</section>
+
+<section aria-labelledby="register">
+<h2 id="register">Pflichtseiten</h2>
+{{if .NoPages}}<p class="hint">Pflichtseiten sind ohne das Content-Modul nicht verfügbar.</p>{{else}}
+<p class="hint">Pflichtseiten sind normale Seiten. Jede veröffentlichte Fassung wird aufbewahrt; Bestellungen merken sich, welche Fassung galt. Vorlagen entstehen als <strong>Entwurf</strong> – bitte prüfen, ergänzen und veröffentlichen.</p>
+<table>
+<thead><tr><th scope="col">Pflichtseite</th><th scope="col">Seite</th><th scope="col">Status</th></tr></thead>
+<tbody>
+<tr><td>Impressum</td><td><a href="/impressum">/impressum</a></td><td>{{if .OwnImprint}}eigene Seite{{else if .Op.HasImprint}}erzeugt{{else}}fehlt (Betreiberangaben){{end}}</td></tr>
+{{range .Rows}}<tr><td>{{.Title}}</td>
+<td>{{if .Assigned}}<a href="/admin/content/pages/{{.Page.PageID}}">{{.Page.Title}}</a> <code>{{.Page.Path}}</code>{{else}}–{{end}}</td>
+<td>{{if not .Assigned}}nicht zugeordnet{{else if .Page.RevisionID}}veröffentlicht{{else}}Entwurf{{end}}</td></tr>
+{{end}}</tbody>
+</table>
+
+{{range .Rows}}<details{{if not .Assigned}} open{{end}}>
+<summary>{{.Title}} {{if .Assigned}}ändern{{else}}einrichten{{end}}</summary>
+<form method="post" action="/admin/rechtliches/register">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+	<input type="hidden" name="kind" value="{{.Kind}}">
+	<label for="assign-{{.Kind}}">Vorhandene Seite zuordnen</label>
+	<select id="assign-{{.Kind}}" name="page_id">
+		<option value="0">– keine –</option>
+		{{$cur := .Page.PageID}}{{range $.Data.Candidates}}<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Title}} ({{.Path}}{{if not .Published}}, Entwurf{{end}})</option>{{end}}
+	</select>
+	<button type="submit">Zuordnen</button>
+</form>
+<form method="post" action="/admin/rechtliches/vorlage">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+	<input type="hidden" name="kind" value="{{.Kind}}">
+	{{if eq (print .Kind) "widerrufsbelehrung"}}<fieldset>
+		<legend>Produktarten im Shop (gesetzliches Muster, FAGG Anhang I)</legend>
+		<label><input type="checkbox" name="goods" value="1"> Waren</label>
+		<label><input type="checkbox" name="digital" value="1"> Downloads (digitale Inhalte)</label>
+		<label><input type="checkbox" name="service" value="1"> Dienstleistungen</label>
+	</fieldset>
+	<fieldset>
+		<legend>Kosten der Rücksendung (nur bei Waren)</legend>
+		<label><input type="radio" name="return_costs" value="us"> trägt der Shop</label>
+		<label><input type="radio" name="return_costs" value="customer"> trägt der Kunde</label>
+	</fieldset>{{end}}
+	<button type="submit">{{if .Template}}Seite aus gesetzlicher Vorlage anlegen{{else}}Leere Seite anlegen{{end}}</button>
+	{{if .Assigned}}<p class="hint">Legt eine neue Seite an und ordnet sie zu; die bisherige bleibt erhalten.</p>{{end}}
+</form>
+</details>
+{{end}}{{end}}
+</section>
+{{end}}

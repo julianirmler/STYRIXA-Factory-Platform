@@ -29,7 +29,7 @@ type SiteInfo struct {
 	Logo   string // URL des Logos; leer = keines
 	// Maße des Logos in Pixeln (0 = unbekannt) – gegen Layout-Sprünge.
 	LogoWidth, LogoHeight int
-	Legal                 []Link // Rechtslinks (bis 5.1 freie Links aus dem Design-Modul)
+	Legal                 []Link // Rechtslinks: Impressum, Pflichtseiten (Register, 5.1), dann freie Links aus dem Design-Modul
 }
 
 // PageInfo ist .Page im Theme.
@@ -83,6 +83,10 @@ func (p *Public) siteData(ctx context.Context, v *PublicView, now time.Time) {
 		v.Page.Slug = v.Path[i+1:]
 	}
 	v.Year = now.Year()
+	if p.shop {
+		v.LegalHook.Withdraw = PathWithdraw
+	}
+	v.Site.Legal = p.legalLinks(ctx)
 	for _, b := range p.brandings {
 		br, err := b.Branding(ctx)
 		if err != nil {
@@ -92,9 +96,7 @@ func (p *Public) siteData(ctx context.Context, v *PublicView, now time.Time) {
 		if br.Logo != "" {
 			v.Site.Logo, v.Site.LogoWidth, v.Site.LogoHeight = br.Logo, br.LogoWidth, br.LogoHeight
 		}
-		if len(br.Legal) > 0 {
-			v.Site.Legal = br.Legal
-		}
+		v.Site.Legal = appendLinks(v.Site.Legal, br.Legal) // freie Links als Ergänzung
 	}
 	for _, m := range p.menus {
 		items, err := m.Menu(ctx)
@@ -104,6 +106,45 @@ func (p *Public) siteData(ctx context.Context, v *PublicView, now time.Time) {
 		}
 		v.Menu = append(v.Menu, markActive(items, v.Path)...)
 	}
+}
+
+// legalLinks: .Site.Legal aus dem Pflichtseiten-Register (Session 5.1) –
+// Impressum immer, veröffentlichte Pflichtseiten, Shop-Seiten nur mit Shop.
+func (p *Public) legalLinks(ctx context.Context) []Link {
+	out := []Link{{TextImprint, PathImprint}}
+	if p.legal == nil {
+		return out
+	}
+	pages, err := p.legal.LegalLinks(ctx)
+	if err != nil {
+		slog.Error("public: Pflichtseiten", "err", err)
+		return out
+	}
+	for _, k := range LegalKinds {
+		if k.Shop && !p.shop {
+			continue
+		}
+		for _, t := range pages {
+			if t.Kind == k.Kind {
+				out = append(out, Link{t.Title, t.Path})
+			}
+		}
+	}
+	return out
+}
+
+// appendLinks hängt more an, ohne doppelte Adressen.
+func appendLinks(links, more []Link) []Link {
+	for _, l := range more {
+		dup := false
+		for _, x := range links {
+			dup = dup || strings.EqualFold(strings.TrimSuffix(x.URL, "/"), strings.TrimSuffix(l.URL, "/"))
+		}
+		if !dup {
+			links = append(links, l)
+		}
+	}
+	return links
 }
 
 // markActive setzt Active für den Eintrag der aktuellen Seite und alle

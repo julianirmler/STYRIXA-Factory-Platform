@@ -19,7 +19,7 @@ const (
 var Reserved = []string{
 	"admin", "install", "healthz", "cron", "api", "static", "assets",
 	"media", "shop", "feed", "robots.txt", "sitemap.xml", "design", "theme",
-	"seo", "llms.txt",
+	"seo", "llms.txt", "vertrag-widerrufen",
 }
 
 func isReserved(slug string) bool {

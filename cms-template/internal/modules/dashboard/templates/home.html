@@ -8,6 +8,15 @@
 </section>
 
 {{with .Data}}
+{{if .Shop}}<section aria-labelledby="dash-ready" data-styrixa-readiness>
+	<h2 id="dash-ready">Shop-Bereitschaft</h2>
+	{{if .ReadyErr}}<p class="err">Die Prüfung ist gerade nicht möglich – die Kasse bleibt gesperrt.</p>
+	{{else if .Ready}}<p><strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:</p>
+	<ul>{{range .Ready}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
+	{{else}}<p>Alle Pflichtangaben sind vorhanden – die Kasse ist freigegeben.</p>{{end}}
+	<p class="hint">{{.Disclaimer}}</p>
+</section>
+{{end}}
 <section aria-labelledby="dash-views">
 	<h2 id="dash-views">Seitenaufrufe</h2>
 	<div class="dash-cards">

@@ -121,7 +121,7 @@ Vorhanden – benutzen, nicht neu bauen:
 
 ## Abnahme Phase 5 (alles muss erfüllt sein)
 
-- [ ] 5.1 Betreiberangaben, Impressum, Pflichtseiten vorbefüllt, Bereitschaftsprüfung sperrt die Kasse
+- [x] 5.1 Betreiberangaben, Impressum, Pflichtseiten vorbefüllt, Bereitschaftsprüfung sperrt die Kasse
 - [ ] 5.2 Produkt-Admin vollständig, Downloads privat
 - [ ] 5.3 Preisangaben, Tiefstpreis, Labels, Hinweise je Produkttyp
 - [ ] 5.4 Steuern je Land und OSS, CSV-Export

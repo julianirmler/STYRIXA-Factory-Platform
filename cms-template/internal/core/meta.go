@@ -112,7 +112,10 @@ const publicHooks = `{{define "stx:head"}}<meta charset="utf-8">
 {{with .Description}}<meta name="description" content="{{.}}">
 {{end}}{{if .NoIndex}}<meta name="robots" content="noindex">
 {{end}}{{with .Canonical}}<link rel="canonical" href="{{.}}">
-{{end}}{{.HeadHTML}}{{end}}{{define "stx:foot"}}{{.FootHTML}}{{end}}`
+{{end}}{{.HeadHTML}}{{end}}{{define "stx:foot"}}<nav class="stx-legal" aria-label="Pflichtangaben"><a href="` + PathImprint + `">` + TextImprint + `</a>
+{{with .LegalHook.Withdraw}}<a class="stx-withdraw" href="{{.}}" style="display:inline-block;margin:.5rem 0 .5rem 1rem;padding:.5rem 1rem;border:2px solid currentColor;border-radius:.25rem;font-weight:700">` + TextWithdraw + `</a>
+{{end}}</nav>
+{{.FootHTML}}{{end}}`
 
 // applyMeta übernimmt die Metadaten der Seite v.Path in v.
 func (p *Public) applyMeta(ctx context.Context, v *PublicView) error {

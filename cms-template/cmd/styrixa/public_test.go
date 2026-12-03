@@ -50,6 +50,8 @@ func TestPublicServerEqualsCGI(t *testing.T) {
 		core.KeyInstalledAt: time.Now().UTC().Format(time.RFC3339),
 		core.KeySiteTitle:   "Tischlerei Grünwald & Söhne",
 		core.KeySiteRegion:  "de-AT",
+		// Session 5.1: erzeugtes Impressum
+		core.KeyLegalOperator: `{"name":"Tischlerei Grünwald & Söhne OG","legal_form":"og","street":"Werkstraße 2","zip":"8010","city":"Graz","country":"AT","email":"office@example.at","register_no":"FN 1a"}`,
 	} {
 		if err := st.Set(ctx, k, v); err != nil {
 			t.Fatal(err)
@@ -88,6 +90,12 @@ func TestPublicServerEqualsCGI(t *testing.T) {
 		!strings.Contains(home, `<html lang="de-AT">`) {
 		t.Fatalf("Startseite im Server-Modus: %d, ETag %q\n%s", first.StatusCode, etag, home)
 	}
+	// Pflicht-Hook (R-IMP-2, R-WID-1): Impressum immer, „Vertrag widerrufen“
+	// genau dann, wenn der Shop im Binary ist.
+	shop := strings.Contains(buildTags(), "mod_shop")
+	if !strings.Contains(home, `<a href="/impressum">Impressum</a>`) || strings.Contains(home, ">"+core.TextWithdraw+"</a>") != shop {
+		t.Errorf("Pflicht-Hook (Shop = %v):\n%s", shop, home)
+	}
 
 	for _, tc := range []struct {
 		name, method, path, inm string
@@ -97,6 +105,7 @@ func TestPublicServerEqualsCGI(t *testing.T) {
 		{"Startseite HEAD", "HEAD", "/", "", 200},
 		{"Startseite 304", "GET", "/", etag, 304},
 		{"404", "GET", "/gibt/es/nicht", "", 404},
+		{"Impressum", "GET", "/impressum", "", 200},
 		{"Admin ohne Login", "GET", "/admin", "", 303},
 		{"healthz", "GET", "/healthz", "", 200},
 	} {

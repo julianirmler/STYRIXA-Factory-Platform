@@ -137,6 +137,7 @@ func AdminPlaceholder(d Deps, title string) http.HandlerFunc {
 // veralten kann. Beim Start alle zu parsen kostet Speicher (M1: RSS < 20 MB) und
 // im CGI-Modus Zeit bei jeder Anfrage. Syntaxfehler findet CheckTemplates (Tests).
 type Admin struct {
+	mods     []Module // für Rechtliches (LegalPages, ShopReadiness)
 	db       *sql.DB
 	settings Settings
 	nav      []NavItem
@@ -162,7 +163,7 @@ type adminAsset struct {
 
 // NewAdmin baut die Shell aus Kern-Layout und den Templates aller Module.
 func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
-	a := &Admin{db: db, settings: settings, pages: map[string]*adminPage{},
+	a := &Admin{mods: mods, db: db, settings: settings, pages: map[string]*adminPage{},
 		assets: map[string]*adminAsset{}}
 	for _, m := range mods {
 		if _, ok := m.(AdminHome); ok {
@@ -193,6 +194,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 	}
 
 	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Role: RoleAuthor, Order: 0},
+		{Label: "Rechtliches", Path: PathLegal, Icon: "scale", Order: 89},
 		{Label: "Website", Path: PathSite, Icon: "globe", Order: 90}}
 	for _, m := range mods {
 		a.nav = append(a.nav, m.AdminNav()...)
@@ -376,6 +378,10 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET "+PathSite, a.siteAdmin(a.site))
 	mux.HandleFunc("POST "+PathSite, a.siteAdmin(a.saveSite))
+	mux.HandleFunc("GET /admin/rechtliches", a.siteAdmin(a.legal))
+	mux.HandleFunc("POST /admin/rechtliches/betreiber", a.siteAdmin(a.saveOperator))
+	mux.HandleFunc("POST /admin/rechtliches/register", a.siteAdmin(a.assignLegal))
+	mux.HandleFunc("POST /admin/rechtliches/vorlage", a.siteAdmin(a.createLegal))
 	mux.HandleFunc("GET "+pathAdminStatic+"{file}", a.static)
 }
 

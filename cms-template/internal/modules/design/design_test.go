@@ -448,7 +448,9 @@ func TestLegalLinksAndAdmin(t *testing.T) {
 	if w := e.form("/admin/design/legal", "legal", "Impressum | /impressum\nDatenschutz | /datenschutz"); w.Code != 303 {
 		t.Fatal(w.Code)
 	}
-	if b := e.get("/kontakt").Body.String(); !strings.Contains(b, `<li><a href="/impressum">Impressum</a></li><li><a href="/datenschutz">Datenschutz</a></li>`) {
+	// Das Impressum steht seit 5.1 im Pflicht-Hook stx:foot – die Liste lässt es weg (sonst doppelt).
+	if b := e.get("/kontakt").Body.String(); !strings.Contains(b, `<ul><li><a href="/datenschutz">Datenschutz</a></li></ul>`) ||
+		strings.Count(b, `href="/impressum"`) != 1 {
 		t.Errorf("Footer:\n%s", b)
 	}
 	if w := e.form("/admin/design/template", "template", "bunt"); w.Code != 400 {

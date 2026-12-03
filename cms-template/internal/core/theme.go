@@ -102,7 +102,7 @@ func (p *Public) source(ctx context.Context) *tmplSource {
 
 // themeFile sind die Seiten, die ein Theme liefern darf (500 nicht: die
 // Fehlerseite bleibt die des Kerns im Theme-Layout).
-var themePages = []string{PublicContent, PublicHome, PublicNotFound}
+var themePages = []string{PublicContent, PublicHome, PublicNotFound, PublicImprint}
 
 // readTheme liest alle *.html unter fsys. Seiten und Partials kommen in den
 // Satz, fehlende Seiten aus base. strict (Upload): layout.html und page.html
@@ -311,6 +311,13 @@ func (w *limitWriter) Write(b []byte) (int, error) {
 
 var _ io.Writer = (*limitWriter)(nil)
 
+// sampleOperator: Beispiel-Betreiber für den Probelauf von impressum.html.
+var sampleOperator = Operator{Name: "Beispiel GmbH", LegalForm: "gmbh", Street: "Hauptplatz 1", Zip: "8010", City: "Graz",
+	Country: "AT", Phone: "+43 316 123456", Email: "office@example.at", RegisterNo: "FN 123456a",
+	RegisterCourt: "Landesgericht für ZRS Graz", VATID: "ATU12345678", Chamber: "WKO Steiermark",
+	Authority: "Magistrat Graz", ProfessionLaw: "Gewerbeordnung", Purpose: "Handel mit Waren aller Art",
+	EditorialLine: "Information über Produkte", ADR: "yes", ADRBody: "Internetombudsstelle"}
+
 // sampleViews sind Beispieldaten für den Probelauf: einmal voll, einmal leer.
 func sampleViews(region, name string) []PublicView {
 	status, title := 200, "Beispielseite"
@@ -330,7 +337,12 @@ func sampleViews(region, name string) []PublicView {
 		Menu: []MenuItem{{Title: "Leistungen", URL: "/leistungen", Active: true,
 			Children: []MenuItem{{Title: "Webdesign", URL: "/leistungen/webdesign"}}}, {Title: "Kontakt", URL: "/kontakt"}},
 		Year: 2026}
+	full.LegalHook = LegalHook{Withdraw: PathWithdraw}
 	empty := PublicView{Lang: region, Status: status, Site: SiteInfo{Lang: region, Region: region}}
+	if name == PublicImprint { // .Data ist hier ImprintData (Session 5.1)
+		full.Data = sampleOperator.Imprint("123456789")
+		empty.Data = ImprintData{}
+	}
 	return []PublicView{full, empty}
 }
 

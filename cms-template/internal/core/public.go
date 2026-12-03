@@ -32,10 +32,11 @@ const (
 	PublicHome     = "home.html"
 	PublicNotFound = "404.html"
 	PublicError    = "500.html"
-	PublicContent  = "page.html" // Seite aus einem Modul (PageSource); Inhalt in .Body
+	PublicContent  = "page.html"      // Seite aus einem Modul (PageSource); Inhalt in .Body
+	PublicImprint  = "impressum.html" // erzeugtes Impressum (ab 5.1); Daten in .Data (ImprintData)
 )
 
-var publicPages = []string{PublicHome, PublicNotFound, PublicError, PublicContent}
+var publicPages = []string{PublicHome, PublicNotFound, PublicError, PublicContent, PublicImprint}
 
 // PublicTheme implementiert ein Modul, das die öffentlichen Seiten gestaltet.
 // PublicTemplates liefert Dateien mit den Namen oben (im Wurzelordner); eine
@@ -73,6 +74,14 @@ type PublicView struct {
 	Menu []MenuItem
 	Year int
 	CSRF string // für öffentliche Formulare; bis Phase 5 (Shop) leer
+
+	// Ab Session 5.1: Ziele der Pflicht-Links im Hook stx:foot (setzt der Kern).
+	LegalHook LegalHook
+}
+
+// LegalHook sind die Pflicht-Links, die stx:foot immer ausgibt.
+type LegalHook struct {
+	Withdraw string // Online-Widerrufsfunktion; leer ohne Shop (das Impressum steht immer da)
 }
 
 // PublicPage ist die Antwort einer PageSource.
@@ -137,6 +146,10 @@ type Public struct {
 	redirects  []RedirectSource
 
 	csps []PublicCSP // Session 4.7, siehe csp.go
+
+	// Session 5.1, siehe legal.go
+	legal LegalPages
+	shop  bool
 }
 
 // NewPublic sammelt die Templates aus Kern-Standard und höchstens einem Theme.
@@ -170,7 +183,7 @@ func NewPublic(settings Settings, mods []Module) (*Public, error) {
 		return string(b), "core/" + name, err
 	}
 
-	p := &Public{settings: settings}
+	p := &Public{settings: settings, legal: FindLegalPages(mods), shop: ShopActive(mods)}
 	p.static = newTmplSource(p.asset)
 	for _, name := range append([]string{PublicLayout}, publicPages...) {
 		src, origin, err := pick(name)
@@ -359,6 +372,11 @@ func (p *Public) catchAll(w http.ResponseWriter, r *http.Request) {
 		p.serveSource(w, r, strings.TrimPrefix(r.URL.Path, "/")) {
 		return
 	}
+	// Erzeugtes Impressum – eine veröffentlichte eigene Seite unter /impressum
+	// hat Vorrang (Nutzerentscheidung 5.1), darum erst nach den PageSources.
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.URL.Path == PathImprint && p.serveImprint(w, r) {
+		return
+	}
 	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !isAdminPath(r.URL.Path) && p.serveRedirect(w, r) {
 		return
 	}
@@ -419,6 +437,44 @@ func (p *Public) Error(w http.ResponseWriter, r *http.Request, status int) {
 		name, title = PublicNotFound, "Seite nicht gefunden"
 	}
 	p.render(w, r, status, name, PublicView{Title: title})
+}
+
+// serveImprint rendert das Impressum aus den Betreiberangaben (R-IMP-1).
+// false: keine Angaben hinterlegt (→ 404 wie jede unbekannte Adresse).
+func (p *Public) serveImprint(w http.ResponseWriter, r *http.Request) bool {
+	if p.settings == nil {
+		return false
+	}
+	op, err := LoadOperator(r.Context(), p.settings)
+	if err != nil {
+		slog.Error("public: Betreiberangaben", "err", err)
+		p.Error(w, r, http.StatusInternalServerError)
+		return true
+	}
+	if !op.HasImprint() {
+		return false
+	}
+	gisa, err := p.settings.Get(r.Context(), KeySiteGISA)
+	if err != nil {
+		slog.Error("public: GISA", "err", err)
+		p.Error(w, r, http.StatusInternalServerError)
+		return true
+	}
+	if p.render(w, r, http.StatusOK, PublicImprint, PublicView{Title: TextImprint, Path: PathImprint, Data: op.Imprint(gisa)}) {
+		p.countHit(r)
+	}
+	return true
+}
+
+// PublicRenderer rendert eine Seite eines Moduls im öffentlichen Layout
+// (Theme), z. B. die gesperrte Kasse (Session 5.1). v wie bei PageSource.
+type PublicRenderer interface {
+	Page(w http.ResponseWriter, r *http.Request, status int, v PublicView)
+}
+
+// Page implementiert PublicRenderer.
+func (p *Public) Page(w http.ResponseWriter, r *http.Request, status int, v PublicView) {
+	p.render(w, r, status, PublicContent, v)
 }
 
 // PublicPreviewer rendert eine Seite im öffentlichen Layout als Vorschau

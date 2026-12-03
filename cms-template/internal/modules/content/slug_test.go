@@ -70,7 +70,9 @@ func TestReservedCoversRoutes(t *testing.T) {
 		}
 	}
 	for seg, file := range found {
-		if !isReserved(seg) {
+		// /impressum ist bewusst frei: Eine veröffentlichte eigene Seite hat
+		// Vorrang vor dem erzeugten Impressum (Nutzerentscheidung 5.1).
+		if !isReserved(seg) && seg != "impressum" {
 			t.Errorf("Route /%s (%s) fehlt in Reserved", seg, file)
 		}
 	}

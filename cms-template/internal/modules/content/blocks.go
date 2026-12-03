@@ -117,6 +117,9 @@ type InputError struct {
 
 func (e *InputError) Error() string { return e.Msg }
 
+// UserMessage implementiert core.UserMessager.
+func (e *InputError) UserMessage() string { return e.Msg }
+
 func badInput(format string, a ...any) error { return &InputError{Msg: fmt.Sprintf(format, a...)} }
 
 var errRawForbidden = &InputError{Msg: "Raw-HTML dürfen nur Administratoren speichern.", Forbidden: true}

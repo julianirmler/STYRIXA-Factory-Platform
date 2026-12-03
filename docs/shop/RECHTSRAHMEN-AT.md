@@ -10,11 +10,11 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung im CMS |
 |---|---|---|
-| R-IMP-1 | Pflichtangaben nach § 5 ECG, § 14 UGB, § 63 GewO und Offenlegung nach § 25 MedienG | Settings „Betreiberangaben“ (Firma, Rechtsform, Anschrift der Niederlassung, Telefon, E-Mail, Firmenbuchnummer/-gericht, UID, GISA-Zahl, Kammer/Berufsverband, Aufsichtsbehörde, Medieninhaber, Unternehmensgegenstand); daraus erzeugte Seite „Impressum“, direkt auf der eigenen Website (nicht nur verlinkt) |
-| R-IMP-2 | Impressum von jeder Seite erreichbar | fester Footer-Link in jedem Theme (Pflicht-Hook) |
-| R-IMP-3 | Firmenangaben auch in geschäftlichen E-Mails (UGB) | Footer aller Shop-Mails aus R-IMP-1 |
-| R-IMP-4 | **Kein** Hinweis/Link auf die EU-OS-Plattform (seit 20.07.2025 abgeschafft) | Test: kein `ec.europa.eu/consumers/odr` in Templates, Mails, Mustertexten |
-| R-IMP-5 | Alternative Streitbeilegung (AStG): Angabe, ob der Betreiber an AS-Verfahren teilnimmt, plus E-Mail für Beschwerden | Settings-Feld; Ausgabe in Impressum und AGB-Hinweis |
+| R-IMP-1 | Pflichtangaben nach § 5 ECG, § 14 UGB, § 63 GewO und Offenlegung nach § 25 MedienG | Settings „Betreiberangaben“ (Firma, Rechtsform, Anschrift der Niederlassung, Telefon, E-Mail, Firmenbuchnummer/-gericht, UID, GISA-Zahl, Kammer/Berufsverband, Aufsichtsbehörde, Medieninhaber, Unternehmensgegenstand); daraus erzeugte Seite „Impressum“, direkt auf der eigenen Website (nicht nur verlinkt) · ✅ 5.1: `TestR_IMP_1_CheckOperator`, `TestR_IMP_1_ImprintPage`, `TestR_IMP_1_LegalFormOnce` |
+| R-IMP-2 | Impressum von jeder Seite erreichbar | fester Footer-Link in jedem Theme (Pflicht-Hook) · ✅ 5.1: `TestR_IMP_2_FooterHook`, `TestR_IMP_2_SiteLegalLinks` |
+| R-IMP-3 | Firmenangaben auch in geschäftlichen E-Mails (UGB) | Footer aller Shop-Mails aus R-IMP-1 · 5.1: Textblock `core.OperatorFooter` (`TestR_IMP_3_OperatorFooter`); Einbau in die Mails mit 5.6 |
+| R-IMP-4 | **Kein** Hinweis/Link auf die EU-OS-Plattform (seit 20.07.2025 abgeschafft) | Test: kein `ec.europa.eu/consumers/odr` in Templates, Mails, Mustertexten · ✅ 5.1: `TestR_IMP_4_NoODRLink` |
+| R-IMP-5 | Alternative Streitbeilegung (AStG): Angabe, ob der Betreiber an AS-Verfahren teilnimmt, plus E-Mail für Beschwerden | Settings-Feld; Ausgabe in Impressum und AGB-Hinweis · ✅ 5.1: `TestR_IMP_5_ADR` (Impressum); Hinweis in den AGB = **Betreiberpflicht** (AGB-Inhalt vom Betreiber) |
 
 ## 2. Informationen vor der Bestellung (§ 4 FAGG)
 
@@ -23,7 +23,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | R-INF-1 | wesentliche Merkmale, Identität, Anschrift, **Telefon und E-Mail** | Produktseite + Pflichtseiten + Impressum |
 | R-INF-2 | Gesamtpreis inkl. Steuern und aller Nebenkosten | Preisanzeige (R-PRE), Versandkosten vor dem Checkout |
 | R-INF-3 | Zahlungs-, Liefer- und Leistungsbedingungen, **Lieferfrist** | Seite „Versand & Zahlung“, Lieferzeit je Produkt |
-| R-INF-4 | Widerrufsbedingungen, Frist, Verfahren, **Muster-Widerrufsformular**, Hinweis auf Bestehen und Platzierung der **Online-Widerrufsfunktion** (§ 13a) | vorbefüllte Seite „Widerrufsbelehrung“ inkl. Formular, Textbaustein zum Widerrufsbutton |
+| R-INF-4 | Widerrufsbedingungen, Frist, Verfahren, **Muster-Widerrufsformular**, Hinweis auf Bestehen und Platzierung der **Online-Widerrufsfunktion** (§ 13a) | vorbefüllte Seite „Widerrufsbelehrung“ inkl. Formular, Textbaustein zum Widerrufsbutton · ✅ 5.1: `TestR_INF_4_WithdrawalTemplate` (Wortlaut FAGG Anhang I, Fassung BGBl. I Nr. 59/2026) |
 | R-INF-5 | ggf. Rücksendekosten; Hinweis, wenn Ware nicht per Post rücksendbar ist (Höhe angeben) | Setting „Rücksendekosten trägt“; Produktfeld „Speditionsware“ mit Kostenangabe |
 | R-INF-6 | ggf. Hinweis auf Verlust des Widerrufsrechts (Downloads, Dienstleistungen, ausgenommene Waren) | Produkttyp-abhängiger Hinweis |
 | R-INF-7 | Gewährleistung/Garantien mit **EU-Gewährleistungslabel** (seit 27.09.2026, DVO (EU) 2025/1960; § 4 Abs 1 Z 12, 12a FAGG) | siehe R-LBL |
@@ -106,9 +106,9 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-SYS-1 | Kein Verkauf, solange Pflichtangaben fehlen | **Shop-Bereitschaftsprüfung**: Checkout gesperrt (Hinweis im Admin), bis Betreiberangaben, Pflichtseiten (Impressum, AGB, Widerrufsbelehrung, Datenschutz, Versand & Zahlung, ggf. Barrierefreiheit), Liefergebiete, Steuer-Setup und mindestens eine Zahlungsart vollständig sind |
-| R-SYS-2 | Änderungen an Rechtstexten nachvollziehbar | Versionen der Pflichtseiten; jede Bestellung speichert die Versions-IDs, die der Kunde gesehen hat |
-| R-SYS-3 | Hinweis im Admin | „Rechts- und Steuerwerte sind vom Betreiber zu prüfen; keine Rechtsberatung“ |
+| R-SYS-1 | Kein Verkauf, solange Pflichtangaben fehlen | **Shop-Bereitschaftsprüfung**: Checkout gesperrt (Hinweis im Admin), bis Betreiberangaben, Pflichtseiten (Impressum, AGB, Widerrufsbelehrung, Datenschutz, Versand & Zahlung, ggf. Barrierefreiheit), Liefergebiete, Steuer-Setup und mindestens eine Zahlungsart vollständig sind · ✅ 5.1: `TestR_SYS_1_Readiness`, `TestR_SYS_1_CheckoutLocked` (Vorkasse als Zahlungsart ab 5.5) |
+| R-SYS-2 | Änderungen an Rechtstexten nachvollziehbar | Versionen der Pflichtseiten; jede Bestellung speichert die Versions-IDs, die der Kunde gesehen hat · ✅ 5.1 (Versionen): `TestR_SYS_2_LegalVersions`; Snapshot in der Bestellung mit 5.5 |
+| R-SYS-3 | Hinweis im Admin | „Rechts- und Steuerwerte sind vom Betreiber zu prüfen; keine Rechtsberatung“ · ✅ 5.1: `TestR_SYS_3_AdminLegal`, `TestR_SYS_1_CheckoutLocked` (Shop-Admin) |
 
 ## Betreiber-Checkliste (nicht Software – vor dem Livegang vom Shop-Betreiber zu erledigen)
 
@@ -117,6 +117,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 - Verpackungen lizenzieren (Verpackungsverordnung; ab 12.08.2026 zusätzlich EU-Verpackungsverordnung PPWR); ggf. Elektro-/Batterie-Pflichten
 - Steuern mit Steuerberatung klären: OSS-Registrierung, Kleinunternehmerregelung, Registrierkassen-/Belegpflicht
 - Jugendschutz: Altersgrenzen je Produkt prüfen, Versand mit Altersprüfung beim Zusteller beauftragen
+- Impressum-Angaben, AStG-Hinweis in den AGB, AGB, Datenschutzerklärung, Versand & Zahlung und Barrierefreiheitserklärung inhaltlich prüfen; die vorbefüllte Widerrufsbelehrung an das eigene Angebot anpassen und veröffentlichen
 - BaFG: Kleinstunternehmen ja/nein prüfen
 - Stripe-Konto, Zahlarten (EPS, Klarna, PayPal) freischalten
 

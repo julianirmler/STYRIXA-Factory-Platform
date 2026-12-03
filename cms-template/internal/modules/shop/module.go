@@ -67,7 +67,8 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("GET /shop", todo("Katalog"))
 	mux.HandleFunc("GET /shop/produkt/{slug}", todo("Produktseite + JSON-LD"))
 	mux.HandleFunc("POST /shop/warenkorb", todo("Warenkorb"))
-	mux.HandleFunc("POST /shop/kasse", todo("Checkout"))
+	mux.HandleFunc("POST /shop/kasse", m.checkout)            // gesperrt, solange die Bereitschaftsprüfung nicht grün ist
+	mux.HandleFunc("GET /vertrag-widerrufen", m.withdrawPage) // Link „Vertrag widerrufen“ (Formular ab 5.7)
 	mux.HandleFunc("POST /shop/webhook/{provider}", m.webhook)
 }
 
@@ -153,7 +154,10 @@ func (m *module) adminTodo(what string) http.HandlerFunc {
 			return
 		}
 		m.d.Admin.Render(w, r, http.StatusOK, core.AdminPage{
-			Title: "Shop · " + what, Template: "shop/placeholder.html", Data: struct{ What string }{what}})
+			Title: "Shop · " + what, Template: "shop/placeholder.html", Data: struct {
+				What, Disclaimer string
+				Ready            *readyState
+			}{what, core.LegalDisclaimer, m.readyState(r.Context())}})
 	}
 }
 

@@ -19,7 +19,7 @@
 {{ block "content" . }}{{ end }}
 </main>
 <footer class="stx-site-footer"><div class="stx-frame">
-{{ with .Site.Legal }}<nav aria-label="{{ t "footer.legal" }}"><ul>{{ range . }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>{{ end }}</ul></nav>{{ end }}
+{{ with .Site.Legal }}<nav aria-label="{{ t "footer.legal" }}"><ul>{{ range . }}{{ if ne .URL "/impressum" }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>{{ end }}{{ end }}</ul></nav>{{ end }}
 <p>© {{ .Year }} {{ .Site.Title }}</p>
 </div></footer>
 {{ template "stx:foot" . }}

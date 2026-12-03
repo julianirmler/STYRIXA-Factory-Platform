@@ -266,10 +266,11 @@ func (s *store) saveDraft(ctx context.Context, id int64, d draftSave) (rev int64
 	}
 	var last struct {
 		id, author, created int64
-		auto                bool
+		auto, legal         bool // legal: veröffentlichte Rechtstext-Fassung (nie überschreiben, R-SYS-2)
 	}
-	err = tx.QueryRowContext(ctx, `SELECT r.id, IFNULL(r.author_id, 0), r.created_at, r.autosave FROM content_revisions r
-		WHERE r.page_id = ? ORDER BY r.id DESC LIMIT 1`, id).Scan(&last.id, &last.author, &last.created, &last.auto)
+	err = tx.QueryRowContext(ctx, `SELECT r.id, IFNULL(r.author_id, 0), r.created_at, r.autosave,
+		EXISTS (SELECT 1 FROM content_legal_versions v WHERE v.revision_id = r.id) FROM content_revisions r
+		WHERE r.page_id = ? ORDER BY r.id DESC LIMIT 1`, id).Scan(&last.id, &last.author, &last.created, &last.auto, &last.legal)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, err
 	}
@@ -282,7 +283,7 @@ func (s *store) saveDraft(ctx context.Context, id int64, d draftSave) (rev int64
 	}
 	now := s.unix()
 	if d.Auto && newer == nil && last.auto && last.author != 0 && last.author == d.Author &&
-		last.id != p.PubRev && now-last.created < autosaveWindow {
+		last.id != p.PubRev && !last.legal && now-last.created < autosaveWindow {
 		rev = last.id
 		_, err = tx.ExecContext(ctx, `UPDATE content_revisions SET title = ?, format = ?, body = ?, saved_at = ? WHERE id = ?`,
 			title, d.Format, d.Body, now, rev)
@@ -391,12 +392,25 @@ func (s *store) switchFormat(ctx context.Context, id int64, format string, autho
 	return err
 }
 
-// publish macht die neueste Revision öffentlich.
-func (s *store) publish(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE content_pages SET status = 'published', updated_at = ?,
+// publish macht die neueste Revision öffentlich. Ist die Seite eine
+// Pflichtseite, wird die Fassung festgehalten (R-SYS-2).
+func (s *store) publish(ctx context.Context, id int64) (err error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer rollback(tx, &err)
+	now := s.unix()
+	res, err := tx.ExecContext(ctx, `UPDATE content_pages SET status = 'published', updated_at = ?,
 		published_revision_id = (SELECT MAX(id) FROM content_revisions WHERE page_id = content_pages.id)
-		WHERE id = ? AND EXISTS (SELECT 1 FROM content_revisions WHERE page_id = content_pages.id)`, s.unix(), id)
-	return affected(res, err)
+		WHERE id = ? AND EXISTS (SELECT 1 FROM content_revisions WHERE page_id = content_pages.id)`, now, id)
+	if err = affected(res, err); err != nil {
+		return err
+	}
+	if err = recordLegalVersions(ctx, tx, id, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *store) unpublish(ctx context.Context, id int64) error {
@@ -420,6 +434,13 @@ func (s *store) delete(ctx context.Context, id int64) (err error) {
 	}
 	if n > 0 {
 		return badInput(msgHasChildren)
+	}
+	legal, err := hasLegalHistory(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if legal {
+		return errLegalDelete
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM content_pages WHERE id = ?`, id); err != nil {
 		return err
@@ -585,12 +606,13 @@ func (s *store) lookup(ctx context.Context, path string) (x published, redirect 
 }
 
 // prune löscht je Seite alle Revisionen außer den 50 neuesten – die
-// veröffentlichte nie.
+// veröffentlichte und Rechtstext-Fassungen (R-SYS-2) nie.
 func (s *store) prune(ctx context.Context) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM content_revisions WHERE id IN (
 		SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY id DESC) AS n FROM content_revisions)
 		WHERE n > ?)
-		AND id NOT IN (SELECT published_revision_id FROM content_pages WHERE published_revision_id IS NOT NULL)`, keepRevisions)
+		AND id NOT IN (SELECT published_revision_id FROM content_pages WHERE published_revision_id IS NOT NULL)
+		AND id NOT IN (SELECT revision_id FROM content_legal_versions)`, keepRevisions)
 	if err != nil {
 		return 0, err
 	}

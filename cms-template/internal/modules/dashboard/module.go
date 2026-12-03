@@ -80,6 +80,12 @@ type homeView struct {
 	Job             *core.JobRun
 	JobAt           string
 	Error           string
+
+	// Shop-Bereitschaft (Session 5.1): nur für Admins und nur mit Shop.
+	Shop       bool
+	Ready      []core.ReadinessIssue
+	ReadyErr   bool
+	Disclaimer string
 }
 
 func (m *module) home(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +96,13 @@ func (m *module) home(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	v := homeView{Version: core.Version}
 	err := m.load(ctx, &v)
+	if core.IsAdmin(ctx) {
+		shop, issues, rerr := core.Readiness(ctx, m.d)
+		if rerr != nil {
+			slog.Error("dashboard: Bereitschaftsprüfung", "err", rerr)
+		}
+		v.Shop, v.Ready, v.ReadyErr, v.Disclaimer = shop, issues, rerr != nil, core.LegalDisclaimer
+	}
 	code := http.StatusOK
 	if err != nil {
 		slog.Error("dashboard", "err", err)

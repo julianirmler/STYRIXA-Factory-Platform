@@ -1,0 +1,25 @@
+<article class="stx-imprint">
+<h1>Impressum</h1>
+{{with .Data}}<p><strong>{{.Name}}</strong>{{with .LegalForm}}<br>{{.}}{{end}}{{with .Address}}<br>{{.}}{{end}}</p>
+<dl>
+{{with .Phone}}<dt>Telefon</dt><dd><a href="tel:{{.}}">{{.}}</a></dd>
+{{end}}{{with .Email}}<dt>E-Mail</dt><dd><a href="mailto:{{.}}">{{.}}</a></dd>
+{{end}}{{with .Purpose}}<dt>Unternehmensgegenstand</dt><dd>{{.}}</dd>
+{{end}}{{with .RegisterNo}}<dt>{{if $.Data.Registered}}Firmenbuchnummer{{else}}Registernummer{{end}}</dt><dd>{{.}}</dd>
+{{end}}{{with .RegisterCourt}}<dt>Firmenbuchgericht</dt><dd>{{.}}</dd>
+{{end}}{{with .VATID}}<dt>UID</dt><dd>{{.}}</dd>
+{{end}}{{with .GISA}}<dt>GISA-Zahl</dt><dd>{{.}}</dd>
+{{end}}{{with .Chamber}}<dt>Kammer/Berufsverband</dt><dd>{{.}}</dd>
+{{end}}{{with .Authority}}<dt>Aufsichtsbehörde</dt><dd>{{.}}</dd>
+{{end}}{{with .ProfessionLaw}}<dt>Berufsrecht</dt><dd>{{.}}</dd>
+{{end}}</dl>
+{{if .SmallBusiness}}<p>Umsatzsteuerbefreit (Kleinunternehmerregelung).</p>
+{{end}}<h2>Offenlegung nach § 25 Mediengesetz</h2>
+<p>Medieninhaber: {{.MediaOwner}}{{with .City}}, {{.}}{{end}}{{with .Purpose}}<br>Unternehmensgegenstand: {{.}}{{end}}</p>
+{{with .EditorialLine}}<p>Grundlegende Richtung: {{.}}</p>
+{{end}}{{if .ADR}}<h2>Alternative Streitbeilegung</h2>
+{{if eq .ADR "yes"}}<p>Wir nehmen an Verfahren der alternativen Streitbeilegung vor folgender Stelle teil: {{.ADRBody}}.</p>
+{{else}}<p>Wir nehmen nicht an Verfahren der alternativen Streitbeilegung vor einer Verbraucherschlichtungsstelle teil.</p>
+{{end}}{{with .ComplaintEmail}}<p>Beschwerden richten Sie bitte an <a href="mailto:{{.}}">{{.}}</a>.</p>
+{{end}}{{end}}{{end}}
+</article>

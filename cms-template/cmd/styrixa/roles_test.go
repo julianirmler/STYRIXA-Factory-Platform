@@ -26,6 +26,11 @@ var routeRoles = map[string]string{
 	// Kern
 	"GET /admin/website":  core.RoleAdmin,
 	"POST /admin/website": core.RoleAdmin,
+	// Kern: Rechtliches (Session 5.1)
+	"GET /admin/rechtliches":            core.RoleAdmin,
+	"POST /admin/rechtliches/betreiber": core.RoleAdmin,
+	"POST /admin/rechtliches/register":  core.RoleAdmin,
+	"POST /admin/rechtliches/vorlage":   core.RoleAdmin,
 	// Dashboard
 	"GET /admin":     core.RoleAuthor,
 	"GET /admin/{$}": core.RoleAuthor,
@@ -140,7 +145,9 @@ func TestRouteTableComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	for r := range routeRoles {
-		if !seen[r] && !strings.HasPrefix(r, "GET /admin/website") && !strings.HasPrefix(r, "POST /admin/website") {
+		_, path, _ := strings.Cut(r, " ")
+		core := strings.HasPrefix(path, "/admin/website") || strings.HasPrefix(path, "/admin/rechtliches") // Routen des Kerns
+		if !seen[r] && !core {
 			t.Errorf("Route %q steht in der Tabelle, aber in keinem Modul", r)
 		}
 	}

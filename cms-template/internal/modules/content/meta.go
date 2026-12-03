@@ -163,7 +163,9 @@ func (m *module) Menu(ctx context.Context) ([]core.MenuItem, error) {
 	}
 	rows, err := m.st.db.QueryContext(ctx, `SELECT p.id, IFNULL(p.parent_id, 0), p.path, r.title
 		FROM content_pages p JOIN content_revisions r ON r.id = p.published_revision_id
-		WHERE p.status = 'published' AND p.is_home = 0 AND (p.parent_id IS NULL OR p.parent_id IN (
+		WHERE p.status = 'published' AND p.is_home = 0
+			AND p.id NOT IN (SELECT page_id FROM content_legal) -- Pflichtseiten stehen im Footer (5.1)
+			AND (p.parent_id IS NULL OR p.parent_id IN (
 			SELECT id FROM content_pages WHERE parent_id IS NULL AND status = 'published' AND is_home = 0))
 		ORDER BY p.id`)
 	if err != nil {
