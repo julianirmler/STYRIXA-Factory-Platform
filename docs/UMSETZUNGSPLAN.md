@@ -341,7 +341,7 @@ Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“
   - **Medien:** Raster, Ordner als Reiter, Detailbereich mit Alt-Text-Erklärung, Größen und „Verwendet auf“ vor dem Löschen.
   - **Anmeldung/2FA und `/install`:** zweigeteilte Anmeldeseite, Code-Eingabe als **ein** Feld mit `autocomplete="one-time-code"` (optisch in sechs Kästchen), Einrichtung mit nummerierten Abschnitten und Passwort-Hinweis.
   - Zahlen im Entwurf sind Platzhalter; angezeigt werden nur echte Werte. Shop-Admin-Seiten aus Phase 5 übernehmen die Bausteine.
-  - **Mobile First** (Entwurf enthält Handy-Ansichten in 390 px): mobil Kopfzeile + **Tab-Leiste unten** (Übersicht, Seiten, Medien, Shop, Mehr), ab 1024 px Seitenleiste; Editor mobil ohne Zieh-Griffe, Seitenbereich unter dem Inhalt; Tabellen in eigener Scroll-Box.
+  - **Mobile First** (Entwurf enthält Handy-Ansichten in 390 px): mobil Kopfzeile mit **Burger-Menü** (Button mit `aria-expanded`/`aria-controls`, öffnet die komplette Navigation unter der Kopfzeile, schließt per Button und Escape, Fokus springt ins Menü; ohne JavaScript per `<details>` bedienbar), ab 1024 px feste Seitenleiste; Editor mobil ohne Zieh-Griffe, Seitenbereich unter dem Inhalt; Tabellen in eigener Scroll-Box.
   - *Abnahme:* alle Admin-Seiten in der neuen Shell und bei 360, 768 und 1280 px ohne waagrechtes Scrollen, Kontraste WCAG AA, Klickflächen ≥ 44 px, Tastaturbedienung, Admin-CSP unverändert streng (keine Inline-Skripte), Smoke-Test grün. **Kann vorgezogen werden** – sinnvoll vor 5.2, damit die Shop-Admin-Seiten gleich im neuen Design entstehen.
 
 - [ ] **6.1** Kundenkonten per Magic-Link (ADR-011), Projekte (mehrere CMS pro Kunde)
