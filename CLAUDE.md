@@ -57,6 +57,7 @@ Vor jedem Commit: **`make check`** (gofmt, Tests, CGO-Prüfung, Build aller gül
 - Migrationen: `internal/modules/<id>/migrations/NNN_name.sql`, Tabellen mit Modul-Präfix (`shop_…`). Nie bestehende Migration ändern – immer neue anlegen.
 - HTTP: Go-1.22-ServeMux-Muster (`"GET /pfad/{id}"`). Admin-Routen unter `/admin/<modul>/…`, öffentliche nach Modul sinnvoll (deutsche Slugs erlaubt, z. B. `/shop/warenkorb`).
 - Tests: Tabellengetrieben; Integrationstests gegen echte Protokolle (siehe FTP/SSH-Tests in `factory-api/internal/deploy`); Handler mit `httptest`; ein Smoke-Test statt Browser-Tests (ADR-010).
+- **Mobile First:** Jede Oberfläche (Factory-UI, CMS-Admin, Kern-Templates, Rückfall-Themes) ist responsiv. Basis-CSS gilt für 360 px Breite, größere Bildschirme werden per `min-width`-Media-Queries erweitert (768 px, 1024 px); Raster mit `auto-fit`/`minmax`, keine festen Seitenbreiten, Klickflächen ≥ 44 px, kein waagrechtes Scrollen außer in Tabellen-Boxen.
 - Commits klein, eine Session = ein oder wenige Commits, Betreff im Imperativ.
 
 ## Arbeitsweise pro Session
