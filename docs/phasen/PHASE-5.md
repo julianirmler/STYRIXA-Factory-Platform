@@ -1,0 +1,152 @@
+# Phase 5 – Shop nach österreichischem und EU-Recht (Sessions 5.1–5.10)
+
+Diese Datei wird über `CLAUDE.md` geladen, seit Phase 4 abgeschlossen ist (Release `v0.4.0`). Sie ergänzt die Projektregeln, ersetzt sie nicht.
+
+**Ziel:** Ein Shop, der in Österreich und der EU an Verbraucher verkaufen darf: Waren, Downloads und Dienstleistungen, auch altersbeschränkte Waren. Das CMS macht einen unvollständigen Shop technisch unmöglich (Bereitschaftsprüfung), führt den Kunden gesetzeskonform durch Bestellung, Bestätigung, Widerruf und Rechnung und liefert dem Betreiber die OSS-Daten.
+**Abnahmekriterien:** die `R-…`-IDs aus [`docs/shop/RECHTSRAHMEN-AT.md`](../shop/RECHTSRAHMEN-AT.md). Jede Session nennt ihre IDs; ein Prüftest je ID (5.10 sammelt sie).
+**Umfang:** 10 Sessions in der Reihenfolge 5.1 → 5.10, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für 5.4 (Steuern/OSS) und 5.5 (Checkout)** 🟣 – dort entscheidet ein Fehler über Geld bzw. Vertragsgültigkeit.
+
+## Ausgangslage (nach Phase 4)
+
+Vorhanden – benutzen, nicht neu bauen:
+- **Shop-Gerüst** (`internal/modules/shop`, `mod_shop` → `mod_media`): Schema `001_shop.sql` (Produkte mit `product_type` physical/digital/service, Varianten mit Grundpreis-Feldern, Preisverlauf, Kategorien, Produktbilder, Steuersätze mit Gültigkeit, Versandarten, Gutscheine, Bestellungen mit Positions-Snapshot, Rechnungszähler, Rechnungen, Bestell-Ereignisse), `002_payments.sql` (`shop_payment_events`). Logik: `Calculate` (Warenkorb), `TaxRate`, `TaxFromGross`, `TaxCountry` (OSS-Land), Stripe Checkout per HTTPS mit signierten Webhooks, Idempotenz, `decide()`, `SQLPaymentStore`. Admin-Routen sind Platzhalter (`adminTodo`).
+- **Kern:** Settings, Mail (`SMTPMailer.Send` – **nur Text, ohne Anhänge**), Lazy-Jobs, Rollen `admin`/`editor`/`author`/`customer`, 2FA, CSRF, öffentliche CSP auf allen Seiten, `PublicHead`/`PublicFoot`, `stx:head`/`stx:foot`, Theme-Datenvertrag v1 (`.Site.Legal` derzeit freie Links aus dem Design-Modul, `.CSRF` bis Phase 5 leer), `PageSource`, `MenuSource`, `StructuredData`.
+- **Content:** versionierte Seiten mit Revisionen (geeignet für Rechtstexte), Hierarchie, Editor.js.
+- **Media:** Produktbilder; **Themes:** ZIP-Themes nach Spezifikation v1 inkl. Shop-Templates (`shop/catalog.html`, `product.html`, `cart.html`).
+
+## Phasenweite Regeln (zusätzlich zu CLAUDE.md)
+
+- **Die `R-…`-IDs sind die Wahrheit.** Jede Anforderung bekommt einen Test, dessen Name die ID enthält (`TestR_BST_3_ButtonText`). Was Software nicht leisten kann, wird im Katalog als **Betreiberpflicht** markiert – nie still weggelassen.
+- **Feste Gesetzestexte sind Konstanten**, keine Übersetzungs- oder Theme-Texte: „zahlungspflichtig bestellen“, „Vertrag widerrufen“, „Widerruf bestätigen“, „inkl. USt.“. Themes können sie nicht ändern; ein Test prüft den exakten Wortlaut im HTML.
+- **Keine vorausgewählten Checkboxen**, keine Zusatzkosten ohne ausdrückliche Zustimmung, keine Zahlungsmittel-Aufschläge (R-BST-4, R-PRE-5).
+- **Geld:** `Cents` (int64), Steuersätze in Basispunkten, Rundung **kaufmännisch pro Position**, Summen aus gerundeten Positionen. Bruttopreise sind in allen Ländern gleich; die USt wird je Zielland herausgerechnet (ADR-007).
+- **Snapshots:** Jede Bestellung speichert, was zum Zeitpunkt galt – Positionen, Steuersätze, **Versions-IDs der Rechtstexte** (AGB, Widerrufsbelehrung, Datenschutz), abgegebene Zustimmungen mit Zeitstempel. Spätere Änderungen ändern alte Bestellungen nie (R-SYS-2).
+- **Kommunikation zwischen Modulen** nur über `internal/core`: Pflichtseiten liegen im Content-Modul, der Shop kennt sie über eine Kern-Schnittstelle (z. B. `LegalPages`). Ohne `mod_shop` erscheinen keine Shop-Pflichtseiten, Widerrufsbutton oder Labels.
+- **Rechtlicher Hinweis** im Shop-Admin auf jeder Steuer- und Rechtsseite: „Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.“ (R-SYS-3)
+- **Keine OS-Plattform:** nirgends ein Link auf `ec.europa.eu/consumers/odr` (abgeschafft 20.07.2025) – Test durchsucht alle Templates und Textbausteine (R-IMP-4).
+- **Mails CGI-tauglich:** Versand in der Anfrage nach der Antwort (`internal/core` „after“) oder über einen Lazy-Job mit Warteschlange in der DB; nie eine Goroutine, die die Anfrage überlebt.
+- **Personenbezogene Daten** (Adressen, E-Mail) nie loggen; Bestell-JSON nur in der DB.
+- Keine Arbeit an Phase 6 (Factory-Konten, Selbst-Update).
+
+---
+
+## Session 5.1 – Rechtsrahmen im Kern, Pflichtseiten, Bereitschaftsprüfung
+
+**Abnahme:** R-IMP-1…5, R-INF-4, R-SYS-1…3; Test: kein OS-Plattform-Link irgendwo.
+- **Betreiberangaben in den Settings** (`legal.*`, Admin „Rechtliches“, Rolle Admin): Name/Firma, Rechtsform, Anschrift, Telefon, E-Mail, Firmenbuchnummer + -gericht, UID, Kammer/Berufsrecht/Aufsichtsbehörde (GewO), Unternehmensgegenstand, Blattlinie/Offenlegung (MedienG), **AStG-Angabe** (Teilnahme ja/nein + Stelle), Schalter **Kleinunternehmer** und **Kleinstunternehmen** (BaFG). Felder mit Validierung; was fehlt, nennt die Bereitschaftsprüfung.
+- **Impressum wird erzeugt** (Route `/impressum`, Kern-Template, Theme-überschreibbar) – keine Content-Seite.
+- **Pflichtseiten-Register:** AGB, Widerrufsbelehrung, Muster-Widerrufsformular, Datenschutz, Versand & Zahlung, ggf. Barrierefreiheit. Es sind normale Content-Seiten, die einem Register-Eintrag zugeordnet werden. Widerrufsbelehrung und Muster-Formular werden beim ersten Aktivieren **aus dem gesetzlichen Muster (FAGG Anhang I) vorbefüllt** (Varianten Ware/Download/Dienstleistung; Platzhalter aus den Betreiberangaben).
+- `.Site.Legal` kommt ab jetzt aus dem Register (Impressum immer, Shop-Seiten nur mit `mod_shop`); freie Links aus dem Design-Modul bleiben als Ergänzung.
+- **Pflicht-Hooks:** `stx:foot` gibt Impressum-Link und (mit `mod_shop`) den Link „Vertrag widerrufen“ aus. Theme-Prüfung (4.6) lehnt Shop-Themes ohne `stx:foot` ohnehin ab.
+- **Bereitschaftsprüfung** `ShopReadiness` (Kern-Schnittstelle): Liste fehlender Punkte mit Link zur Behebung (Dashboard-Kachel + Banner im Shop-Admin). Solange sie nicht grün ist: Warenkorb ja, **Kasse gesperrt** mit neutraler Kundenmeldung (R-SYS-1).
+- **Versionierung:** Jede veröffentlichte Revision einer Pflichtseite hat eine ID; `LegalPages.Current(ctx, kind)` liefert ID + Text für Snapshots.
+
+## Session 5.2 – Produkt- und Kategorie-Admin
+
+**Abnahme:** alle Felder mit Validierung; Download-Dateien nicht öffentlich abrufbar (Server- und CGI-Modus).
+- Neue Migration (`003_…`): Lieferzeit in Tagen (1–30, R-LIE-1), Altersgrenze (0/16/18), Herstellergarantie (Monate, Marke, Modell; Label nur bei > 24 Monaten kostenlos, R-LBL-2), Speditionsware + Rücksendekosten-Hinweis (R-INF-5), Widerrufsausschluss-Grund (Liste nach § 18 FAGG, z. B. verderbliche Ware, entsiegelte Hygieneartikel), Download-Dateien (`shop_downloads`: Produkt/Variante, Zufalls-Key, Name, Größe, SHA-256).
+- Admin: Produkte (Liste, Suche, Status), Varianten mit SKU/GTIN/Preis/Streichpreis/Lager/Gewicht/Inhalt+Einheit, Preisänderung schreibt `shop_price_history`, Kategorien (Baum), Bilder über den Bildwähler aus 4.1, Text mit Editor.js.
+- **Private Downloads:** Upload wie Medien (CSRF-Header, `MaxBytesReader`, Zufallsname), Ablage `<data>/shop-downloads/` (0600), **keine öffentliche Route**; im CGI-Modus liegt das unter dem gesperrten `styrixa-data/`. Grenze pro Datei vor der Session klären.
+- Rollen: Produkte bearbeiten ab `editor`, Preise/Steuerklassen/Löschen nur `admin`.
+
+## Session 5.3 – Katalog- und Produktseiten
+
+**Abnahme:** R-PRE-1…4, R-LBL-1/2/4, R-INF-1/5/6.
+- Öffentliche Routen `/shop`, `/shop/kategorie/{slug}`, `/shop/{slug}` über die Shop-Templates der Theme-Spezifikation (`.Product`, `.Products`; Kern-Rückfall-Templates, wenn das Theme keine liefert).
+- Preis „inkl. USt., zzgl. Versand“ mit Link auf „Versand & Zahlung“; bei Kleinunternehmer stattdessen „Kein USt.-Ausweis gemäß § 6 Abs. 1 Z 27 UStG“ (Wortlaut vor der Session bestätigen). Grundpreis aus Inhalt/Einheit. **30-Tage-Tiefstpreis** nur bei Streichpreis/Aktion, berechnet aus `shop_price_history`.
+- **EU-Gewährleistungslabel** zentral (Footer bzw. Produktseite, Vorgaben der DVO (EU) 2025/1960 zu Farbe, Größe, QR-Code), **Garantielabel** je Produkt nur mit Herstellergarantie > 2 Jahre; Downloads/Dienstleistungen nur Textbaustein ohne Label.
+- Hinweise je Produkttyp: Lieferzeit, Altersgrenze, Widerrufsausschluss/-verlust, Speditionsware.
+- JSON-LD `Product`/`Offer` über `StructuredData`/`PublicHead` (Preis, Währung, Verfügbarkeit, GTIN).
+
+## Session 5.4 – Steuern EU/OSS 🟣 Opus
+
+**Abnahme:** R-STE-1/2; tabellengetriebene Tests AT/DE/IT × Waren/Lebensmittel × OSS an/aus × Kleinunternehmer.
+- Startwerte der Normal- und ermäßigten Sätze **aller 27 EU-Länder** mit `valid_from` als Migration; im Admin pflegbar (neue Zeile mit neuem Gültigkeitsdatum statt Überschreiben). Steuerklassen-Zuordnung je Land (`standard`, `reduced`, `food`, …).
+- Ermittlung: OSS aus → österreichischer Satz für alle; OSS an → Satz des Lieferlands (Rechnungsland bei Downloads/Dienstleistungen nach den Regeln für elektronische Dienstleistungen – vor der Session mit dem Katalog abgleichen). Kleinunternehmer → 0 und kein Ausweis.
+- **Einheitliche Bruttopreise**: Brutto bleibt, `TaxFromGross` je Position mit dem Satz des Ziellands.
+- OSS-Schwelle 10.000 € als Anzeige (Umsatz EU-Ausland im laufenden Jahr) mit Hinweis, den Schalter zu setzen – keine automatische Umstellung.
+- OSS-Export je Quartal als CSV (Land × Satz × Netto × USt), Werte in Cent als Dezimalzahl mit Komma (de-AT).
+
+## Session 5.5 – Warenkorb und Checkout (FAGG § 8) 🟣 Opus
+
+**Abnahme:** R-BST-1…9, R-INF-8; Test: keine vorausgewählte Checkbox, Button-Text exakt.
+- Warenkorb im Cookie (technisch notwendig, nur Positionen) oder serverseitig mit Zufalls-ID – keine Einwilligung nötig (R-DSG-1). `.CSRF` wird ab hier befüllt.
+- Kasse: **zu Beginn** Liefergebiete und Zahlungsarten (R-BST-1); Rechnungsadresse aus allen EU-Ländern (Geoblocking, R-BST-5), Lieferadresse nur in Liefergebiete; Versandarten mit Preis.
+- **Zusammenfassung unmittelbar über dem Button** (Artikel, Merkmale, Gesamtpreis inkl. USt und Versand, Lieferzeit, Laufzeit bei Dienstleistungen) und Button exakt **„zahlungspflichtig bestellen“** (R-BST-2/3).
+- Checkboxen nur wo nötig, nie vorausgewählt, jeweils mit Zeitstempel gespeichert: AGB (R-INF-8), Download-Zustimmung + Kenntnisnahme Verlust (R-BST-6), Dienstleistungs-Verlangen + Kenntnisnahme (R-BST-7), Altersbestätigung 16/18 (R-BST-8).
+- Zahlung: Stripe Checkout (vorhanden) oder **Vorkasse** (Bankdaten aus den Settings). Danke-Seite „Zahlung wird geprüft“; Bestellung erst über den Webhook auf `paid`. **Lager** wird bei Zahlung reduziert, nicht beim Bestellen; Überverkauf → Bestellung markieren, Admin-Hinweis.
+- Snapshot der Rechtstext-Versionen und Zustimmungen in der Bestellung (neue Spalten oder `shop_order_consents`).
+
+## Session 5.6 – Bestellbestätigung auf dauerhaftem Datenträger
+
+**Abnahme:** R-BEST-1…3, R-LBL-3, R-IMP-3; Mail-Versand CGI-tauglich.
+- **Kern-Mail mit Anhängen:** `Mailer` um MIME-multipart (Text + PDF-Anhang) erweitern, Standardbibliothek (`mime/multipart`, `mime/quotedprintable`).
+- **Eigener PDF-Schreiber** (ADR-007, ca. 150 Zeilen): Seiten, Text (Helvetica, WinAnsi für ä ö ü ß €), einfache Tabelle, Seitenumbruch; Bilder nur für die Labels (falls die Label-Grafik eingebettet werden muss: JPEG per `DCTDecode`). Tests: gültige PDF-Struktur (xref-Offsets), Umlaute, mehrseitig.
+- Mail + PDF „Vertragsunterlagen“: Bestellung, Firmenangaben (R-IMP-3), AGB in der zum Zeitpunkt gültigen Version, Widerrufsbelehrung + Muster-Formular, abgegebene Zustimmungen (R-BEST-2), Labels (R-BEST-3/R-LBL-3).
+- Downloads erst nach Zahlung: signierte, ablaufende Links (HMAC mit Schlüssel aus den Settings, Gültigkeit und Anzahl vor der Session klären), Auslieferung mit `Content-Disposition: attachment`.
+
+## Session 5.7 – Widerrufsbutton (§ 13a FAGG)
+
+**Abnahme:** R-WID-1…7; Handler-Tests inkl. Gastbestellung und Teilwiderruf.
+- Öffentliche Seite über den Link **„Vertrag widerrufen“** (Hook aus 5.1, während der gesamten Frist erreichbar, ohne Login).
+- Formular **nur**: Name, Bestellnummer, E-Mail; optional Artikel (Teilwiderruf) und Grund. Button exakt **„Widerruf bestätigen“**.
+- **Sofortige** Eingangsbestätigung per Mail mit Inhalt der Erklärung, **Datum und Uhrzeit** (R-WID-5) – auch wenn Bestellnummer und E-Mail nicht zusammenpassen (neutral formuliert, keine Auskunft über fremde Bestellungen). Rate-Limit gegen Missbrauch.
+- Admin-Posteingang „Widerrufe“: Status (eingegangen, geprüft, Ware erhalten, erstattet, abgelehnt mit Begründung), Mitteilung an den Kunden, Verknüpfung zur Bestellung und zur Erstattung (5.8).
+
+## Session 5.8 – Rechnungen und Gutschriften
+
+**Abnahme:** R-RE-1; Rechnung korrekt je Steuersatz und Land.
+- Rechnung als PDF (Schreiber aus 5.6) mit allen Pflichtangaben nach UStG (inkl. UID, Leistungsdatum, Steuersatz und -betrag je Satz, ggf. Kleinunternehmer-Hinweis), lückenlose Nummer aus `shop_invoice_counter` in einer Transaktion.
+- Gutschrift (`kind = credit_note`) bei Erstattung, eigene Nummer, Verweis auf die Rechnung. Erstattung per Klick über Stripe (vorhanden), Teil-Erstattung je Position.
+- Offener Punkt aus 1.1: Zahlung trifft auf stornierte Bestellung → automatisch erstatten oder Admin-Aufgabe (vor der Session klären).
+- Ablage: PDF im Datenordner (nicht öffentlich), 7 Jahre nicht löschbar (R-RE-2).
+
+## Session 5.9 – Kundendaten und DSGVO
+
+**Abnahme:** R-DSG-1…3, R-BAR-1.
+- Gastbestellung als Standard; Kundenkonto optional mit `mod_users` (Rolle `customer`, eigener Login unter `/konto`, kein Admin-Zugang): Bestellungen, Rechnungen, Downloads.
+- Auskunft: JSON-Export aller Daten zu einer E-Mail-Adresse (Admin). Anonymisierung: Name/Adresse/E-Mail ersetzen, Rechnungen und Buchungsdaten behalten (7 Jahre, BAO).
+- Textbausteine für die Datenschutzerklärung (Stripe, Versanddienstleister, ggf. Google Analytics aus 4.7) im Admin.
+- Barrierefreiheit (BaFG): Kern-Shop-Templates prüfen (Tastatur, Fokus, Labels, Fehlermeldungen mit `aria-describedby`); Kleinstunternehmen-Schalter aus 5.1 zeigt nur einen Hinweis, ändert nichts an der Barrierefreiheit der Kern-Templates.
+
+## Session 5.10 – Compliance-Abnahme
+
+**Abnahme:** alle `R-…` grün oder begründet als Betreiberpflicht markiert.
+- Testbestellungen im Stripe-Testmodus (inkl. EPS und PayPal über Stripe): Ware AT, Ware DE mit OSS, Download, Dienstleistung, Wein 18+; jeweils Widerruf, Erstattung, Gutschrift.
+- Automatischer Prüftest, der jede `R-…`-ID aus dem Katalog einem Test zuordnet (fehlende Zuordnung = Fehler).
+- Betreiber-Checkliste aus dem Katalog in die Kunden-Doku (`docs/kunden/SHOP-CHECKLISTE.md`) übernehmen.
+- Smoke-Test (3.5) um einen Shop-Durchlauf ohne Stripe (Vorkasse) erweitern.
+
+---
+
+## Abnahme Phase 5 (alles muss erfüllt sein)
+
+- [ ] 5.1 Betreiberangaben, Impressum, Pflichtseiten vorbefüllt, Bereitschaftsprüfung sperrt die Kasse
+- [ ] 5.2 Produkt-Admin vollständig, Downloads privat
+- [ ] 5.3 Preisangaben, Tiefstpreis, Labels, Hinweise je Produkttyp
+- [ ] 5.4 Steuern je Land und OSS, CSV-Export
+- [ ] 5.5 Checkout nach § 8 FAGG, Zustimmungen mit Zeitstempel, Lager bei Zahlung
+- [ ] 5.6 Bestätigung mit PDF, Downloads per signiertem Link
+- [ ] 5.7 Widerrufsbutton mit sofortiger Bestätigung, Admin-Posteingang
+- [ ] 5.8 Rechnungen und Gutschriften nach UStG
+- [ ] 5.9 Kundendaten, Auskunft, Anonymisierung, Barrierefreiheit
+- [ ] 5.10 alle `R-…` grün oder als Betreiberpflicht markiert; `make check` und CI grün
+
+## Abschluss jeder Session
+
+1. Session in `docs/UMSETZUNGSPLAN.md` abhaken, Abweichungen notieren; erfüllte `R-…`-IDs im Katalog mit Test-Namen ergänzen.
+2. Committen (eine Session = ein oder wenige Commits), pushen, CI grün.
+3. Nach Session 5.10: Release `v0.5.0`, in `CLAUDE.md` „Aktuelle Phase“ auf `@docs/phasen/PHASE-6.md` umstellen (Datei existiert ggf. noch nicht – Nutzer informieren).
+
+## Offene Fragen (vor der jeweiligen Session klären, nicht eigenmächtig entscheiden)
+
+- 5.1: Barrierefreiheitserklärung als eigene Pflichtseite immer anbieten oder nur, wenn „Kleinstunternehmen“ nicht gesetzt ist?
+- 5.2: Größengrenze für Download-Dateien (z. B. 100 MB)? Im CGI-/Shared-Hosting-Betrieb begrenzen Hoster Upload und Laufzeit.
+- 5.3: EU-Gewährleistungs-/Garantielabel – woher kommen die offiziellen Grafikdateien (Vorgaben der DVO (EU) 2025/1960), und dürfen sie mit dem CMS ausgeliefert werden? Vor der Session Quelle und Lizenz prüfen.
+- 5.3: Wortlaut des Kleinunternehmer-Hinweises auf Preis und Rechnung.
+- 5.4: Lieferland-Regel für Downloads/Dienstleistungen (Ort der Leistung) und Umgang mit Ländern außerhalb der EU (Schweiz, Liechtenstein): verkaufen ja/nein?
+- 5.5: Altersbeschränkte Waren (Wein 18+) – reicht die Altersbestätigung per Checkbox, oder soll eine Zustellung mit Altersprüfung (Versanddienstleister) als Versandart verpflichtend sein? (Betreiberpflicht klar markieren.)
+- 5.5: Vorkasse – wie lange wird eine unbezahlte Bestellung reserviert, bevor sie storniert wird?
+- 5.6: Download-Links – Gültigkeit (z. B. 7 Tage) und Anzahl erlaubter Abrufe (z. B. 5)?
+- 5.8: Zahlung auf stornierte Bestellung (offen aus 1.1) – automatisch erstatten oder als Admin-Aufgabe?
+- 5.9: Kundenkonto in v1 anbieten oder nur Gastbestellung?
