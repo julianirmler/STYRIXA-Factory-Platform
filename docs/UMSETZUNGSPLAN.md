@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **46 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul und +1 Factory-Redesign am 03.12.2026), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **47 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -328,10 +328,19 @@ Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“
 
 *Auswirkung auf die Factory:* ein weiteres frei wählbares Modul verdoppelt die vorgebauten Kombinationen (36 → 72, Pakete 144 → 288) und etwa die Dauer des Release-Laufs.
 
-## Phase 6 – Factory produktreif → M4 (5 Sessions)
+## Phase 6 – Factory produktreif → M4 (6 Sessions)
 
 - [ ] **6.0** Factory-Redesign nach dem [Designvorschlag](https://claude.ai/artifact/W1DkGwB1WXXt7BYaDa9P1j) (03.12.2026): Ablauf in drei Schritten (Zusammenstellen → Ausliefern → Installieren), Schnellstart-Vorlagen „Website“, „Website mit eigenem Design“, „Online-Shop“, Module mit verständlichen Texten und Abhängigkeits-Hinweis, **Karte „KI-Assistent“ (Erweiterung)** aus dem Katalog, Technik (Paket-ID, SHA-256, Ports) eingeklappt, SSH-Schlüssel als Datei-Auswahl, Fingerprint-Dialog mit Schlüsseltyp und optionalem automatischen Vergleich, Fertig-Seite mit Einrichtungs-Code und Erledigt-Liste; helles Layout, Inter/Space Grotesk **lokal** (keine Google-Fonts-Verbindung), WCAG AA, Klickflächen ≥ 44 px. Nur Darstellung – Logik in `src/lib/` bleibt, Tests ergänzen. Kann vorgezogen werden, da unabhängig von Phase 5 und K.
   - *Abnahme:* alle drei Schritte wie im Entwurf, `node --test` grün, Tastaturbedienung durchgängig, keine externen Anfragen
+- [ ] **6.0b** CMS-Admin-Redesign nach dem [Designvorschlag STYRIXA CMS](https://claude.ai/artifact/LTiadpY5qA44EhFXvCL2PM) (03.12.2026), gleiche Gestaltung wie die Factory: dunkle Navigationsleiste, helle Arbeitsfläche, STYRIXA-Türkis als einziger Akzent, Inter/Space Grotesk **lokal** (OFL, Eintrag in `VENDOR.md`). Nur Admin, öffentliche Seiten und Themes bleiben unberührt; weiter `html/template` + htmx (ADR-002), kein Build-Schritt.
+  - **Kern:** ein Admin-Stylesheet mit CSS-Variablen (Farben, Abstände, Radius) und Bausteinen (Button, Karte, Badge, Tabelle, Formularfeld, Reiter, Hinweis); Shell mit Seitenleiste aus `AdminNav()` inkl. Badges (z. B. „3 offen“), Benutzer unten, „Website ansehen“; auf Handybreite stapelt die Leiste.
+  - **Übersicht:** Kacheln (Aufrufe 7 Tage, Seiten/Entwürfe, offene Bestellungen, Systemstatus), Balken der cookiefreien Zählung, **„Zu erledigen“** über eine neue Kern-Schnittstelle (Module melden Aufgaben: Shop-Bereitschaft, Seiten ohne Kurzantwort, wartende Entwürfe), „Zuletzt geändert“.
+  - **Seiten:** Baum mit Einrückung, Status „Veröffentlicht / Entwurf / Änderungen offen“, Filter-Reiter mit Anzahl, Suche, Markierung Startseite/Pflichtseite.
+  - **Editor im Fokusmodus:** ohne Seitenleiste; Kopfzeile mit Speicheranzeige, Umschalter Blöcke/HTML (nur Admin), Vorschau, Veröffentlichen; rechts „Seite“, „Suchmaschinen“ (Zeichenzähler + Google-Vorschau, nur mit `mod_seo`) und „Versionen“; Answer-First-Block hervorgehoben.
+  - **Medien:** Raster, Ordner als Reiter, Detailbereich mit Alt-Text-Erklärung, Größen und „Verwendet auf“ vor dem Löschen.
+  - **Anmeldung/2FA und `/install`:** zweigeteilte Anmeldeseite, Code-Eingabe als **ein** Feld mit `autocomplete="one-time-code"` (optisch in sechs Kästchen), Einrichtung mit nummerierten Abschnitten und Passwort-Hinweis.
+  - Zahlen im Entwurf sind Platzhalter; angezeigt werden nur echte Werte. Shop-Admin-Seiten aus Phase 5 übernehmen die Bausteine.
+  - *Abnahme:* alle Admin-Seiten in der neuen Shell, Kontraste WCAG AA, Klickflächen ≥ 44 px, Tastaturbedienung, Admin-CSP unverändert streng (keine Inline-Skripte), Smoke-Test grün. **Kann vorgezogen werden** – sinnvoll vor 5.2, damit die Shop-Admin-Seiten gleich im neuen Design entstehen.
 
 - [ ] **6.1** Kundenkonten per Magic-Link (ADR-011), Projekte (mehrere CMS pro Kunde)
 - [ ] **6.2** Gespeicherte Deploy-Ziele (Fingerprints ja, Passwörter nein), verschlüsselte Deploy-Keys
