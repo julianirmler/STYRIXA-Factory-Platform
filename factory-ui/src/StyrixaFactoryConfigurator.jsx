@@ -1,64 +1,52 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import {
-  Lock,
-  Check,
-  Cpu,
-  Server,
-  Monitor,
-  Laptop,
-  Rocket,
-  Download,
-  Loader2,
-  Database,
-  ShieldCheck,
-  Info,
-  Hash,
-  Boxes,
-  UploadCloud,
-  KeyRound,
-  Globe,
-  AlertTriangle,
-  Fingerprint,
-  Copy,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Check, Copy, ExternalLink, Loader2, Lock, RotateCcw, Shield, X } from "lucide-react";
 import { getCatalog, selectPackage, streamDeploy as apiStreamDeploy } from "./lib/api.js";
 import { normalize, toggle as toggleSelection } from "./lib/selection.js";
-import { formatSize, moduleMeta, targetMeta } from "./lib/moduleMeta.js";
-import { deployBody, deployReducer, hostKeyCheckCommand, initialDeploy, pinKey, validateDeploy } from "./lib/deployFlow.js";
+import { formatSize, moduleLabel, moduleMeta, targetMeta } from "./lib/moduleMeta.js";
+import { activePreset, groupModules, presetSelection, PRESETS } from "./lib/presets.js";
+import {
+  compareFingerprint,
+  deployBody,
+  deployReducer,
+  doneSteps,
+  hostKeyCheckCommand,
+  initialDeploy,
+  pinKey,
+  validateDeploy,
+} from "./lib/deployFlow.js";
 
 /* ------------------------------------------------------------------ */
-/*  STYRIXA Factory – Configurator                                     */
+/*  STYRIXA Factory – Zusammenstellen → Ausliefern → Installieren      */
 /*  Module, Abhängigkeiten und Plattformen kommen aus GET /api/catalog */
 /*  (signierte modules.json). Die Factory baut nicht selbst (ADR-004): */
 /*  jede Auswahl wird einem vorgebauten, signierten Paket zugeordnet.  */
+/*  Gestaltung: docs/design/factory (Session D.2).                     */
 /* ------------------------------------------------------------------ */
 
-const TARGET_ICONS = { "linux/amd64": Server, "linux/arm64": Cpu, darwin: Laptop, windows: Monitor };
-const targetIcon = (t) => TARGET_ICONS[t] || TARGET_ICONS[t.split("/")[0]] || Server;
+const STEPS = ["Zusammenstellen", "Ausliefern", "Installieren"];
 
-// Auslieferungswege
 const DELIVERY = [
-  { id: "download", label: "Download", sub: ".tar.gz selbst installieren", icon: Download },
-  { id: "ssh", label: "Server per SSH", sub: "VPS, Managed Server, Hosting mit SSH", icon: Server, badge: "Empfohlen" },
-  { id: "ftp", label: "Webspace per FTP(S)", sub: "Shared Hosting mit Apache (CGI-Modus)", icon: Globe },
+  { id: "ssh", label: "Eigener Server", sub: "VPS oder Cloud-Server mit SSH-Zugang, z. B. easyname Cloud Server.", badge: "Empfohlen", summary: "Eigener Server (SSH)" },
+  { id: "ftp", label: "Webspace", sub: "Shared Hosting per FTPS. Der Tarif muss eigene Programme (CGI) erlauben – wir prüfen das vorher.", summary: "Webspace (FTPS)" },
+  { id: "download", label: "Nur herunterladen", sub: "Du bekommst die signierte Datei und installierst selbst.", summary: "Herunterladen" },
 ];
 
 const SELECT_DEBOUNCE_MS = 150;
+const MAX_KEY_BYTES = 64 * 1024;
 
-/* ------------------------------ Logo ------------------------------ */
-function StyrixaMark() {
-  return (
-    <div className="relative h-9 w-9">
-      <div className="absolute inset-0 rotate-45 rounded-md bg-gradient-to-br from-cyan-400 to-emerald-400" />
-      <div className="absolute inset-[5px] rotate-45 rounded-[4px] bg-slate-950" />
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-black tracking-tight text-cyan-300">
-        S
-      </span>
-    </div>
-  );
-}
+/* ------------------------------ Bausteine ------------------------------ */
+const btnPrimary =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-base font-semibold text-white no-underline hover:bg-accent-hover hover:text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600";
+const btnSecondary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-ink no-underline hover:border-slate-400 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+const inputCls =
+  "min-h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2.5 text-base font-normal text-ink disabled:bg-slate-100";
+const card = "rounded-2xl border border-line bg-white";
+const h1Cls = "mb-2 font-display text-[28px] leading-tight font-bold tracking-tight outline-none md:text-4xl";
+const leadCls = "max-w-[640px] text-[17px] leading-relaxed text-slate-600";
+const h2Small = "mb-3 text-[15px] font-semibold text-slate-700";
+
+const CheckIcon = ({ className = "h-4 w-4" }) => <Check aria-hidden="true" className={className} strokeWidth={2.5} />;
 
 /* --------------------------- Hauptkomponente --------------------------- */
 export default function StyrixaFactoryConfigurator() {
@@ -67,6 +55,7 @@ export default function StyrixaFactoryConfigurator() {
   const [catalogError, setCatalogError] = useState(null);
   const [catalogTry, setCatalogTry] = useState(0);
 
+  const [step, setStep] = useState(1);
   const [selected, setSelected] = useState(() => new Set(["seo", "media"]));
   const [target, setTarget] = useState("linux/amd64");
   const [notice, setNotice] = useState(null);
@@ -77,25 +66,32 @@ export default function StyrixaFactoryConfigurator() {
   const [pkgError, setPkgError] = useState(null);
 
   // Auslieferung / Deploy
-  const [delivery, setDelivery] = useState("download");
+  const [delivery, setDelivery] = useState("ssh");
   const [dep, setDep] = useState({
     host: "",
     port: "",
     user: "",
-    auth: "password", // password | key
+    auth: "key", // key | password
     password: "",
     privateKey: "",
+    keyFile: "", // nur Anzeige: Name der gewählten Datei
     remoteDir: "styrixa",
     docroot: "/httpdocs",
     appPort: 8080,
     publicUrl: "https://",
     tls: "explicit",
   });
+  const [tried, setTried] = useState(0); // Anzahl erfolgloser Versuche (0 = Hinweise noch nicht zeigen)
+  const errorsRef = useRef(null);
+  const deployBtnRef = useRef(null);
   const [deploy, dispatch] = useReducer(deployReducer, initialDeploy);
+  const [confirmed, setConfirmed] = useState(null); // {keyType, compared} für die Erledigt-Liste
   // Nur im Speicher dieser Seite, nie in localStorage:
   const pins = useRef(new Map()); // bestätigte Fingerprints je Ziel (pinKey)
   const pending = useRef(null); // Anfrage inkl. Zugangsdaten bis zum Ende des Ablaufs
   const deployAbort = useRef(null);
+  const headingRef = useRef(null);
+  const firstView = useRef(true);
 
   /* ---- Katalog laden ---- */
   useEffect(() => {
@@ -146,12 +142,35 @@ export default function StyrixaFactoryConfigurator() {
     resetDeploy();
   }, [pkg?.id]);
 
+  // Fertig → Schritt 3
+  useEffect(() => {
+    if (deploy.phase === "done") setStep(3);
+  }, [deploy.phase]);
+
   const modules = catalog?.modules ?? [];
   const targets = catalog?.targets ?? [];
+  const groups = useMemo(() => groupModules(modules), [modules]);
   const activeModules = modules.filter((m) => selected.has(m.id));
-  const [goos, goarch] = target.split("/");
-  const binName = `styrixa${goos === "windows" ? ".exe" : ""}`;
+  const preset = catalog ? activePreset(selected, modules) : null;
   const depLocked = deploy.phase === "running" || deploy.phase === "confirm";
+  const canFinish = delivery === "download" ? !!pkg : deploy.phase === "done";
+  const view = step === 3 && !canFinish ? 2 : step === 2 && !pkg ? 1 : step;
+  const deployErrors = useMemo(() => validateDeploy(delivery, dep, target), [delivery, dep, target]);
+
+  // Schrittwechsel: nach oben, Fokus auf die Überschrift (Tastatur und Screenreader)
+  useEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+    headingRef.current?.focus();
+  }, [view]);
+
+  // Fehlende Angaben: Hinweisliste in den Blick holen (mobil steht sie unter dem Formular)
+  useEffect(() => {
+    if (tried) errorsRef.current?.focus();
+  }, [tried]);
 
   function toggle(mod) {
     if (mod.required || depLocked) return;
@@ -160,16 +179,15 @@ export default function StyrixaFactoryConfigurator() {
     setNotice(r.notice);
   }
 
-  function selectAll() {
+  function applyPreset(id) {
     if (depLocked) return;
-    setSelected(normalize(new Set(modules.map((m) => m.id)), modules));
+    setSelected(presetSelection(id, modules));
     setNotice(null);
   }
 
-  function selectMinimal() {
+  function goTo(n) {
     if (depLocked) return;
-    setSelected(normalize(new Set(), modules));
-    setNotice(null);
+    setStep(n);
   }
 
   function dropCredentials() {
@@ -180,12 +198,11 @@ export default function StyrixaFactoryConfigurator() {
     deployAbort.current?.abort();
     deployAbort.current = null;
     dropCredentials();
+    setConfirmed(null);
     dispatch({ type: "reset" });
   }
 
   const setD = (k) => (e) => setDep((d) => ({ ...d, [k]: e.target.value }));
-
-  const deployErrors = useMemo(() => validateDeploy(delivery, dep, target), [delivery, dep, target]);
 
   // POST /api/packages/{id}/deploy → Server-Sent Events
   function runDeploy(body) {
@@ -199,7 +216,7 @@ export default function StyrixaFactoryConfigurator() {
       pkg.id,
       body,
       {
-        log: live((d) => dispatch({ type: "log", level: d.level, msg: d.msg })),
+        log: live((d) => dispatch({ type: "log", level: d.level, msg: d.msg, step: d.step })),
         identity: live((d) => dispatch({ type: "identity", identity: d })),
         result: live((d) => {
           dropCredentials();
@@ -223,17 +240,20 @@ export default function StyrixaFactoryConfigurator() {
   }
 
   function startDeploy() {
-    if (!pkg || deployErrors.length) return;
+    if (deployErrors.length) setTried((n) => n + 1);
+    if (!pkg || deployErrors.length || depLocked) return;
     const pin = pins.current.get(pinKey(delivery, dep.host, dep.port));
     const body = deployBody(delivery, dep, pin);
     pending.current = body;
     // Zugangsdaten sofort aus dem Formular entfernen
-    setDep((d) => ({ ...d, password: "", privateKey: "" }));
+    setDep((d) => ({ ...d, password: "", privateKey: "", keyFile: "" }));
+    setTried(0);
+    setConfirmed(null);
     dispatch({ type: "start" });
     runDeploy(body);
   }
 
-  function confirmIdentity(acknowledged) {
+  function confirmIdentity(acknowledged, compared) {
     const id = deploy.identity;
     const body = pending.current;
     if (!id || !body || (id.mismatch && !acknowledged)) return;
@@ -241,6 +261,7 @@ export default function StyrixaFactoryConfigurator() {
     pins.current.set(pinKey(t.method, t.host, t.port), id.fingerprint);
     const next = { ...body, target: { ...t, fingerprint: id.fingerprint } };
     pending.current = next;
+    setConfirmed({ keyType: id.keyType, kind: id.kind, compared });
     dispatch({ type: "confirm", acknowledged });
     runDeploy(next);
   }
@@ -248,590 +269,936 @@ export default function StyrixaFactoryConfigurator() {
   function cancelIdentity() {
     dropCredentials();
     dispatch({ type: "cancel" });
+    // Der Auslöser ist während der Prüfung gesperrt – nach dem Neuzeichnen zurück dorthin
+    setTimeout(() => deployBtnRef.current?.focus(), 0);
   }
 
   /* ---- Lade- und Fehlerzustand des Katalogs ---- */
   if (!catalog) {
     return (
-      <Shell release={null}>
-        <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-32 text-center">
+      <Shell>
+        <main className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-32 text-center">
           {catalogError ? (
             <>
-              <AlertTriangle className="h-8 w-8 text-amber-300" />
-              <p className="text-lg font-semibold text-white">{catalogError}</p>
-              <p className="text-sm text-slate-400">Die Paketliste konnte nicht geladen oder geprüft werden.</p>
-              <button
-                onClick={() => setCatalogTry((n) => n + 1)}
-                className="flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:border-slate-500"
-              >
-                <RotateCcw className="h-4 w-4" /> Erneut versuchen
+              <AlertTriangle aria-hidden="true" className="h-8 w-8 text-warn" />
+              <p className="text-lg font-semibold" role="alert">{catalogError}</p>
+              <p className="text-sm text-slate-600">Die Paketliste konnte nicht geladen oder geprüft werden.</p>
+              <button onClick={() => setCatalogTry((n) => n + 1)} className={btnSecondary}>
+                <RotateCcw aria-hidden="true" className="h-4 w-4" /> Erneut versuchen
               </button>
             </>
           ) : (
             <>
-              <Loader2 className="h-8 w-8 animate-spin text-cyan-300" />
-              <p className="text-sm text-slate-400">Lade signierten Paket-Katalog …</p>
+              <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin text-accent" />
+              <p className="text-sm text-slate-600" role="status">Lade signierten Paket-Katalog …</p>
             </>
           )}
-        </div>
+        </main>
       </Shell>
     );
   }
 
+  const deliveryInfo = DELIVERY.find((d) => d.id === delivery);
+  const tunnel =
+    delivery === "ssh" && dep.host
+      ? `ssh -L 8080:127.0.0.1:${Number(dep.appPort) || 8080} ${dep.user}@${dep.host}${dep.port ? " -p " + dep.port : ""}`
+      : "";
+
   return (
-    <Shell release={catalog.release}>
-      <main className="relative mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-[1fr_400px]">
-        {/* ------------------------- Linke Spalte ------------------------- */}
-        <section>
-          <div className="mb-8">
-            <p className="mb-2 font-mono text-xs uppercase tracking-[0.25em] text-cyan-400">Schritt 1 · Module</p>
-            <h1 className="text-3xl font-bold tracking-tight text-white md:text-4xl">
-              Dein STYRIXA CMS, als ein einziges Binary.
-            </h1>
-            <p className="mt-3 max-w-2xl text-slate-400">
-              Wähle die Module. Jede Kombination liegt als CGO-freies Go-Binary mit eingebetteter SQLite und
-              Web-Installer vorgebaut und signiert bereit. Nicht gewählte Module sind gar nicht erst im Binary.
-            </p>
-          </div>
+    <Shell step={view} locked={depLocked} canGo={(n) => n < view} onStep={goTo}>
+      <main className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 pt-6 pb-12 md:px-8 md:pt-10 md:pb-14 lg:flex-row lg:items-start">
+        {view === 1 && (
+          <>
+            <section className="flex min-w-0 flex-col gap-8 lg:flex-1">
+              <div>
+                <h1 ref={headingRef} tabIndex={-1} className={h1Cls}>Was soll dein CMS können?</h1>
+                <p className={leadCls}>
+                  Starte mit einer Vorlage oder wähle einzelne Funktionen. Du bekommst ein fertiges, geprüftes Programm –
+                  nichts muss kompiliert oder eingerichtet werden.
+                </p>
+              </div>
 
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm text-slate-400">
-              <span className="font-semibold text-white">{activeModules.length}</span> / {modules.length} Module aktiv
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={selectMinimal}
-                disabled={depLocked}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 disabled:opacity-40"
-              >
-                Minimal
-              </button>
-              <button
-                onClick={selectAll}
-                disabled={depLocked}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 disabled:opacity-40"
-              >
-                Alle Module
-              </button>
-            </div>
-          </div>
-
-          {notice && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              {notice}
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {modules.map((m) => {
-              const on = selected.has(m.id);
-              const meta = moduleMeta(m.id);
-              const Icon = meta.icon;
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => toggle(m)}
-                  disabled={depLocked}
-                  aria-pressed={on}
-                  className={[
-                    "group relative overflow-hidden rounded-2xl border p-5 text-left transition",
-                    on
-                      ? "border-cyan-400/50 bg-gradient-to-br from-cyan-500/10 to-emerald-500/5 shadow-[0_0_0_1px_rgba(34,211,238,.15),0_10px_40px_-15px_rgba(34,211,238,.4)]"
-                      : "border-slate-800 bg-slate-900/50 hover:border-slate-600",
-                    m.required ? "cursor-default" : "cursor-pointer",
-                    depLocked ? "opacity-70" : "",
-                  ].join(" ")}
-                >
-                  <div className="mb-4 flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div
+              <div>
+                <h2 className={h2Small}>Schnellstart</h2>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+                  {PRESETS.map((p) => {
+                    const on = preset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={on}
+                        disabled={depLocked}
+                        onClick={() => applyPreset(p.id)}
                         className={[
-                          "flex h-11 w-11 items-center justify-center rounded-xl border transition",
-                          on ? "border-cyan-400/40 bg-cyan-400/15 text-cyan-300" : "border-slate-700 bg-slate-800/60 text-slate-400",
+                          "flex flex-col gap-2 rounded-[14px] p-5 text-left",
+                          on ? "border-2 border-accent bg-accent-light p-[19px]" : "border border-line bg-white hover:border-slate-400",
                         ].join(" ")}
                       >
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="font-mono text-[11px] text-slate-500">{m.nr}</div>
-                        <div className="font-semibold text-white">{m.name}</div>
-                      </div>
-                    </div>
-                    <div
-                      className={[
-                        "flex h-6 w-6 items-center justify-center rounded-md border transition",
-                        m.required
-                          ? "border-slate-600 bg-slate-700 text-slate-300"
-                          : on
-                          ? "border-cyan-400 bg-cyan-400 text-slate-950"
-                          : "border-slate-600 text-transparent group-hover:border-slate-400",
-                      ].join(" ")}
-                    >
-                      {m.required ? <Lock className="h-3.5 w-3.5" /> : <Check className="h-4 w-4" strokeWidth={3} />}
-                    </div>
-                  </div>
-
-                  <p className="mb-4 text-sm leading-relaxed text-slate-400">{meta.desc}</p>
-
-                  {meta.features.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {meta.features.map((f) => (
-                        <span key={f} className="rounded-md bg-slate-800/80 px-2 py-0.5 text-[11px] text-slate-300">
-                          {f}
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-base font-semibold">{p.label}</span>
+                          {on && <CheckIcon className="h-5 w-5 text-accent" />}
                         </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3 font-mono text-[11px]">
-                    <span className={on ? "text-cyan-300" : "text-slate-500"}>mod_{m.id}</span>
-                    <span className="text-slate-500">
-                      {m.required && "Pflicht"}
-                      {m.requires?.length > 0 && (
-                        <span className="ml-2 text-amber-300/80">↳ mod_{m.requires.join(", mod_")}</span>
-                      )}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-
-            {/* Kern-Karte */}
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/30 p-5">
-              <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
-                <Boxes className="h-4 w-4 text-emerald-400" /> Immer enthalten: Kern
-              </div>
-              <ul className="space-y-2 text-sm text-slate-400">
-                <li className="flex items-center gap-2">
-                  <Database className="h-4 w-4 text-slate-500" /> styrixa.db · modernc.org/sqlite
-                </li>
-                <li className="flex items-center gap-2">
-                  <Rocket className="h-4 w-4 text-slate-500" /> /install Web-Installer
-                </li>
-                <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-slate-500" /> Admin-Login (bcrypt)
-                </li>
-                <li className="flex items-center gap-2">
-                  <Hash className="h-4 w-4 text-slate-500" /> DACH-Locale · GISA-Feld
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Ziel-OS */}
-          <div className="mt-12">
-            <p className="mb-2 font-mono text-xs uppercase tracking-[0.25em] text-cyan-400">Schritt 2 · Zielplattform</p>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {targets.map((t) => {
-                const on = t === target;
-                const Icon = targetIcon(t);
-                const meta = targetMeta(t);
-                return (
-                  <button
-                    key={t}
-                    disabled={depLocked}
-                    onClick={() => setTarget(t)}
-                    className={[
-                      "rounded-xl border p-4 text-left transition disabled:opacity-60",
-                      on ? "border-cyan-400/60 bg-cyan-500/10" : "border-slate-800 bg-slate-900/50 hover:border-slate-600",
-                    ].join(" ")}
-                  >
-                    <Icon className={`mb-3 h-5 w-5 ${on ? "text-cyan-300" : "text-slate-500"}`} />
-                    <div className="text-sm font-semibold text-white">{meta.label}</div>
-                    <div className="text-xs text-slate-500">{meta.sub}</div>
-                    <div className="mt-2 font-mono text-[10px] text-slate-600">{t}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Auslieferung */}
-          <div className="mt-12">
-            <p className="mb-2 font-mono text-xs uppercase tracking-[0.25em] text-cyan-400">Schritt 3 · Auslieferung</p>
-            <div className="grid gap-3 md:grid-cols-3">
-              {DELIVERY.map((d) => {
-                const on = d.id === delivery;
-                const Icon = d.icon;
-                return (
-                  <button
-                    key={d.id}
-                    disabled={depLocked}
-                    onClick={() => {
-                      setDelivery(d.id);
-                      resetDeploy();
-                      setDep((x) => ({ ...x, port: "", auth: d.id === "ftp" ? "password" : x.auth }));
-                    }}
-                    className={[
-                      "relative rounded-xl border p-4 text-left transition disabled:opacity-60",
-                      on ? "border-cyan-400/60 bg-cyan-500/10" : "border-slate-800 bg-slate-900/50 hover:border-slate-600",
-                    ].join(" ")}
-                  >
-                    {d.badge && (
-                      <span className="absolute right-3 top-3 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                        {d.badge}
-                      </span>
-                    )}
-                    <Icon className={`mb-3 h-5 w-5 ${on ? "text-cyan-300" : "text-slate-500"}`} />
-                    <div className="text-sm font-semibold text-white">{d.label}</div>
-                    <div className="text-xs text-slate-500">{d.sub}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {delivery !== "download" && (
-              <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-                <div className="grid gap-4 md:grid-cols-[1fr_110px]">
-                  <Field label={delivery === "ssh" ? "SSH-Host" : "FTP-Host"}>
-                    <input value={dep.host} onChange={setD("host")} disabled={depLocked}
-                      placeholder={delivery === "ssh" ? "server.kunde.at" : "ftp.kunde.at"} className={inputCls + " font-mono"} />
-                  </Field>
-                  <Field label="Port">
-                    <input value={dep.port} onChange={setD("port")} disabled={depLocked}
-                      placeholder={delivery === "ssh" ? "22" : dep.tls === "implicit" ? "990" : "21"} className={inputCls + " font-mono"} />
-                  </Field>
+                        <span className={`text-sm leading-normal ${on ? "text-slate-700" : "text-slate-600"}`}>{p.desc}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  <Field label="Benutzer">
-                    <input value={dep.user} onChange={setD("user")} disabled={depLocked} autoComplete="off" className={inputCls + " font-mono"} />
-                  </Field>
-                  {delivery === "ssh" ? (
-                    <Field label="Anmeldung">
-                      <div className="flex rounded-lg border border-slate-700 p-0.5 text-xs">
-                        {[["password", "Passwort"], ["key", "Deploy-Key"]].map(([k, l]) => (
-                          <button key={k} type="button" disabled={depLocked}
-                            onClick={() => setDep((d) => ({ ...d, auth: k }))}
-                            className={`flex-1 rounded-md px-2 py-1.5 ${dep.auth === k ? "bg-slate-700 text-white" : "text-slate-400"}`}>
-                            {l}
-                          </button>
-                        ))}
-                      </div>
-                    </Field>
-                  ) : (
-                    <Field label="Verschlüsselung">
-                      <select value={dep.tls} onChange={setD("tls")} disabled={depLocked} className={inputCls}>
-                        <option value="explicit">FTPS – explizites TLS (Port 21)</option>
-                        <option value="implicit">FTPS – implizites TLS (Port 990)</option>
-                      </select>
-                    </Field>
-                  )}
-                </div>
-
-                {dep.auth === "key" && delivery === "ssh" ? (
-                  <Field label="Privater SSH-Schlüssel (ohne Passphrase)" className="mt-4">
-                    <textarea value={dep.privateKey} onChange={setD("privateKey")} disabled={depLocked} rows={3}
-                      placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" className={inputCls + " font-mono text-[11px]"} />
-                  </Field>
-                ) : (
-                  <Field label="Passwort" className="mt-4">
-                    <input type="password" value={dep.password} onChange={setD("password")} disabled={depLocked}
-                      autoComplete="new-password" className={inputCls} />
-                  </Field>
-                )}
-
-                <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  {delivery === "ssh" ? (
-                    <>
-                      <Field label="App-Ordner (relativ zu ~)">
-                        <input value={dep.remoteDir} onChange={setD("remoteDir")} disabled={depLocked} className={inputCls + " font-mono"} />
-                      </Field>
-                      <Field label="Interner App-Port">
-                        <input value={dep.appPort} onChange={setD("appPort")} disabled={depLocked} className={inputCls + " font-mono"} />
-                      </Field>
-                    </>
-                  ) : (
-                    <Field label="Document-Root">
-                      <input value={dep.docroot} onChange={setD("docroot")} disabled={depLocked} className={inputCls + " font-mono"} />
-                    </Field>
-                  )}
-                  <Field label={delivery === "ftp" ? "Website-URL (für Health-Check)" : "Domain (optional)"}>
-                    <input value={dep.publicUrl} onChange={setD("publicUrl")} disabled={depLocked} className={inputCls + " font-mono"} />
-                  </Field>
-                </div>
-
-                <div className="mt-4 flex items-start gap-2 rounded-lg bg-slate-950/60 p-3 text-xs leading-relaxed text-slate-400">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>
-                    Zugangsdaten werden nur für dieses Deployment verwendet und nicht gespeichert.
-                    {delivery === "ssh"
-                      ? " Ablauf: Plattform-Check → Release-Ordner → atomarer Wechsel → systemd-Dienst → Health-Check, bei Fehler automatischer Rollback."
-                      : " Das CMS läuft im CGI-Modus (Apache mit .htaccess nötig). Eine bestehende .htaccess wird gesichert, eine vorhandene styrixa.db nie überschrieben."}
-                  </span>
-                </div>
-                {delivery === "ftp" && (
-                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200/90">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    Achtung: Der Document-Root wird vom STYRIXA CMS übernommen. Bestehende Website vorher sichern.
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ------------------------- Rechte Spalte ------------------------- */}
-        <aside className="lg:sticky lg:top-6 lg:self-start">
-          <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70 backdrop-blur">
-            <div className="border-b border-slate-800 p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-semibold text-white">Paket</h2>
-                {pkgLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-cyan-300" />
-                ) : (
-                  <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
-                    CGO_ENABLED=0
-                  </span>
-                )}
               </div>
 
-              <dl className="space-y-2 text-sm">
-                <Row label="Ziel" value={target} mono />
-                <Row label="Module" value={activeModules.length} />
-                <Row label="Paket-ID" value={pkg?.id ?? "—"} mono small />
-                <Row label="Datei" value={pkg?.file ?? "—"} mono small />
-                <Row label="Größe" value={pkg ? formatSize(pkg.size) : "—"} mono />
-                <Row label="SHA-256" value={pkg ? pkg.sha256.slice(0, 12) + "…" : "—"} title={pkg?.sha256} mono small />
-                <Row label="Release" value={pkg?.release ?? catalog.release} mono />
-                <Row label="RAM im Betrieb" value="< 20 MB" mono />
-              </dl>
+              {groups.always.length > 0 && (
+                <div>
+                  <h2 className={h2Small}>Immer dabei</h2>
+                  <ul className="flex flex-wrap gap-3">
+                    {groups.always.map((m) => (
+                      <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-white px-3.5 py-2.5 text-sm">
+                        <Lock aria-hidden="true" className="h-4 w-4 text-slate-500" />
+                        <strong className="font-semibold">{moduleLabel(m)}</strong>
+                        <span className="text-slate-600">{moduleMeta(m.id).desc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              <div className="mt-4 flex flex-wrap gap-1.5">
+              <div>
+                <h2 className={h2Small} id="choose-h">Dazu wählen</h2>
+                {notice && (
+                  <p role="status" className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-warn-bg p-3 text-sm text-amber-900">
+                    <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+                    {notice}
+                  </p>
+                )}
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3" role="group" aria-labelledby="choose-h">
+                  {groups.optional.map((m) => (
+                    <ModuleCard key={m.id} mod={m} modules={modules} on={selected.has(m.id)} disabled={depLocked} onToggle={() => toggle(m)} />
+                  ))}
+                  {groups.extensions.map((m) => (
+                    <ModuleCard key={m.id} mod={m} modules={modules} on={selected.has(m.id)} disabled={depLocked} onToggle={() => toggle(m)} extension />
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <aside className={`${card} flex min-w-0 flex-col gap-5 p-6 lg:sticky lg:top-6 lg:w-[360px] lg:shrink-0`} aria-labelledby="sum-h">
+              <div>
+                <h2 id="sum-h" className="mb-1 font-display text-xl font-bold">Dein CMS</h2>
+                <p className="text-sm text-slate-600">
+                  {activeModules.length} Funktionen · Version {pkg?.release ?? catalog.release}
+                </p>
+              </div>
+              <ul className="flex flex-col gap-2.5 text-[15px]">
                 {activeModules.map((m) => (
-                  <span key={m.id} className="rounded bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-                    mod_{m.id}
-                  </span>
+                  <li key={m.id} className="flex justify-between gap-3">
+                    <span>{moduleLabel(m)}</span>
+                    {m.required && <span className="text-[13px] text-slate-600">immer dabei</span>}
+                  </li>
                 ))}
+              </ul>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Server-Typ
+                <select value={target} onChange={(e) => setTarget(e.target.value)} disabled={depLocked} className={inputCls}>
+                  {targets.map((t) => (
+                    <option key={t} value={t}>{targetMeta(t).option}</option>
+                  ))}
+                </select>
+              </label>
+              <ul className="flex flex-col gap-2 rounded-[10px] bg-green-50 p-3.5 text-sm text-green-800">
+                {["Signiert und geprüft", "Kein Cookie-Banner nötig", "Läuft mit unter 20 MB Arbeitsspeicher"].map((t) => (
+                  <li key={t} className="flex items-center gap-2">
+                    <CheckIcon className="h-4 w-4 shrink-0 text-ok" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              {pkgError && <ErrorBox>{pkgError}</ErrorBox>}
+              <button type="button" className={btnPrimary} disabled={!pkg || pkgLoading} onClick={() => setStep(2)}>
+                {pkgLoading && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />}
+                Weiter zur Auslieferung
+              </button>
+              <TechDetails pkg={pkg} target={target} release={catalog.release} activeModules={activeModules} />
+            </aside>
+          </>
+        )}
+
+        {view === 2 && (
+          <>
+            <section className="flex min-w-0 flex-col gap-7 lg:flex-1">
+              <div>
+                <h1 ref={headingRef} tabIndex={-1} className={h1Cls}>Wo soll dein CMS laufen?</h1>
+                <p className={leadCls}>
+                  {delivery === "download"
+                    ? "Du lädst die signierte Datei herunter und installierst sie selbst auf deinem Server."
+                    : "Die Factory spielt es direkt auf deinen Server. Deine Zugangsdaten werden nur für diese Übertragung verwendet und nicht gespeichert."}
+                </p>
               </div>
-            </div>
 
-            <div className="space-y-3 p-5">
-              {pkgError && (
-                <div className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  {pkgError}
+              <fieldset disabled={depLocked} className="m-0 border-0 p-0">
+                <legend className={h2Small}>Ziel</legend>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+                  {DELIVERY.map((d) => {
+                    const on = d.id === delivery;
+                    return (
+                      <label
+                        key={d.id}
+                        className={[
+                          "flex cursor-pointer flex-col gap-2 rounded-[14px] p-5",
+                          on ? "border-2 border-accent bg-accent-light p-[19px]" : "border border-line bg-white hover:border-slate-400",
+                        ].join(" ")}
+                      >
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center gap-2.5">
+                            <input
+                              type="radio"
+                              name="ziel"
+                              value={d.id}
+                              checked={on}
+                              onChange={() => {
+                                setDelivery(d.id);
+                                resetDeploy();
+                                setTried(0);
+                                setDep((x) => ({ ...x, port: "" }));
+                              }}
+                              className="h-[18px] w-[18px] accent-accent"
+                            />
+                            <strong className="text-base">{d.label}</strong>
+                          </span>
+                          {d.badge && (
+                            <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">{d.badge}</span>
+                          )}
+                        </span>
+                        <span className={`text-sm leading-normal ${on ? "text-slate-700" : "text-slate-600"}`}>{d.sub}</span>
+                      </label>
+                    );
+                  })}
                 </div>
+              </fieldset>
+
+              {delivery !== "download" && (
+                <ConnectionForm delivery={delivery} dep={dep} setDep={setDep} setD={setD} locked={depLocked} />
               )}
 
-              {pkg && !pkgLoading ? (
-                <a
-                  href={pkg.downloadUrl}
-                  download={pkg.file}
-                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 px-4 py-3.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110"
-                >
-                  <Download className="h-5 w-5 transition group-hover:translate-y-0.5" /> Herunterladen
-                </a>
+              {delivery !== "download" && (
+                <p className="flex gap-3 rounded-xl border border-amber-200 bg-warn-bg p-4 text-sm leading-normal text-amber-900">
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+                  <span>
+                    Vor der Übertragung zeigen wir dir den Fingerabdruck des Servers. Vergleiche ihn mit dem Wert aus deinem
+                    Hoster-Panel – nur so ist sicher, dass du mit deinem eigenen Server verbunden bist.
+                  </span>
+                </p>
+              )}
+
+              {delivery === "ftp" && (
+                <p className="flex gap-3 rounded-xl border border-amber-200 bg-warn-bg p-4 text-sm leading-normal text-amber-900">
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+                  <span>
+                    Der Document-Root wird vom STYRIXA CMS übernommen – eine bestehende Website vorher sichern. Eine
+                    vorhandene .htaccess wird gesichert, eine vorhandene Datenbank nie überschrieben.
+                  </span>
+                </p>
+              )}
+
+              {deploy.logs.length > 0 && <Progress phase={deploy.phase} logs={deploy.logs} error={deploy.error} />}
+            </section>
+
+            <aside className={`${card} flex min-w-0 flex-col gap-[18px] p-6 lg:sticky lg:top-6 lg:w-[360px] lg:shrink-0`} aria-labelledby="sum-h">
+              <h2 id="sum-h" className="font-display text-xl font-bold">Zusammenfassung</h2>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
+                <dt className="text-slate-600">Funktionen</dt>
+                <dd className="flex flex-wrap items-center gap-x-1">
+                  {activeModules.length} ·
+                  <button type="button" onClick={() => goTo(1)} disabled={depLocked} className="-my-3 min-h-11 px-1 text-accent underline hover:text-accent-hover disabled:text-slate-500">
+                    ändern
+                  </button>
+                </dd>
+                <dt className="text-slate-600">Server-Typ</dt>
+                <dd>{targetMeta(target).option.replace(/ \(.*\)$/, "")}</dd>
+                <dt className="text-slate-600">Ziel</dt>
+                <dd>{deliveryInfo.summary}</dd>
+                {delivery !== "download" && dep.publicUrl.replace(/^https?:\/\/?/, "") && (
+                  <>
+                    <dt className="text-slate-600">Website</dt>
+                    <dd className="break-all">{dep.publicUrl.replace(/^https?:\/\//, "")}</dd>
+                  </>
+                )}
+                {delivery === "download" && pkg && (
+                  <>
+                    <dt className="text-slate-600">Größe</dt>
+                    <dd>{formatSize(pkg.size)}</dd>
+                  </>
+                )}
+              </dl>
+              {delivery !== "download" && (
+                <p className="rounded-[10px] bg-slate-50 p-3.5 text-sm leading-normal text-slate-700">
+                  Bereits installiert? Dann wird nur das Programm erneuert. Inhalte, Benutzer und Einstellungen bleiben erhalten.
+                </p>
+              )}
+              {tried > 0 && deployErrors.length > 0 && (
+                <div ref={errorsRef} tabIndex={-1} role="alert" className="rounded-[10px] border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+                  <p className="mb-1 font-semibold">Bitte noch ergänzen:</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {deployErrors.map((e) => <li key={e}>{e}</li>)}
+                  </ul>
+                </div>
+              )}
+              {delivery === "download" ? (
+                pkg && (
+                  <a href={pkg.downloadUrl} download={pkg.file} onClick={() => setStep(3)} className={btnPrimary}>
+                    Herunterladen
+                  </a>
+                )
               ) : (
-                <span
-                  aria-disabled="true"
-                  className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 py-3.5 font-bold text-slate-500"
-                >
-                  {pkgLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />} Herunterladen
-                </span>
+                <button ref={deployBtnRef} type="button" className={btnPrimary} onClick={startDeploy} disabled={depLocked}>
+                  {depLocked && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />}
+                  {depLocked ? "Wird übertragen …" : deploy.phase === "error" ? "Erneut versuchen" : "Verbinden und prüfen"}
+                </button>
               )}
-              <p className="flex items-center justify-center gap-1.5 text-xs text-emerald-300/80">
-                <ShieldCheck className="h-3.5 w-3.5" /> Signiert und geprüft
-              </p>
+              <button type="button" className={btnSecondary} onClick={() => goTo(1)} disabled={depLocked}>
+                Zurück
+              </button>
+            </aside>
+          </>
+        )}
 
-              {pkg && (
-                <div className="rounded-lg bg-slate-950/60 p-3 font-mono text-[10.5px] leading-relaxed text-slate-400">
-                  <div className="text-slate-500"># Auf dem Server</div>
-                  tar -xzf {pkg.file}
-                  <br />./{binName} --addr :8080
-                  <br />
-                  <span className="text-slate-500"># → http://host:8080/install</span>
-                </div>
-              )}
+        {view === 3 && delivery !== "download" && deploy.result && (
+          <Finished
+            headingRef={headingRef}
+            result={deploy.result}
+            logs={deploy.logs}
+            confirmed={confirmed}
+            host={dep.host}
+            tunnel={tunnel}
+          />
+        )}
 
-              {delivery !== "download" && pkg && (
-                <DeployPanel
-                  delivery={delivery}
-                  phase={deploy.phase}
-                  logs={deploy.logs}
-                  result={deploy.result}
-                  errors={deployErrors}
-                  host={dep.host}
-                  pkgId={pkg.id}
-                  tunnel={delivery === "ssh" && dep.host ? `ssh -L 8080:127.0.0.1:${Number(dep.appPort) || 8080} ${dep.user}@${dep.host}${dep.port ? " -p " + dep.port : ""}` : ""}
-                  onDeploy={startDeploy}
-                />
-              )}
-            </div>
-          </div>
-
-          <p className="mt-4 px-1 text-[11px] leading-relaxed text-slate-600">
-            Alle Kombinationen werden bei jedem Release in der CI gebaut und per ed25519 signiert. Die Factory prüft
-            die Prüfsumme bei jedem Abruf.
-          </p>
-        </aside>
+        {view === 3 && delivery === "download" && pkg && (
+          <DownloadFinished headingRef={headingRef} pkg={pkg} target={target} count={activeModules.length} onBack={() => goTo(2)} />
+        )}
       </main>
 
       {deploy.phase === "confirm" && deploy.identity && (
-        <IdentityModal identity={deploy.identity} host={dep.host} onConfirm={confirmIdentity} onCancel={cancelIdentity} />
+        <IdentityDialog identity={deploy.identity} host={dep.host} onConfirm={confirmIdentity} onCancel={cancelIdentity} />
       )}
     </Shell>
   );
 }
 
 /* ------------------------- Rahmen ------------------------- */
-function Shell({ release, children }) {
+function Shell({ step, locked, canGo, onStep, children }) {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 antialiased selection:bg-cyan-400/30">
-      {/* Hintergrund-Raster */}
-      <div
-        className="pointer-events-none fixed inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(148,163,184,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.6) 1px, transparent 1px)",
-          backgroundSize: "32px 32px",
-        }}
-      />
-      <div className="pointer-events-none fixed -top-40 left-1/3 h-96 w-96 rounded-full bg-cyan-500/20 blur-3xl" />
-
-      <header className="relative border-b border-slate-800/80 bg-slate-950/70 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <StyrixaMark />
-            <div className="leading-tight">
-              <div className="text-lg font-black tracking-[0.18em] text-white">STYRIXA</div>
-              <div className="text-[10px] uppercase tracking-[0.28em] text-slate-500">Digital Technology Studio</div>
-            </div>
-            <span className="ml-4 hidden rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300 sm:inline">
-              Factory Platform
+    <div className="min-h-screen bg-surface font-sans text-ink antialiased">
+      <header className="on-dark bg-ink px-4 text-white md:px-8">
+        <div className="mx-auto flex min-h-16 max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 py-2">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="h-[22px] w-[22px] rotate-45 rounded border-2 border-cyan-400" />
+            <span className="font-display text-lg font-bold tracking-wide">
+              STYRIXA <span className="font-medium text-cyan-300">Factory</span>
             </span>
           </div>
-          <div className="flex items-center gap-4 text-xs text-slate-500">
-            {release && (
-              <span className="hidden items-center gap-1.5 md:flex">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
-                Katalog geprüft
-              </span>
-            )}
-            <span className="font-mono">cms {release ?? "…"}</span>
-          </div>
+          {step && (
+            <nav aria-label="Fortschritt" className="ml-auto">
+              <ol className="flex flex-wrap gap-1 md:gap-2">
+                {STEPS.map((label, i) => {
+                  const n = i + 1;
+                  const current = n === step;
+                  const done = n < step;
+                  const inner = (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={[
+                          "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-xs",
+                          current ? "bg-accent text-white" : done ? "bg-ok text-white" : "border border-slate-500",
+                        ].join(" ")}
+                      >
+                        {done ? <Check className="h-3 w-3" strokeWidth={3} /> : n}
+                      </span>
+                      <span className={current ? "" : "sr-only md:not-sr-only"}>
+                        {label}
+                        {done && <span className="sr-only"> (erledigt)</span>}
+                      </span>
+                    </>
+                  );
+                  const pill = "flex min-h-11 items-center gap-2 rounded-full px-3 text-sm";
+                  return (
+                    <li key={label}>
+                      {current ? (
+                        <span aria-current="step" className={`${pill} bg-white font-semibold text-ink`}>{inner}</span>
+                      ) : done && canGo(n) && !locked ? (
+                        <button type="button" onClick={() => onStep(n)} className={`${pill} text-slate-300 hover:bg-white/10 hover:text-white`}>
+                          {inner}
+                        </button>
+                      ) : (
+                        <span className={`${pill} text-slate-300`}>{inner}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
         </div>
       </header>
 
       {children}
 
-      <footer className="relative border-t border-slate-800/80 py-6 text-center text-xs text-slate-600">
-        STYRIXA Digital Technology Studio · Graz · Factory Platform Preview
+      <footer className="border-t border-line py-6 text-center text-xs text-slate-600">
+        STYRIXA Digital Technology Studio · Graz
       </footer>
     </div>
   );
 }
 
-function Row({ label, value, title, mono, small }) {
+/* ------------------------- Schritt 1 ------------------------- */
+function ModuleCard({ mod, modules, on, disabled, onToggle, extension }) {
+  const meta = moduleMeta(mod.id);
+  const needs = (mod.requires ?? [])
+    .map((id) => modules.find((m) => m.id === id))
+    .filter((m) => m && !m.required)
+    .map(moduleLabel);
+  const descId = `mod-${mod.id}-desc`;
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-slate-500">{label}</dt>
-      <dd
-        className={["truncate text-slate-200", mono ? "font-mono" : "", small ? "text-xs leading-5" : ""].join(" ")}
-        title={title ?? String(value)}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-/* ------------------------- Hilfskomponenten ------------------------- */
-const inputCls =
-  "w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-cyan-400 disabled:opacity-60";
-
-function Field({ label, children, className = "" }) {
-  return (
-    <label className={"block " + className}>
-      <span className="mb-1.5 block text-xs text-slate-400">{label}</span>
-      {children}
+    <label
+      className={[
+        "flex cursor-pointer items-start gap-3.5 rounded-xl bg-white",
+        extension ? "col-span-full" : "",
+        on ? "border-2 border-accent p-[15px]" : extension ? "border border-dashed border-accent p-4" : "border border-line p-4 hover:border-slate-400",
+        disabled ? "cursor-not-allowed opacity-70" : "",
+      ].join(" ")}
+    >
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={disabled}
+        onChange={onToggle}
+        aria-describedby={descId}
+        className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
+      />
+      <span className="flex flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <strong className="text-[15px]">{moduleLabel(mod)}</strong>
+          {extension && (
+            <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-accent-hover">Erweiterung</span>
+          )}
+        </span>
+        <span id={descId} className="text-sm leading-snug text-slate-600">
+          {meta.desc}
+          {needs.length > 0 && <span className="text-accent"> Braucht {needs.join(" und ")}</span>}
+        </span>
+      </span>
     </label>
   );
 }
 
-function DeployPanel({ delivery, phase, logs, result, errors, host, tunnel, pkgId, onDeploy }) {
+function TechDetails({ pkg, target, release, activeModules }) {
+  return (
+    <details className="text-[13px] text-slate-600">
+      <summary className="flex min-h-11 cursor-pointer items-center">Technische Details</summary>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-xs leading-relaxed">
+        <dt>Paket</dt>
+        <dd className="break-all">{pkg?.id ?? "—"}</dd>
+        <dt>Datei</dt>
+        <dd className="break-all">{pkg?.file ?? "—"}</dd>
+        <dt>Größe</dt>
+        <dd>{pkg ? formatSize(pkg.size) : "—"}</dd>
+        <dt>SHA-256</dt>
+        <dd className="break-all">{pkg?.sha256 ?? "—"}</dd>
+        <dt>Release</dt>
+        <dd>{pkg?.release ?? release}</dd>
+        <dt>Plattform</dt>
+        <dd>{target} · CGO_ENABLED=0</dd>
+        <dt>Module</dt>
+        <dd className="break-all">{activeModules.map((m) => `mod_${m.id}`).join(" ")}</dd>
+      </dl>
+    </details>
+  );
+}
+
+/* ------------------------- Schritt 2 ------------------------- */
+function Field({ label, hint, children }) {
+  return (
+    <label className="flex flex-col gap-1.5 text-sm font-medium">
+      {label}
+      {children}
+      {hint && <span className="text-[13px] font-normal text-slate-600">{hint}</span>}
+    </label>
+  );
+}
+
+function ConnectionForm({ delivery, dep, setDep, setD, locked }) {
+  const ssh = delivery === "ssh";
+  const useKey = ssh && dep.auth === "key";
+  return (
+    <fieldset disabled={locked} className={`${card} m-0 flex min-w-0 flex-col gap-[18px] p-5 md:p-6`}>
+      <legend className="float-left mb-0 w-full text-lg font-semibold">Verbindung zum Server</legend>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+        <Field label="Server-Adresse">
+          <input value={dep.host} onChange={setD("host")} placeholder={ssh ? "z. B. server.kunde.at" : "z. B. ftp.kunde.at"}
+            autoComplete="off" spellCheck={false} className={inputCls} />
+        </Field>
+        <Field label="Benutzer">
+          <input value={dep.user} onChange={setD("user")} placeholder={ssh ? "z. B. deploy" : ""} autoComplete="off"
+            spellCheck={false} className={inputCls} />
+        </Field>
+        <Field label={ssh ? "Adresse der Website (optional)" : "Adresse der Website"}
+          hint="Unter dieser Adresse öffnest du danach die Einrichtung.">
+          <input value={dep.publicUrl} onChange={setD("publicUrl")} inputMode="url" spellCheck={false} className={inputCls} />
+        </Field>
+        {ssh ? (
+          <Field label="Anmeldung">
+            <select value={dep.auth} onChange={setD("auth")} className={inputCls}>
+              <option value="key">SSH-Schlüssel (empfohlen)</option>
+              <option value="password">Passwort</option>
+            </select>
+          </Field>
+        ) : (
+          <Field label="Verschlüsselung">
+            <select value={dep.tls} onChange={setD("tls")} className={inputCls}>
+              <option value="explicit">FTPS – explizites TLS (Port 21)</option>
+              <option value="implicit">FTPS – implizites TLS (Port 990)</option>
+            </select>
+          </Field>
+        )}
+      </div>
+
+      {useKey ? (
+        <KeyInput dep={dep} setDep={setDep} />
+      ) : (
+        <Field label="Passwort">
+          <input type="password" value={dep.password} onChange={setD("password")} autoComplete="new-password" className={inputCls} />
+        </Field>
+      )}
+
+      <details className="border-t border-line pt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-700">
+          {ssh ? "Erweitert: Port, Ordner, interner Port" : "Erweitert: Port, Ordner"}
+        </summary>
+        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+          <Field label={ssh ? "SSH-Port" : "FTP-Port"}>
+            <input value={dep.port} onChange={setD("port")} inputMode="numeric"
+              placeholder={ssh ? "22" : dep.tls === "implicit" ? "990" : "21"} className={inputCls} />
+          </Field>
+          {ssh ? (
+            <>
+              <Field label="App-Ordner" hint="relativ zum Home-Ordner">
+                <input value={dep.remoteDir} onChange={setD("remoteDir")} spellCheck={false} className={inputCls} />
+              </Field>
+              <Field label="Interner Port">
+                <input value={dep.appPort} onChange={setD("appPort")} inputMode="numeric" className={inputCls} />
+              </Field>
+            </>
+          ) : (
+            <Field label="Document-Root">
+              <input value={dep.docroot} onChange={setD("docroot")} spellCheck={false} className={inputCls} />
+            </Field>
+          )}
+        </div>
+      </details>
+    </fieldset>
+  );
+}
+
+// Privater Schlüssel: Datei-Auswahl, Einfügen oder Hineinziehen. Der Inhalt bleibt
+// im Speicher dieser Seite und geht nur an die lokale factory-api.
+function KeyInput({ dep, setDep }) {
+  const fileRef = useRef(null);
+  const [problem, setProblem] = useState(null);
+  const [over, setOver] = useState(false);
+
+  async function load(file) {
+    setProblem(null);
+    if (!file) return;
+    if (file.size > MAX_KEY_BYTES) {
+      setProblem("Die Datei ist zu groß für einen SSH-Schlüssel.");
+      return;
+    }
+    const text = (await file.text()).trim();
+    if (/^(ssh-|ecdsa-)/.test(text) || file.name.endsWith(".pub")) {
+      setProblem("Das ist der öffentliche Schlüssel (.pub). Bitte die Datei ohne .pub wählen.");
+      return;
+    }
+    setDep((d) => ({ ...d, privateKey: text, keyFile: file.name }));
+  }
+
+  function clear() {
+    setProblem(null);
+    setDep((d) => ({ ...d, privateKey: "", keyFile: "" }));
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium" id="key-label">Privater SSH-Schlüssel</span>
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          load(e.dataTransfer.files?.[0]);
+        }}
+        className={`flex flex-col gap-3 rounded-[10px] border border-dashed p-3.5 ${over ? "border-accent bg-accent-light" : "border-slate-400 bg-slate-50"}`}
+      >
+        {dep.keyFile ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <CheckIcon className="h-5 w-5 text-ok" />
+            <span className="min-w-0 text-sm break-all">
+              Schlüssel geladen: <strong>{dep.keyFile}</strong>
+            </span>
+            <button type="button" onClick={clear} className={btnSecondary}>Entfernen</button>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => fileRef.current?.click()} className={btnSecondary}>Datei wählen</button>
+              <span className="min-w-0 text-sm text-slate-600">
+                oder hier einfügen bzw. hineinziehen · z. B. <code className="text-[13px] break-all">~/.ssh/styrixa_deploy</code> (ohne .pub)
+              </span>
+            </div>
+            <input ref={fileRef} type="file" className="sr-only" tabIndex={-1} aria-hidden="true"
+              onChange={(e) => load(e.target.files?.[0])} />
+            <textarea
+              value={dep.privateKey}
+              onChange={(e) => setDep((d) => ({ ...d, privateKey: e.target.value, keyFile: "" }))}
+              rows={3}
+              aria-labelledby="key-label"
+              spellCheck={false}
+              autoComplete="off"
+              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+              className={`${inputCls} font-mono text-xs`}
+            />
+          </>
+        )}
+      </div>
+      {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <p className="text-[13px] text-slate-600">Schlüssel ohne Passphrase. Er wird nach der Übertragung aus dem Formular gelöscht.</p>
+    </div>
+  );
+}
+
+function Progress({ phase, logs, error }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [logs]);
-  const color = { ok: "text-emerald-300", warn: "text-amber-300", error: "text-rose-300", info: "text-slate-400" };
+  const color = { ok: "text-green-800", warn: "text-amber-800", error: "text-red-700", info: "text-slate-700" };
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
-        <UploadCloud className="h-4 w-4 text-cyan-300" />
-        {delivery === "ssh" ? "Auf Server deployen" : "Auf Webspace deployen"}
+    <div className={`${card} flex flex-col gap-3 p-5 md:p-6`}>
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        {phase === "running" && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-accent" />}
+        {phase === "error" ? "Übertragung fehlgeschlagen" : phase === "running" ? "Übertragung läuft" : "Protokoll"}
+      </h2>
+      {phase === "error" && error && <ErrorBox>{error}</ErrorBox>}
+      <div ref={ref} role="log" aria-live="polite" className="max-h-56 overflow-y-auto rounded-[10px] bg-slate-50 p-3 font-mono text-xs leading-relaxed">
+        {logs.map((l, i) => (
+          <div key={i} className={`break-words ${color[l.level] || "text-slate-700"}`}>
+            <span className="text-slate-600">{l.t} </span>
+            {l.msg}
+          </div>
+        ))}
       </div>
+    </div>
+  );
+}
 
-      {phase === "idle" || phase === "error" ? (
-        <>
-          {errors.length > 0 ? (
-            <ul className="mb-3 space-y-1 text-xs text-amber-300/90">
-              {errors.map((e) => (
-                <li key={e}>• {e}</li>
-              ))}
-            </ul>
+function ErrorBox({ children }) {
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <span className="min-w-0 break-words">{children}</span>
+    </p>
+  );
+}
+
+/* ------------------- Server-Identität prüfen ------------------- */
+function IdentityDialog({ identity, host, onConfirm, onCancel }) {
+  const ref = useRef(null);
+  const ssh = identity.kind === "ssh-host-key";
+  const [ack, setAck] = useState(false);
+  const [input, setInput] = useState("");
+  const cmp = compareFingerprint(input, identity.fingerprint);
+  const blocked = (identity.mismatch && !ack) || cmp === "mismatch";
+  const cmd = ssh ? hostKeyCheckCommand(identity.keyType) : "";
+
+  // Natives <dialog>: Fokusfalle, Escape und Hintergrund-Sperre ohne eigenes Skript
+  useEffect(() => {
+    const d = ref.current;
+    d?.showModal();
+    d?.querySelector("#fp-compare")?.focus();
+    return () => {
+      if (d?.open) d.close();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="id-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+      className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[720px] overflow-y-auto rounded-2xl bg-white p-0 text-ink backdrop:bg-ink/70"
+    >
+      <div className="flex flex-col gap-5 p-5 md:p-6">
+        <div className="flex items-start gap-3.5">
+          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${identity.mismatch ? "bg-red-50" : "bg-accent-light"}`}>
+            {identity.mismatch ? (
+              <AlertTriangle aria-hidden="true" className="h-[22px] w-[22px] text-red-700" />
+            ) : (
+              <Shield aria-hidden="true" className="h-[22px] w-[22px] text-accent" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 id="id-title" className="mb-1.5 font-display text-2xl font-bold">
+              {identity.mismatch ? "Der Fingerabdruck hat sich geändert" : ssh ? "Ist das wirklich dein Server?" : "Ist das wirklich dein Webspace?"}
+            </h2>
+            <p className="text-[15px] leading-relaxed text-slate-600">
+              {identity.mismatch
+                ? "Er weicht vom zuletzt bestätigten Wert ab. Das kann ein Serverwechsel sein – oder ein Angriff. Nur fortfahren, wenn dein Hoster die Änderung bestätigt."
+                : "Jeder Server hat einen eindeutigen Fingerabdruck. Stimmt er mit dem Wert bei deinem Hoster überein, bist du sicher verbunden."}
+            </p>
+          </div>
+          <button type="button" onClick={onCancel} aria-label="Schließen" className="-mt-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 hover:text-ink">
+            <X aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-1.5 rounded-xl bg-ink p-4 text-white">
+          <span className="text-[13px] text-cyan-200">
+            {ssh ? "Fingerabdruck" : "Zertifikat"} von {host}
+            {identity.keyType ? ` · Typ ${identity.keyType}` : ""}
+          </span>
+          <code className="font-mono text-[15px] leading-normal break-all">{identity.fingerprint}</code>
+        </div>
+
+        <div className="text-sm leading-relaxed text-slate-700">
+          <strong className="mb-1 block">Wo finde ich den Vergleichswert?</strong>
+          {ssh ? (
+            <>
+              Im Hoster-Panel bei den SSH-Angaben deines Servers
+              {cmd && (
+                <>
+                  {" "}– oder in der Web-Konsole mit
+                  <br />
+                  <code className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[13px] break-all">{cmd}</code>
+                </>
+              )}
+            </>
           ) : (
-            <p className="mb-3 text-xs text-slate-500">
-              Ziel: <span className="font-mono text-slate-300">{host}</span> · Zugangsdaten aus Schritt 3
+            "Im Hoster-Panel bei den FTP- bzw. SSL-Angaben deines Webspace (SHA-256-Fingerabdruck des Zertifikats)."
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="fp-compare" className="text-sm font-medium">
+            Wert aus dem Panel einfügen (optional, wir vergleichen für dich)
+          </label>
+          <input
+            id="fp-compare"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            aria-describedby={cmp !== "empty" ? "fp-result" : undefined}
+            aria-invalid={cmp === "mismatch" || undefined}
+            spellCheck={false}
+            autoComplete="off"
+            className={`${inputCls} font-mono text-sm ${cmp === "match" ? "border-2 border-ok" : cmp === "mismatch" ? "border-2 border-red-700" : ""}`}
+          />
+          {cmp !== "empty" && (
+            <p id="fp-result" role="status" className={`flex items-center gap-2 text-sm font-semibold ${cmp === "match" ? "text-ok" : "text-red-700"}`}>
+              {cmp === "match" ? <CheckIcon /> : <AlertTriangle aria-hidden="true" className="h-4 w-4" />}
+              {cmp === "match" ? "Stimmt Zeichen für Zeichen überein" : "Stimmt nicht überein – nicht übertragen, frag deinen Hoster."}
             </p>
           )}
-          <p className="mb-3 text-xs text-slate-500">
-            Paket: <span className="font-mono text-slate-300">{pkgId}</span>
-          </p>
+        </div>
+
+        {identity.mismatch && (
+          <label className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-red-700" />
+            Ich habe den neuen Fingerabdruck mit meinem Hoster abgeglichen und will trotzdem fortfahren.
+          </label>
+        )}
+
+        <div className="flex flex-wrap gap-3">
           <button
-            onClick={onDeploy}
-            disabled={errors.length > 0}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"
+            type="button"
+            disabled={blocked}
+            onClick={() => onConfirm(identity.mismatch ? ack : false, cmp === "match")}
+            className={`${btnPrimary} flex-[1_1_260px]`}
           >
-            <UploadCloud className="h-4 w-4" /> {phase === "error" ? "Erneut versuchen" : "Jetzt deployen"}
+            {identity.mismatch ? "Trotzdem vertrauen – übertragen" : "Ja, übereinstimmend – übertragen"}
           </button>
-        </>
-      ) : null}
-
-      {logs.length > 0 && (
-        <div ref={ref} className="mt-3 max-h-40 overflow-y-auto rounded-lg bg-black/60 p-2.5 font-mono text-[10.5px] leading-relaxed">
-          {logs.map((l, i) => (
-            <div key={i} className={color[l.level] || "text-slate-400"}>
-              <span className="text-slate-600">{l.t} </span>
-              {l.msg}
-            </div>
-          ))}
-          {phase === "running" && <span className="inline-block h-3 w-1.5 animate-pulse bg-cyan-300" />}
+          <button type="button" onClick={onCancel} className={`${btnSecondary} min-h-12 flex-[1_1_160px] md:flex-[0_1_160px]`}>
+            Abbrechen
+          </button>
         </div>
-      )}
+        <p className="text-[13px] leading-normal text-slate-600">
+          Passt der Wert nicht, brich ab und frag deinen Hoster. Dann wird nichts übertragen.
+        </p>
+      </div>
+    </dialog>
+  );
+}
 
-      {phase === "done" && result && (
-        <div className="mt-3 space-y-2">
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
-            <Check className="h-4 w-4" /> Live – Release <span className="font-mono text-xs">{result.release}</span>
-          </div>
-          {result.installCode && <InstallCode code={result.installCode} />}
-          {result.url ? (
-            <a href={result.url.replace(/\/$/, "") + "/install"} target="_blank" rel="noreferrer"
-              className="flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-slate-200">
-              <Globe className="h-4 w-4" /> Installer öffnen
+/* ------------------------- Schritt 3 ------------------------- */
+function Finished({ headingRef, result, logs, confirmed, host, tunnel }) {
+  const installUrl = result.url ? result.url.replace(/\/$/, "") + "/install" : "";
+  const done = doneSteps(logs);
+  const list = [{ label: "Paket geprüft", detail: "Signatur und Prüfsumme gültig" }];
+  for (const d of done) {
+    list.push(d);
+    if (d.step === "connect" && confirmed) {
+      list.push({
+        label: "Server-Identität bestätigt",
+        detail: [confirmed.keyType, confirmed.compared ? "stimmt überein" : "von dir bestätigt"].filter(Boolean).join(" · "),
+      });
+    }
+  }
+  if (confirmed && !done.some((d) => d.step === "connect")) {
+    list.splice(1, 0, { label: "Server-Identität bestätigt", detail: confirmed.compared ? "stimmt überein" : "von dir bestätigt" });
+  }
+
+  return (
+    <>
+      <section className="flex min-w-0 flex-col gap-6 lg:flex-1">
+        <div>
+          <h1 ref={headingRef} tabIndex={-1} className={h1Cls}>Dein CMS läuft.</h1>
+          <p className={leadCls}>Jetzt nur noch einrichten: Website-Name und dein Admin-Konto. Das dauert etwa eine Minute.</p>
+        </div>
+
+        {result.installCode && <InstallCode code={result.installCode} />}
+
+        <SetupSteps />
+
+        {installUrl ? (
+          <div className="flex flex-wrap gap-3">
+            <a href={installUrl} target="_blank" rel="noreferrer" className={`${btnPrimary} max-w-full break-all`}>
+              <ExternalLink aria-hidden="true" className="h-5 w-5 shrink-0" />
+              Einrichtung öffnen: {installUrl.replace(/^https?:\/\//, "")}
             </a>
-          ) : (
-            tunnel && (
-              <div className="rounded-lg bg-black/60 p-2.5 font-mono text-[10.5px] leading-relaxed text-slate-300">
-                <div className="text-slate-500"># Ohne Domain: per SSH-Tunnel öffnen</div>
-                {tunnel}
-                <div className="text-slate-500"># → http://127.0.0.1:8080/install</div>
+          </div>
+        ) : (
+          tunnel && (
+            <div className={`${card} flex flex-col gap-2 p-5`}>
+              <h2 className="text-base font-semibold">Einrichtung ohne eigene Adresse öffnen</h2>
+              <p className="text-sm text-slate-600">Auf deinem Computer im Terminal ausführen, dann im Browser <code>http://127.0.0.1:8080/install</code> öffnen:</p>
+              <pre className="overflow-x-auto rounded-[10px] bg-slate-100 p-3 font-mono text-[13px]">{tunnel}</pre>
+            </div>
+          )
+        )}
+
+        {result.hints?.length > 0 && (
+          <div className="flex gap-3 rounded-xl border border-amber-200 bg-warn-bg p-4 text-sm leading-normal text-amber-900">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+            <ul className="min-w-0 space-y-1 break-words">
+              {result.hints.map((h) => <li key={h}>{h}</li>)}
+            </ul>
+          </div>
+        )}
+
+        <details className={`${card} rounded-xl px-4 py-1`}>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-700">
+            Für Fachleute: Protokoll{Object.keys(result.snippets ?? {}).length > 0 && " und Webserver-Hinweis"}
+          </summary>
+          <div className="flex flex-col gap-3 pb-4">
+            <p className="text-[13px] text-slate-600">Release {result.release}{host && ` · Server ${host}`}</p>
+            <div className="max-h-64 overflow-y-auto rounded-[10px] bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-700">
+              {logs.map((l, i) => (
+                <div key={i} className="break-words">
+                  <span className="text-slate-600">{l.t} </span>
+                  {l.msg}
+                </div>
+              ))}
+            </div>
+            {Object.entries(result.snippets ?? {}).map(([name, text]) => (
+              <div key={name}>
+                <p className="mb-1 text-[13px] font-semibold">{name === "caddy" ? "Caddy" : name === "nginx" ? "nginx" : name}-Konfiguration</p>
+                <pre className="overflow-x-auto rounded-[10px] bg-slate-100 p-3 font-mono text-xs">{text}</pre>
               </div>
-            )
-          )}
-          {result.hints?.map((h) => (
-            <p key={h} className="text-[11px] text-slate-500">{h}</p>
-          ))}
-          {Object.entries(result.snippets ?? {}).map(([name, text]) => (
-            <details key={name} className="rounded-lg bg-black/60 p-2.5 text-[11px] text-slate-400">
-              <summary className="cursor-pointer select-none">{name === "caddy" ? "Caddy" : name === "nginx" ? "nginx" : name}-Konfiguration</summary>
-              <pre className="mt-2 overflow-x-auto font-mono text-[10.5px] text-emerald-300/90">{text}</pre>
-            </details>
-          ))}
+            ))}
+          </div>
+        </details>
+      </section>
+
+      <aside className={`${card} flex min-w-0 flex-col gap-[18px] p-6 lg:sticky lg:top-6 lg:w-[360px] lg:shrink-0`} aria-labelledby="done-h">
+        <h2 id="done-h" className="font-display text-xl font-bold">Erledigt</h2>
+        <DoneList items={list} />
+      </aside>
+    </>
+  );
+}
+
+function DownloadFinished({ headingRef, pkg, target, count, onBack }) {
+  const exe = target.startsWith("windows/") ? "styrixa.exe" : "./styrixa";
+  return (
+    <>
+      <section className="flex min-w-0 flex-col gap-6 lg:flex-1">
+        <div>
+          <h1 ref={headingRef} tabIndex={-1} className={h1Cls}>Fast geschafft.</h1>
+          <p className={leadCls}>
+            Entpacke die Datei auf deinem Server und starte das Programm. Danach richtest du Website-Name und Admin-Konto im Browser ein.
+          </p>
         </div>
-      )}
-    </div>
+        <div className={`${card} flex flex-col gap-3 p-5 md:p-6`}>
+          <h2 className="text-lg font-semibold">Auf dem Server</h2>
+          <pre className="overflow-x-auto rounded-[10px] bg-slate-100 p-3 font-mono text-[13px] leading-relaxed">
+            {`tar -xzf ${pkg.file}\n${exe} --addr :8080`}
+          </pre>
+          <p className="text-sm leading-normal text-slate-600">
+            Den Einrichtungs-Code legt das Programm beim ersten Start in der Datei <code>install-code</code> im Datenordner ab – der
+            Pfad steht in der Startmeldung. Dann <code>http://server:8080/install</code> öffnen.
+          </p>
+        </div>
+        <SetupSteps />
+        <div className="flex flex-wrap gap-3">
+          <a href={pkg.downloadUrl} download={pkg.file} className={btnSecondary}>Nochmals herunterladen</a>
+          <button type="button" onClick={onBack} className={btnSecondary}>Zurück</button>
+        </div>
+      </section>
+      <aside className={`${card} flex min-w-0 flex-col gap-[18px] p-6 lg:sticky lg:top-6 lg:w-[360px] lg:shrink-0`} aria-labelledby="done-h">
+        <h2 id="done-h" className="font-display text-xl font-bold">Erledigt</h2>
+        <DoneList
+          items={[
+            { label: "Zusammengestellt", detail: `${count} Funktionen · ${targetMeta(target).option.replace(/ \(.*\)$/, "")}` },
+            { label: "Paket signiert und geprüft", detail: `${pkg.file} · ${formatSize(pkg.size)}` },
+          ]}
+        />
+      </aside>
+    </>
+  );
+}
+
+function SetupSteps() {
+  return (
+    <ol className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+      {["Einrichtung öffnen", "Code eingeben", "Admin-Konto anlegen"].map((t, i) => (
+        <li key={t} className={`${card} flex flex-col gap-1.5 rounded-[14px] p-[18px]`}>
+          <span className="text-[13px] font-semibold text-accent">Schritt {i + 1}</span>
+          <span className="text-[15px] leading-snug">{t}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DoneList({ items }) {
+  return (
+    <ol className="flex flex-col gap-3.5">
+      {items.map((it) => (
+        <li key={it.label} className="flex items-start gap-3">
+          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ok text-white">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[15px] font-medium">{it.label}</span>
+            {it.detail && <span className="text-[13px] break-words text-slate-600">{it.detail}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -847,69 +1214,21 @@ function InstallCode({ code }) {
     }
   }
   return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-amber-100">
-      <p className="text-[11px] uppercase tracking-wide text-amber-300/80">Installations-Code für /install</p>
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="select-all break-all font-mono text-2xl font-bold tracking-widest">{code}</p>
-        <button onClick={copy} title="Kopieren"
-          className="flex shrink-0 items-center gap-1 rounded-md border border-amber-400/40 px-2 py-1.5 text-xs hover:bg-amber-400/10">
-          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Kopiert" : "Kopieren"}
+    <div className="flex flex-col gap-4 rounded-2xl border-2 border-accent bg-white p-5 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Dein Einrichtungs-Code</h2>
+        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[13px] font-semibold text-amber-800">Wird nur einmal angezeigt</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <code className="min-w-0 flex-[1_1_240px] rounded-xl bg-slate-100 px-4 py-4 text-center font-mono text-[clamp(18px,5.6vw,34px)] tracking-[0.04em] break-words select-all md:tracking-[0.08em]">
+          {code}
+        </code>
+        <button type="button" onClick={copy} className={`${btnSecondary} min-h-12`}>
+          {copied ? <CheckIcon className="h-[18px] w-[18px]" /> : <Copy aria-hidden="true" className="h-[18px] w-[18px]" />}
+          <span aria-live="polite">{copied ? "Kopiert" : "Kopieren"}</span>
         </button>
       </div>
-      <p className="mt-2 text-xs font-semibold text-amber-200">Nur einmal angezeigt – jetzt notieren.</p>
-    </div>
-  );
-}
-
-function IdentityModal({ identity, host, onConfirm, onCancel }) {
-  const ssh = identity.kind === "ssh-host-key";
-  const [ack, setAck] = useState(false);
-  const blocked = identity.mismatch && !ack;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
-        <div className="mb-4 flex items-start justify-between">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${identity.mismatch ? "bg-rose-500/15 text-rose-300" : "bg-cyan-500/15 text-cyan-300"}`}>
-            {identity.mismatch ? <AlertTriangle className="h-5 w-5" /> : <Fingerprint className="h-5 w-5" />}
-          </div>
-          <button onClick={onCancel} className="text-slate-500 hover:text-white"><X className="h-5 w-5" /></button>
-        </div>
-        <h3 className="text-lg font-semibold text-white">
-          {identity.mismatch ? "Server-Identität hat sich geändert" : ssh ? "SSH-Host-Key bestätigen" : "FTPS-Zertifikat bestätigen"}
-        </h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-400">
-          {identity.mismatch
-            ? "Der Fingerprint weicht vom zuletzt bestätigten Wert ab. Das kann ein Serverwechsel sein – oder ein Angriff. Nur fortfahren, wenn der Hoster die Änderung bestätigt."
-            : `Erste Verbindung zu ${host}. Vergleiche den Fingerprint mit der Angabe in deinem Hoster-Panel, bevor du Zugangsdaten überträgst.`}
-        </p>
-        <div className="mt-4 rounded-lg border border-slate-700 bg-black/50 p-3">
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-500">
-            {ssh ? "Host-Key" : "Zertifikat"}{identity.keyType ? ` · ${identity.keyType}` : ""} · SHA-256
-          </div>
-          <div className="break-all font-mono text-xs text-cyan-200">{identity.fingerprint}</div>
-        </div>
-        {ssh && hostKeyCheckCommand(identity.keyType) && (
-          <p className="mt-2 text-xs leading-relaxed text-slate-500">
-            In der Server-Konsole denselben Schlüsseltyp prüfen:{" "}
-            <code className="break-all font-mono text-slate-300">{hostKeyCheckCommand(identity.keyType)}</code>
-          </p>
-        )}
-        {identity.mismatch && (
-          <label className="mt-4 flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5" />
-            Ich habe den neuen Fingerprint mit dem Hoster abgeglichen und will trotzdem fortfahren.
-          </label>
-        )}
-        <div className="mt-5 flex gap-2">
-          <button onClick={onCancel} className="flex-1 rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:border-slate-500">
-            Abbrechen
-          </button>
-          <button onClick={() => onConfirm(identity.mismatch ? ack : false)} disabled={blocked}
-            className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${identity.mismatch ? "bg-rose-500 text-white hover:bg-rose-400" : "bg-cyan-400 text-slate-950 hover:bg-cyan-300"}`}>
-            <span className="inline-flex items-center gap-1.5"><KeyRound className="h-4 w-4" /> {identity.mismatch ? "Trotzdem vertrauen" : "Vertrauen & deployen"}</span>
-          </button>
-        </div>
-      </div>
+      <p className="text-sm leading-normal text-slate-600">Notiere den Code jetzt. Er funktioniert ein einziges Mal und ist danach wertlos.</p>
     </div>
   );
 }

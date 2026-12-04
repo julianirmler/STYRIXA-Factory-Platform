@@ -12,7 +12,7 @@ export const initialDeploy = {
 };
 
 const now = () => new Date().toLocaleTimeString("de-AT");
-const withLog = (s, level, msg) => [...s.logs, { level, msg, t: now() }];
+const withLog = (s, level, msg, step = "") => [...s.logs, { level, msg, step, t: now() }];
 
 export function deployReducer(s, a) {
   switch (a.type) {
@@ -20,7 +20,7 @@ export function deployReducer(s, a) {
       return { ...initialDeploy, phase: "running", logs: withLog(initialDeploy, "info", "Paket wird geladen und geprüft …") };
     case "log":
       if (s.phase !== "running") return s;
-      return { ...s, logs: withLog(s, a.level, a.msg) };
+      return { ...s, logs: withLog(s, a.level, a.msg, a.step) };
     case "identity":
       if (s.phase !== "running") return s;
       return { ...s, phase: "confirm", identity: a.identity };
@@ -118,4 +118,54 @@ export function deployBody(method, form, fingerprint) {
     password: auth === "password" ? form.password : "",
     privateKey: auth === "key" ? form.privateKey : "",
   };
+}
+
+/**
+ * Vergleicht einen vom Kunden eingefügten Wert mit dem Fingerprint des Servers
+ * („SHA256:<base64>“). Akzeptiert die Ausgabe von ssh-keygen (ganze Zeile), den
+ * Wert ohne „SHA256:“ und Hex mit oder ohne Doppelpunkte (Zertifikate im Hoster-Panel).
+ * @returns {"empty"|"match"|"mismatch"}
+ */
+export function compareFingerprint(input, fingerprint) {
+  const text = (input || "").trim();
+  if (!text) return "empty";
+  const want = String(fingerprint || "").replace(/^SHA256:/, "").replace(/=+$/, "");
+  let got = "";
+  const hex = text.match(/(?:[0-9a-f]{2}:){31}[0-9a-f]{2}|\b[0-9a-f]{64}\b/i);
+  const b64 = text.match(/SHA256:([A-Za-z0-9+/]+)/);
+  if (b64) got = b64[1];
+  else if (hex) got = hexToBase64(hex[0].replace(/:/g, ""));
+  else got = text.replace(/\s+/g, "");
+  return got.replace(/=+$/, "") === want ? "match" : "mismatch";
+}
+
+function hexToBase64(hex) {
+  let bin = "";
+  for (let i = 0; i < hex.length; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+  return btoa(bin);
+}
+
+// Schritte für die „Erledigt“-Liste, in Ablauf-Reihenfolge. Ein Schritt gilt als
+// erledigt, wenn der Server dafür eine ok-Meldung geschickt hat.
+const DONE_STEPS = [
+  { step: "connect", label: "Verbunden" },
+  { step: "platform", label: "Server geprüft" },
+  { step: "check", label: "Webspace geprüft" },
+  { step: "upload", label: "Übertragen" },
+  { step: "data", label: "Datenordner geschützt" },
+  { step: "htaccess", label: "Webserver eingerichtet" },
+  { step: "switch", label: "Neue Version aktiviert" },
+  { step: "service", label: "Dienst gestartet" },
+  { step: "health", label: "Erreichbar" },
+];
+
+/**
+ * Erledigte Schritte aus dem Protokoll, je Schritt mit der letzten ok-Meldung
+ * als Detail (echte Werte statt Platzhalter).
+ * @returns {{step: string, label: string, detail: string}[]}
+ */
+export function doneSteps(logs) {
+  const last = new Map();
+  for (const l of logs) if (l.level === "ok" && l.step) last.set(l.step, l.msg);
+  return DONE_STEPS.filter((d) => last.has(d.step)).map((d) => ({ ...d, detail: last.get(d.step) }));
 }

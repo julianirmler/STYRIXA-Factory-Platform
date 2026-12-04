@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deployBody, deployReducer, hostKeyCheckCommand, initialDeploy, pinKey, validateDeploy } from "./deployFlow.js";
+import { compareFingerprint, deployBody, deployReducer, doneSteps, hostKeyCheckCommand, initialDeploy, pinKey, validateDeploy } from "./deployFlow.js";
 
 const run = (...actions) => actions.reduce(deployReducer, initialDeploy);
 const ID = { kind: "ssh-host-key", fingerprint: "SHA256:abc", mismatch: false };
@@ -119,4 +119,48 @@ test("Anfrage-Body", () => {
 test("Pin-Schlüssel je Ziel", () => {
   assert.equal(pinKey("ssh", "Server.Kunde.AT", ""), "ssh:server.kunde.at:0");
   assert.notEqual(pinKey("ssh", "a", 22), pinKey("ftp", "a", 22));
+});
+
+test("Log-Einträge behalten den Schritt", () => {
+  const s = run({ type: "start" }, { type: "log", level: "ok", step: "connect", msg: "Verbunden" });
+  assert.equal(s.logs.at(-1).step, "connect");
+});
+
+test("Fingerprint-Vergleich", () => {
+  const fp = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
+  const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  const cases = [
+    ["", "empty"],
+    ["   ", "empty"],
+    [fp, "match"],
+    [`  ${fp}  `, "match"],
+    [fp + "=", "match"],
+    ["47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU", "match"],
+    [`256 ${fp} root@host (ED25519)`, "match"],
+    [hex, "match"],
+    [hex.toUpperCase().match(/../g).join(":"), "match"],
+    ["sha256 Fingerprint=" + hex.toUpperCase().match(/../g).join(":"), "match"],
+    ["SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFX", "mismatch"],
+    ["47deqpj8hbsa+/timw+5jceuqerkm5nmpjwzg3hsufu", "mismatch"],
+    [hex.slice(0, 62) + "00", "mismatch"],
+  ];
+  for (const [input, want] of cases) assert.equal(compareFingerprint(input, fp), want, input);
+});
+
+test("Erledigt-Liste aus ok-Meldungen in Ablauf-Reihenfolge", () => {
+  const logs = [
+    { level: "ok", step: "health", msg: "https://kunde.at antwortet" },
+    { level: "info", step: "connect", msg: "Verbinde" },
+    { level: "ok", step: "connect", msg: "Verbunden (alt)" },
+    { level: "ok", step: "connect", msg: "Verbunden, Host-Key bestätigt" },
+    { level: "warn", step: "service", msg: "kein systemd" },
+    { level: "ok", step: "upload", msg: "Paket übertragen" },
+    { level: "ok", msg: "ohne Schritt" },
+  ];
+  assert.deepEqual(doneSteps(logs), [
+    { step: "connect", label: "Verbunden", detail: "Verbunden, Host-Key bestätigt" },
+    { step: "upload", label: "Übertragen", detail: "Paket übertragen" },
+    { step: "health", label: "Erreichbar", detail: "https://kunde.at antwortet" },
+  ]);
+  assert.deepEqual(doneSteps([]), []);
 });

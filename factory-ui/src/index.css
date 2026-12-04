@@ -1,1 +1,59 @@
 @import "tailwindcss";
+
+/* Schriften lokal aus public/fonts (siehe VENDOR.md) – keine externe Verbindung. */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/inter-latin-wght-5.3.0.woff2") format("woff2-variations"),
+    url("/fonts/inter-latin-wght-5.3.0.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("/fonts/space-grotesk-latin-wght-5.3.0.woff2") format("woff2-variations"),
+    url("/fonts/space-grotesk-latin-wght-5.3.0.woff2") format("woff2");
+}
+
+/* Gestaltung laut docs/design/README.md (gleich wie der CMS-Admin) */
+@theme {
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --color-ink: #0f172a;
+  --color-surface: #f5f7fa;
+  --color-line: #e2e8f0;
+  --color-accent: #0e7490;
+  --color-accent-hover: #155e75;
+  --color-accent-light: #ecfeff;
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+  --color-warn-bg: #fffbeb;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  a {
+    color: var(--color-accent);
+  }
+  a:hover {
+    color: var(--color-accent-hover);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: #67e8f9;
+  }
+}

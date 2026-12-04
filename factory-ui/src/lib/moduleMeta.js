@@ -1,6 +1,9 @@
 // Nur Darstellung je Modul-ID. Welche Module es gibt, kommt aus /api/catalog.
+// label = verständlicher Name, desc = ein Satz für Nicht-Techniker,
+// extension = eigene, hervorgehobene Karte („Erweiterung“).
 import {
   Blocks,
+  Bot,
   FileText,
   Image as ImageIcon,
   LayoutDashboard,
@@ -14,43 +17,58 @@ import {
 const META = {
   dashboard: {
     icon: LayoutDashboard,
-    desc: "Besucher-Statistiken, Systemstatus und Schnellzugriffe.",
-    features: ["Besucher-Stats", "Status", "Quick Actions"],
+    label: "Dashboard",
+    desc: "Besucher ohne Cookies",
+    features: ["Besucher-Stats", "Status", "Zu erledigen"],
   },
   content: {
     icon: FileText,
-    desc: "Drag-and-Drop-Blöcke, HTML Studio (Raw HTML/CSS), Auto-Save.",
-    features: ["Block-Editor", "HTML Studio", "Auto-Save"],
+    label: "Inhalte",
+    desc: "Seiten mit Block-Editor",
+    features: ["Block-Editor", "Versionen", "Pflichtseiten"],
   },
   media: {
     icon: ImageIcon,
-    desc: "WebP/AVIF-Auto-Optimierung, Ordnerstruktur, Alt-Texte.",
-    features: ["WebP/AVIF", "Ordner", "Alt-Texte"],
+    label: "Medien",
+    desc: "Bilder hochladen, werden automatisch passend verkleinert.",
+    features: ["WebP", "Ordner", "Alt-Texte"],
   },
   seo: {
     icon: Search,
-    desc: "Meta, Sitemap, robots.txt, 301-Redirects, Schema.org JSON-LD, Answer-First.",
+    label: "SEO & GEO",
+    desc: "Google, Search Console, KI-Antworten. Google Analytics optional.",
     features: ["Sitemap", "301", "JSON-LD"],
   },
   users: {
     icon: Users,
-    desc: "RBAC (Admin, Redakteur, Autor, Kunde), 2FA (TOTP), Activity-Log.",
-    features: ["RBAC", "2FA", "Activity-Log"],
+    label: "Benutzer",
+    desc: "Mehrere Personen mit Rollen und Zwei-Faktor-Anmeldung.",
+    features: ["Rollen", "2FA", "Protokoll"],
   },
   design: {
     icon: Palette,
-    desc: "Globale Theme-Tokens, Farben, Fonts und Templates.",
-    features: ["Tokens", "Fonts", "Templates"],
+    label: "Design",
+    desc: "Farben, Schriften und Logo – ohne Code.",
+    features: ["Farben", "Schriften", "Logo"],
   },
   themes: {
     icon: Package,
-    desc: "ZIP-Upload, theme.json-Validierung, 1-Klick-Aktivierung.",
-    features: ["ZIP-Upload", "theme.json", "1-Klick"],
+    label: "Themes",
+    desc: "Fertige Designs als ZIP hochladen.",
+    features: ["ZIP-Upload", "Prüfung", "1-Klick"],
   },
   shop: {
     icon: ShoppingCart,
-    desc: "Produkte & Varianten, Lager, Bestellungen, DACH-Steuern, Versand, Gutscheine, Rechnungen.",
-    features: ["Produkte", "Bestellungen", "USt AT/DE/CH", "Rechnungen"],
+    label: "Shop",
+    desc: "Produkte, Kasse, Rechnungen, Widerrufsbutton.",
+    features: ["Produkte", "Kasse", "Rechnungen", "Widerruf"],
+  },
+  ai: {
+    icon: Bot,
+    label: "KI-Assistent",
+    desc: "Seiten, SEO-Texte und Alt-Texte mit Claude bearbeiten – per Connector, nur als Entwurf. Ohne Häkchen ist im CMS kein KI-Code enthalten.",
+    features: [],
+    extension: true,
   },
 };
 
@@ -61,19 +79,24 @@ export function moduleMeta(id) {
   return Object.hasOwn(META, id) ? META[id] : FALLBACK;
 }
 
+/** Anzeigename: Text aus META, sonst der Name aus dem Katalog. */
+export function moduleLabel(mod) {
+  return moduleMeta(mod.id).label ?? mod.name;
+}
+
 const TARGET_META = {
-  "linux/amd64": { label: "Linux", sub: "x86_64 · Server/VPS" },
-  "linux/arm64": { label: "Linux ARM", sub: "arm64 · Graviton/Pi" },
-  "darwin/arm64": { label: "macOS", sub: "Apple Silicon" },
-  "darwin/amd64": { label: "macOS Intel", sub: "x86_64" },
-  "windows/amd64": { label: "Windows", sub: "x86_64 · .exe" },
+  "linux/amd64": { label: "Linux", sub: "x86_64 · Server/VPS", option: "Linux · Intel/AMD (die meisten Server)" },
+  "linux/arm64": { label: "Linux ARM", sub: "arm64 · Graviton/Pi", option: "Linux · ARM" },
+  "darwin/arm64": { label: "macOS", sub: "Apple Silicon", option: "macOS · Apple Silicon" },
+  "darwin/amd64": { label: "macOS Intel", sub: "x86_64", option: "macOS · Intel" },
+  "windows/amd64": { label: "Windows", sub: "x86_64 · .exe", option: "Windows" },
 };
 
 /** Darstellung für eine Plattform „goos/goarch“ mit Fallback. */
 export function targetMeta(target) {
   if (Object.hasOwn(TARGET_META, target)) return TARGET_META[target];
   const [goos = target, goarch = ""] = target.split("/");
-  return { label: goos, sub: goarch };
+  return { label: goos, sub: goarch, option: goarch ? `${goos} · ${goarch}` : goos };
 }
 
 /** Bytes → „12,3 MB“ (de-AT). */
