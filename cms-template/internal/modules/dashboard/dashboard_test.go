@@ -214,6 +214,7 @@ func TestDashboardPage(t *testing.T) {
 	add(0, "/", 5)
 	add(6, "/kontakt", 2)  // noch in 7 Tagen
 	add(7, "/kontakt", 10) // nur in 30 Tagen
+	add(13, "/vorwoche", 1)
 	add(29, "/ueber-uns", 4)
 	add(30, "/alt", 100) // außerhalb
 	if _, err := e.db.Exec(`INSERT INTO core_jobs (name, interval_s, last_run) VALUES ('content.prune_revisions', 86400, ?)`,
@@ -223,7 +224,7 @@ func TestDashboardPage(t *testing.T) {
 	if n, _ := e.m.st.total(ctx, 7); n != 7 {
 		t.Errorf("7 Tage: %d", n)
 	}
-	if n, _ := e.m.st.total(ctx, 30); n != 21 {
+	if n, _ := e.m.st.total(ctx, 30); n != 22 {
 		t.Errorf("30 Tage: %d", n)
 	}
 
@@ -234,14 +235,17 @@ func TestDashboardPage(t *testing.T) {
 	}
 	for _, want := range []string{
 		`data-styrixa-template="dashboard-home"`,
-		`<span class="dash-num">7</span> letzte 7 Tage`,
-		`<span class="dash-num">21</span> letzte 30 Tage`,
-		`<a href="/kontakt"><code>/kontakt</code></a></td><td class="dash-count">12</td>`, // Top-Seite zuerst
-		`href="/admin/content#title"`,                                                     // Schnellzugriff „Neue Seite“
-		`href="/admin/content"`,
+		`<strong class="dash-num">7</strong>`,
+		`−36 % zur Vorwoche`, // 7 statt 11 (Tag 7 und 13)
+		`<li><a href="/kontakt"><code>/kontakt</code></a><span class="num">12</span></li>`, // Top-Seite zuerst
 		`<code>dev</code>`, // Version
 		`<code>content.prune_revisions</code> am 26.11.2026`,
-		`Do 26.11.`, `max="5" value="5"`,
+		`<th scope="row">Do 26.11.</th><td>5</td>`,
+		`<span class="dash-bar h-10 today"></span>`, // heute = Maximum
+		`<span class="dash-bar h-4"></span>`,        // 2 von 5
+		`<span class="today">Heute</span>`,
+		`Donnerstag, 26. November`,
+		`Nichts offen`, // ohne Module keine Aufgaben
 		"admin@example.at",
 		"/admin/static/dashboard-dashboard.",
 	} {
@@ -289,5 +293,33 @@ func TestFormatBytes(t *testing.T) {
 		if got := formatBytes(n); got != want {
 			t.Errorf("formatBytes(%d) = %q, erwartet %q", n, got, want)
 		}
+	}
+}
+
+func TestTrendAndBars(t *testing.T) {
+	for _, tc := range []struct {
+		now, prev int64
+		want      string
+		up        bool
+	}{
+		{7, 0, "", false},
+		{10, 10, "+0 % zur Vorwoche", true},
+		{15, 10, "+50 % zur Vorwoche", true},
+		{5, 10, "−50 % zur Vorwoche", false},
+	} {
+		if got, up := trend(tc.now, tc.prev); got != tc.want || up != tc.up {
+			t.Errorf("trend(%d, %d) = %q %v", tc.now, tc.prev, got, up)
+		}
+	}
+	for _, tc := range []struct {
+		n, max int64
+		want   int
+	}{{0, 0, 0}, {0, 5, 0}, {1, 1000, 1}, {5, 5, 10}, {2, 5, 4}, {3, 4, 8}} {
+		if got := barHeight(tc.n, tc.max); got != tc.want {
+			t.Errorf("barHeight(%d, %d) = %d, erwartet %d", tc.n, tc.max, got, tc.want)
+		}
+	}
+	if got := longDate(time.Date(2027, 1, 7, 0, 0, 0, 0, time.UTC)); got != "Donnerstag, 7. Jänner" {
+		t.Errorf("longDate: %q", got)
 	}
 }

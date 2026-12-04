@@ -1,122 +1,138 @@
-<div data-styrixa-template="content-page">
-{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
-{{with .Data.Page}}
-<p><a href="/admin/content">← Alle Seiten</a></p>
-<p>Status: <strong>{{.Status}}</strong>{{with .PublicURL}} · <a href="{{.}}">öffentlich ansehen</a>{{end}} · zuletzt geändert {{.Updated}}</p>
-{{end}}
-
-{{with .Data.Editor}}
-{{if and .HTMLMode (not .AllowRaw)}}
-<p class="notice">Diese Seite ist im HTML-Modus gespeichert. Bearbeiten können sie nur Administratoren – frühere Block-Fassungen lassen sich unter „Revisionen“ wiederherstellen.</p>
-<p><a href="{{.PageURL}}/preview" target="_blank" rel="noopener">Vorschau</a></p>
-{{else}}
-<div id="editor" class="editor" data-mode="{{if .HTMLMode}}html{{else}}blocks{{end}}" data-draft-url="{{.DraftURL}}" data-csrf="{{$.CSRF}}" data-rev="{{.RevID}}"{{if not .HTMLMode}} data-body="{{.Body}}"{{end}}{{if .AllowRaw}} data-allow-raw="1"{{end}}>
-	<label for="page-title">Titel</label>
-	<input id="page-title" name="title" value="{{.Title}}" maxlength="200" required>
-	{{- if .HTMLMode}}
-	<label for="html-body">HTML</label>
-	<textarea id="html-body" class="code" rows="24" spellcheck="false" autocapitalize="off" autocomplete="off">{{.Body}}</textarea>
-	<p class="hint">HTML-Modus: Der Code wird ungefiltert veröffentlicht. Nur Administratoren können ihn speichern.</p>
-	{{- else}}
-	<p class="label" id="editor-label">Inhalt</p>
-	<div id="editorjs" class="editorjs" aria-labelledby="editor-label"></div>
-	<noscript><p class="err">Der Block-Editor braucht JavaScript.</p></noscript>
-	{{- end}}
-	<div class="editor-bar">
-		<button type="button" id="editor-save">Entwurf speichern</button>
-		<a href="{{.PageURL}}/preview" target="_blank" rel="noopener" id="editor-preview">Vorschau</a>
-		<span id="editor-status" class="hint" role="status" aria-live="polite"></span>
+<div data-styrixa-template="content-page" class="ed">
+{{- $ed := .Data.Editor}}
+{{- $live := not (and $ed.HTMLMode (not $ed.AllowRaw))}}
+<header class="ed-top">
+	<a class="ed-back" href="/admin/content" aria-label="Zurück zu Seiten">{{icon "chevron-left"}}</a>
+	<div class="ed-crumb">
+		<span class="ed-crumb-path">Seiten › <code>{{.Data.Page.Path}}</code></span>
+		<strong class="ed-crumb-title">{{.Data.Page.Title}}</strong>
 	</div>
-	<p id="editor-notice" class="notice" role="alert" hidden></p>
-	<p class="hint">{{if not .HTMLMode}}Blöcke mit „+“ einfügen, über das Menü ⋮⋮ neben einem Block verschieben oder löschen. {{end}}Änderungen werden alle 5 Sekunden automatisch als Entwurf gespeichert, auch mit Strg/⌘ + S. Öffentlich wird erst, was veröffentlicht ist.</p>
-</div>
-{{- if .AllowRaw}}
-<form method="post" action="{{.PageURL}}/format" data-save-first{{if .HTMLMode}} data-confirm="Zurück zum Block-Editor? Der HTML-Inhalt wird nicht in Blöcke umgewandelt – der Block-Editor beginnt leer. Der HTML-Stand bleibt unter „Revisionen“ wiederherstellbar."{{end}}>
-	<input type="hidden" name="csrf" value="{{$.CSRF}}">
-	{{- if .HTMLMode}}
-	<input type="hidden" name="format" value="blocks">
-	<button type="submit" class="link">Zum Block-Editor wechseln</button>
-	{{- else}}
-	<input type="hidden" name="format" value="html">
-	<button type="submit" class="link">In den HTML-Modus wechseln</button>
-	<span class="hint">– übernimmt die Blöcke als HTML-Code</span>
+	<span class="badge{{if eq .Data.Page.State "published"}} badge-ok{{else if eq .Data.Page.State "pending"}} badge-warn{{end}}">{{.Data.Page.Status}}</span>
+	{{- if $live}}
+	<span id="editor-status" class="ed-save" role="status" aria-live="polite">Zuletzt geändert {{.Data.Page.Updated}}</span>
 	{{- end}}
-</form>
-{{- end}}
-{{end}}
-{{end}}
-
-{{- /* Felder anderer Module zur Seite (core.ExtEditor), z. B. „Suchmaschinen“ */}}
-<div data-styrixa-panels data-page-id="{{.Data.Page.ID}}" data-csrf="{{.CSRF}}"></div>
-
-<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/settings" data-save-first>
-	<input type="hidden" name="csrf" value="{{.CSRF}}">
-	<label for="slug">Adresse (letzter Teil)</label>
-	<input id="slug" name="slug" value="{{.Data.Page.Slug}}" maxlength="80" required pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false">
-	<p class="hint">Aktuell <code>{{.Data.Page.Path}}</code>. Beim Ändern leitet die alte Adresse dauerhaft (301) weiter – auch für Unterseiten.</p>
-	<label for="parent_id">Elternseite</label>
-	<select id="parent_id" name="parent_id">
-		<option value="0">– oberste Ebene –</option>
-		{{- $cur := .Data.Page.ParentID}}
-		{{- range .Data.Parents}}
-		<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Path}}</option>
+	<div class="ed-actions">
+		{{- if $ed.AllowRaw}}
+		<form method="post" action="{{$ed.PageURL}}/format" class="ed-mode" data-save-first{{if $ed.HTMLMode}} data-confirm="Zurück zum Block-Editor? Der HTML-Inhalt wird nicht in Blöcke umgewandelt – der Block-Editor beginnt leer. Der HTML-Stand bleibt unter „Versionen“ wiederherstellbar."{{end}}>
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<span class="visually-hidden">Bearbeitungsmodus:</span>
+			{{- if $ed.HTMLMode}}
+			<input type="hidden" name="format" value="blocks">
+			<button type="submit" class="ed-mode-btn">Blöcke</button><span class="ed-mode-btn current" aria-current="true">HTML</span>
+			{{- else}}
+			<input type="hidden" name="format" value="html">
+			<span class="ed-mode-btn current" aria-current="true">Blöcke</span><button type="submit" class="ed-mode-btn" title="Übernimmt die Blöcke als HTML-Code">HTML</button>
+			{{- end}}
+		</form>
 		{{- end}}
-	</select>
-	{{if .Data.CanPublish}}<label><input type="checkbox" name="home" value="1"{{if .Data.Page.Home}} checked{{end}}> Als Startseite verwenden</label>
-	{{else}}{{if .Data.Page.Home}}<input type="hidden" name="home" value="1">{{end}}{{if .Data.Page.Published}}<p class="hint">Veröffentlichte Seiten verschiebt oder benennt nur die Redaktion um.</p>{{end}}{{end}}
-	<button type="submit">Einstellungen speichern</button>
-</form>
+		<a class="btn btn-secondary" href="{{$ed.PageURL}}/preview" target="_blank" rel="noopener"{{if $live}} id="editor-preview"{{end}}>Vorschau</a>
+		{{- if $live}}
+		<button type="button" id="editor-save" class="{{if .Data.CanPublish}}btn-secondary{{end}}">Speichern</button>
+		{{- end}}
+		{{- if .Data.CanPublish}}
+		<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/publish" data-save-first>
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<button type="submit">{{if .Data.Page.Published}}Änderungen veröffentlichen{{else}}Veröffentlichen{{end}}</button>
+		</form>
+		{{- end}}
+	</div>
+</header>
 
-{{if .Data.CanPublish}}
-{{if .Data.Page.Published}}
-<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/publish" data-save-first>
-	<input type="hidden" name="csrf" value="{{.CSRF}}">
-	<button type="submit">Aktuellen Entwurf veröffentlichen</button>
-</form>
-<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/unpublish">
-	<input type="hidden" name="csrf" value="{{.CSRF}}">
-	<button type="submit" class="link">Veröffentlichung zurückziehen</button>
-</form>
-{{else}}
-<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/publish" data-save-first>
-	<input type="hidden" name="csrf" value="{{.CSRF}}">
-	<button type="submit">Veröffentlichen</button>
-</form>
-{{end}}
-<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/delete" data-confirm="Seite endgültig löschen? Alle Revisionen werden mit gelöscht.">
-	<input type="hidden" name="csrf" value="{{.CSRF}}">
-	<button type="submit" class="link">Seite löschen</button>
-</form>
-{{else}}
-<p class="hint">Veröffentlichen kann die Redaktion. Der Entwurf wird automatisch gespeichert.</p>
-{{end}}
-
-{{with .Data.Revisions}}
-<h2 id="revisionen">Revisionen</h2>
-<p class="hint">Neueste zuerst. „Wiederherstellen“ legt eine neue Revision mit dem alten Inhalt an – nichts geht verloren. Automatisch gespeicherte Stände werden bis zu 10 Minuten lang zusammengefasst.</p>
-<table class="revisions">
-	<thead><tr><th>Gespeichert</th><th>Von</th><th>Titel</th><th>Hinweis</th><th>Aktionen</th></tr></thead>
-	<tbody>
-	{{- range .}}
-		<tr>
-			<td>{{.Saved}}</td>
-			<td>{{with .Author}}{{.}}{{else}}–{{end}}</td>
-			<td>{{.Title}}</td>
-			<td>{{if .Current}}aktueller Entwurf{{end}}{{if .Published}}{{if .Current}} · {{end}}veröffentlicht{{end}}{{if .Auto}} <span class="hint">(automatisch)</span>{{end}}{{if .HTML}} <span class="hint">(HTML)</span>{{end}}</td>
-			<td class="actions">
-				<a href="{{.PreviewURL}}" target="_blank" rel="noopener">Vorschau</a>
-				{{- if and (not .Current) .CanRestore}}
-				<form method="post" action="{{.RestoreURL}}" data-save-first>
-					<input type="hidden" name="csrf" value="{{$.CSRF}}">
-					<button type="submit" class="link">Wiederherstellen</button>
-				</form>
-				{{- end}}
-			</td>
-		</tr>
+<div class="ed-wrap split">
+<article class="ed-paper split-main">
+	{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+	{{- if not $live}}
+	<p class="notice notice-warn">Diese Seite ist im HTML-Modus gespeichert. Bearbeiten können sie nur Administratoren – frühere Block-Fassungen lassen sich unter „Versionen“ wiederherstellen.</p>
+	{{- else}}
+	<div id="editor" class="editor" data-mode="{{if $ed.HTMLMode}}html{{else}}blocks{{end}}" data-draft-url="{{$ed.DraftURL}}" data-csrf="{{$.CSRF}}" data-rev="{{$ed.RevID}}"{{if not $ed.HTMLMode}} data-body="{{$ed.Body}}"{{end}}{{if $ed.AllowRaw}} data-allow-raw="1"{{end}}>
+		<label for="page-title" class="ed-title-label">Seitentitel</label>
+		<input id="page-title" class="ed-title" name="title" value="{{$ed.Title}}" maxlength="200" required>
+		{{- if $ed.HTMLMode}}
+		<label for="html-body">HTML</label>
+		<textarea id="html-body" class="code" rows="24" spellcheck="false" autocapitalize="off" autocomplete="off">{{$ed.Body}}</textarea>
+		<p class="hint">HTML-Modus: Der Code wird ungefiltert veröffentlicht. Nur Administratoren können ihn speichern.</p>
+		{{- else}}
+		<p class="visually-hidden" id="editor-label">Inhalt</p>
+		<div id="editorjs" class="editorjs" aria-labelledby="editor-label"></div>
+		<noscript><p class="err">Der Block-Editor braucht JavaScript.</p></noscript>
+		{{- end}}
+		<p id="editor-notice" class="notice notice-warn" role="alert" hidden></p>
+		<p class="hint">{{if not $ed.HTMLMode}}Blöcke mit „+“ einfügen, über das Menü ⋮⋮ neben einem Block verschieben oder löschen. {{end}}Änderungen werden alle 5 Sekunden automatisch als Entwurf gespeichert, auch mit Strg/⌘ + S. Öffentlich wird erst, was veröffentlicht ist.</p>
+	</div>
 	{{- end}}
-	</tbody>
-</table>
-{{end}}
+</article>
+
+<aside class="split-side ed-side" aria-label="Seiteneinstellungen">
+	<section class="card" aria-labelledby="ed-page-h">
+		<h2 id="ed-page-h">Seite</h2>
+		<p class="hint">{{with .Data.Page.PublicURL}}<a href="{{.}}" target="_blank" rel="noopener">Öffentlich ansehen</a> · {{end}}zuletzt geändert {{.Data.Page.Updated}}</p>
+		<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/settings" data-save-first>
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<label for="slug">Adresse (letzter Teil)</label>
+			<input id="slug" name="slug" value="{{.Data.Page.Slug}}" maxlength="80" required pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false" class="mono" aria-describedby="slug-hint">
+			<p class="hint" id="slug-hint">Aktuell <code>{{.Data.Page.Path}}</code>. Beim Ändern leitet die alte Adresse dauerhaft (301) weiter – auch für Unterseiten.</p>
+			<label for="parent_id">Übergeordnete Seite</label>
+			<select id="parent_id" name="parent_id">
+				<option value="0">Keine (oberste Ebene)</option>
+				{{- $cur := .Data.Page.ParentID}}
+				{{- range .Data.Parents}}
+				<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Path}}</option>
+				{{- end}}
+			</select>
+			{{if .Data.CanPublish}}<label class="check"><input type="checkbox" name="home" value="1"{{if .Data.Page.Home}} checked{{end}}>Als Startseite verwenden</label>
+			{{else}}{{if .Data.Page.Home}}<input type="hidden" name="home" value="1">{{end}}{{if .Data.Page.Published}}<p class="hint">Veröffentlichte Seiten verschiebt oder benennt nur die Redaktion um.</p>{{end}}{{end}}
+			<button type="submit" class="btn-secondary">Einstellungen speichern</button>
+		</form>
+	</section>
+
+	{{- /* Felder anderer Module zur Seite (core.ExtEditor), z. B. „Suchmaschinen“ */}}
+	<div data-styrixa-panels data-page-id="{{.Data.Page.ID}}" data-page-path="{{.Data.Page.Path}}" data-csrf="{{.CSRF}}" class="ed-panels"></div>
+
+	{{with .Data.Revisions}}
+	<section class="card" id="versionen" aria-labelledby="ed-rev-h">
+		<h2 id="ed-rev-h">Versionen</h2>
+		<ul class="ed-revs">
+		{{- range .}}
+			<li>
+				<span class="ed-rev-what">{{if .Current}}<strong>aktueller Entwurf</strong>{{end}}{{if .Published}}{{if .Current}} · {{end}}<strong>veröffentlicht</strong>{{end}}{{if not (or .Current .Published)}}{{if .Auto}}automatisch{{else}}gespeichert{{end}}{{end}}{{if .HTML}} <span class="tag">HTML</span>{{end}}</span>
+				<span class="ed-rev-when">{{.Saved}}{{with .Author}} · {{.}}{{end}}</span>
+				<span class="ed-rev-actions">
+					<a href="{{.PreviewURL}}" target="_blank" rel="noopener">Vorschau</a>
+					{{- if and (not .Current) .CanRestore}}
+					<form method="post" action="{{.RestoreURL}}" data-save-first>
+						<input type="hidden" name="csrf" value="{{$.CSRF}}">
+						<button type="submit" class="link">Wiederherstellen</button>
+					</form>
+					{{- end}}
+				</span>
+			</li>
+		{{- end}}
+		</ul>
+		<p class="hint">Neueste zuerst. „Wiederherstellen“ legt eine neue Version mit dem alten Inhalt an – nichts geht verloren. Automatisch gespeicherte Stände werden bis zu 10 Minuten lang zusammengefasst.</p>
+	</section>
+	{{end}}
+
+	{{if .Data.CanPublish}}
+	<section class="card" aria-labelledby="ed-more-h">
+		<h2 id="ed-more-h">Weitere Aktionen</h2>
+		<div class="form-actions">
+		{{- if .Data.Page.Published}}
+		<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/unpublish">
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<button type="submit" class="btn-secondary">Veröffentlichung zurückziehen</button>
+		</form>
+		{{- end}}
+		<form method="post" action="/admin/content/pages/{{.Data.Page.ID}}/delete" data-confirm="Seite endgültig löschen? Alle Versionen werden mit gelöscht.">
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<button type="submit" class="btn-danger">Seite löschen</button>
+		</form>
+		</div>
+	</section>
+	{{else}}
+	<p class="hint">Veröffentlichen kann die Redaktion. Der Entwurf wird automatisch gespeichert.</p>
+	{{end}}
+</aside>
+</div>
 <link rel="stylesheet" href="{{asset "content/editor.css"}}">
 {{/* Erweiterungen anderer Module, z. B. der Bildwähler der Mediathek (core.ExtEditor) */}}
 {{range extensions "editor"}}{{if .Style}}<link rel="stylesheet" href="{{.URL}}">

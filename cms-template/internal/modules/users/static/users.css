@@ -1,6 +1,4 @@
 /* Users (Session 4.4) */
-.users table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
-.users th, .users td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .users-inline { display: inline-flex; gap: .4rem; align-items: center; margin: 0 .6rem .2rem 0; }
 .users-inline label { margin: 0; }
 .users-inline select { width: auto; }

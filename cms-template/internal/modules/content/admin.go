@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -27,10 +28,27 @@ type pageRow struct {
 	Title, Path, Status string
 	Published, Home     bool
 	Updated             string
-	Indent              string
+	Changed             string // „heute“, „vor 3 Tagen“ (Liste)
+	Depth               int    // 0 = oberste Ebene
+	State               string // stPublished, stDraft, stPending
+	Legal               bool   // Pflichtseite im Register
 	ParentID            int64
 	Slug                string
 	PublicURL           string
+}
+
+// Filter der Seitenliste (?status=…), Reihenfolge der Reiter.
+var listFilters = []struct{ Key, Label, State string }{
+	{"", "Alle", ""},
+	{"veroeffentlicht", "Veröffentlicht", stPublished},
+	{"entwurf", "Entwürfe", stDraft},
+	{"offen", "Änderungen offen", stPending},
+}
+
+type filterTab struct {
+	Label, URL string
+	Count      int
+	Current    bool
 }
 
 type option struct {
@@ -44,6 +62,10 @@ type listView struct {
 	Error      string
 	Title      string // Formularwert nach Fehler
 	CanPublish bool   // Redakteur oder Admin (Autoren: nur eigene Entwürfe)
+	Tabs       []filterTab
+	Query      string // Suche (?q=)
+	Status     string // aktiver Filter (?status=), "" = alle
+	Total      int    // Seiten ohne Filter (für „Noch keine Seiten“)
 }
 
 type editView struct {
@@ -87,10 +109,10 @@ func fmtTime(unix int64) string { return time.Unix(unix, 0).Format("02.01.2006 1
 
 func row(p page) pageRow {
 	r := pageRow{ID: p.ID, Title: p.Title, Path: "/" + p.Path, Status: "Entwurf", Published: p.Status == statusPublished,
-		Home: p.IsHome, Updated: fmtTime(p.UpdatedAt), Indent: strings.Repeat("– ", depth(p.Path)-1),
+		Home: p.IsHome, Updated: fmtTime(p.UpdatedAt), Depth: depth(p.Path) - 1, State: stDraft,
 		ParentID: p.ParentID, Slug: p.Slug}
 	if r.Published {
-		r.Status = "Veröffentlicht"
+		r.Status, r.State = "Veröffentlicht", stPublished
 		r.PublicURL = r.Path
 		if p.IsHome {
 			r.PublicURL = "/"
@@ -180,19 +202,63 @@ func (m *module) allPages(r *http.Request) ([]page, []option, error) {
 }
 
 func (m *module) renderList(w http.ResponseWriter, r *http.Request, code int, v listView) {
-	ps, opts, err := m.allPages(r)
+	ctx := r.Context()
+	states, err := m.st.pageStates(ctx)
 	if err != nil {
 		code, v.Error = status(err)
 	}
-	if !core.HasRole(r.Context(), core.RoleEditor) {
-		ps, opts = m.ownOnly(r.Context(), ps)
+	now := time.Now()
+	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
+	v.Status = r.URL.Query().Get("status")
+	needle := strings.ToLower(v.Query)
+	counts := map[string]int{}
+	for _, p := range states {
+		if !m.mayEdit(ctx, p.page) {
+			continue // Autoren: nur eigene Seiten
+		}
+		v.Parents = append(v.Parents, option{ID: p.ID, Path: "/" + p.Path})
+		v.Total++
+		if needle != "" && !strings.Contains(strings.ToLower(p.Title), needle) && !strings.Contains(strings.ToLower("/"+p.Path), needle) {
+			continue
+		}
+		pr := row(p.page)
+		pr.State, pr.Legal, pr.Changed = p.state(), p.Legal, core.RelativeDay(time.Unix(p.UpdatedAt, 0), now)
+		if pr.State == stPending {
+			pr.Status = "Änderungen offen"
+		}
+		counts[""]++
+		counts[pr.State]++
+		if want := filterState(v.Status); want == "" || want == pr.State {
+			v.Pages = append(v.Pages, pr)
+		}
 	}
-	for _, p := range ps {
-		v.Pages = append(v.Pages, row(p))
+	for _, f := range listFilters {
+		u := url.Values{}
+		if f.Key != "" {
+			u.Set("status", f.Key)
+		}
+		if v.Query != "" {
+			u.Set("q", v.Query)
+		}
+		link := "/admin/content"
+		if len(u) > 0 {
+			link += "?" + u.Encode()
+		}
+		v.Tabs = append(v.Tabs, filterTab{Label: f.Label, URL: link, Count: counts[f.State],
+			Current: f.Key == v.Status || (f.Key == "" && filterState(v.Status) == "")})
 	}
-	v.Parents = opts
 	v.CanPublish = core.HasRole(r.Context(), core.RoleEditor)
 	m.d.Admin.Render(w, r, code, core.AdminPage{Title: "Seiten", Template: "content/list.html", Data: v})
+}
+
+// filterState: ?status=… → Seitenstatus; Unbekanntes zeigt alle.
+func filterState(key string) string {
+	for _, f := range listFilters {
+		if f.Key == key {
+			return f.State
+		}
+	}
+	return ""
 }
 
 func (m *module) list(w http.ResponseWriter, r *http.Request) {
@@ -266,9 +332,13 @@ func (m *module) renderEdit(w http.ResponseWriter, r *http.Request, id int64, co
 			PreviewURL: base + "/preview?rev=" + rid, RestoreURL: base + "/revisions/" + rid + "/restore",
 			CanRestore: admin || rv.Format != FormatHTML})
 	}
+	pr := row(p)
+	if pr.Published && len(revs) > 0 && revs[0].ID != p.PubRev {
+		pr.State, pr.Status = stPending, "Änderungen offen"
+	}
 	m.d.Admin.Render(w, r, code, core.AdminPage{Title: "Seite · " + p.Title, Template: "content/page.html",
-		Data: editView{Page: row(p), Parents: parents, Error: msg, Editor: ev, Revisions: rows,
-			CanPublish: core.HasRole(r.Context(), core.RoleEditor)}, StyleNonce: true})
+		Data: editView{Page: pr, Parents: parents, Error: msg, Editor: ev, Revisions: rows,
+			CanPublish: core.HasRole(r.Context(), core.RoleEditor)}, StyleNonce: true, Focus: true})
 }
 
 func pageURL(id int64) string { return "/admin/content/pages/" + strconv.FormatInt(id, 10) }

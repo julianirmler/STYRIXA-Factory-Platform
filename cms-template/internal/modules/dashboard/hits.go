@@ -82,8 +82,11 @@ func (s *store) total(ctx context.Context, days int) (int64, error) {
 }
 
 type dayCount struct {
-	Day   string // „Mo 23.11.“
-	Count int64
+	Day    string // „Mo 23.11.“
+	Short  string // „Mo“
+	Count  int64
+	Height int  // 0–10 (Balken)
+	Today  bool // letzter Tag
 }
 
 // daily liefert die letzten n Tage, ältester zuerst, auch Tage ohne Aufrufe.
@@ -109,7 +112,8 @@ func (s *store) daily(ctx context.Context, days int) ([]dayCount, error) {
 	out := make([]dayCount, 0, days)
 	for i := days - 1; i >= 0; i-- {
 		t := s.today().AddDate(0, 0, -i)
-		out = append(out, dayCount{Day: weekday[t.Weekday()] + " " + t.Format("02.01."), Count: byDay[t.Format(dayFormat)]})
+		out = append(out, dayCount{Day: weekday[t.Weekday()] + " " + t.Format("02.01."), Short: weekday[t.Weekday()],
+			Count: byDay[t.Format(dayFormat)]})
 	}
 	return out, nil
 }

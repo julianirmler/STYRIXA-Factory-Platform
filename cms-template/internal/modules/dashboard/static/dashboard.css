@@ -1,16 +1,39 @@
-/* STYRIXA – Dashboard (Session 3.4). Ergänzt admin.css. */
-.dash section { margin-top: 2rem; }
-.dash-quick { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1rem; }
-.dash-button { padding: .5rem 1rem; border-radius: var(--radius); background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
-.dash-cards { display: flex; flex-wrap: wrap; gap: 1rem; }
-.dash-card { margin: 0; padding: 1rem 1.25rem; min-width: 10rem; background: var(--panel); border: 1px solid var(--line);
-	border-radius: var(--radius); color: var(--muted); }
-.dash-num { display: block; font-size: 2rem; font-weight: 700; line-height: 1.2; color: var(--text); }
-.dash-days { margin-top: 1rem; }
-.dash-days caption { text-align: left; }
-.dash-days th { font-weight: 400; white-space: nowrap; }
-.dash-days meter { width: 16rem; max-width: 50vw; }
-.dash-count { text-align: right; font-variant-numeric: tabular-nums; }
-.dash-status { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; margin: 0; }
-.dash-status dt { color: var(--muted); }
-.dash-status dd { margin: 0; }
+/* STYRIXA – Übersicht (Session D.1). Ergänzt admin.css. */
+.dash { display: flex; flex-direction: column; gap: 20px; }
+.dash-tile { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: var(--r-md); }
+.dash-label { font-size: .8125rem; color: var(--muted-2); }
+.dash-num { font-family: var(--font-head); font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dash-sub { font-size: .8125rem; color: var(--muted-2); }
+a.dash-sub { color: var(--accent); }
+.dash-trend { font-size: .8125rem; color: var(--warn); }
+.dash-trend.up { color: var(--ok); }
+.dash-state { display: flex; align-items: center; gap: 8px; font-family: var(--font-head); font-size: 1.125rem; font-weight: 600; }
+.dash-dot { flex: none; width: 10px; height: 10px; border-radius: 999px; background: var(--ok); }
+.dash-state.warn .dash-dot { background: var(--warn); }
+.dash-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.dash-head h2 { margin: 0; }
+.dash-views { display: flex; flex-direction: column; gap: 14px; }
+.dash-views h3 { margin: 8px 0 0; font-size: .875rem; color: var(--text-2); font-family: var(--font); }
+
+.dash-bars { height: 160px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end;
+	border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.dash-bar { display: block; min-height: 2px; background: #A5F3FC; border-radius: 6px 6px 0 0; }
+.dash-bar.today { background: var(--accent); }
+.dash-bar.h-0 { height: 2px; background: var(--line); }
+.h-1 { height: 10%; } .h-2 { height: 20%; } .h-3 { height: 30%; } .h-4 { height: 40%; } .h-5 { height: 50%; }
+.h-6 { height: 60%; } .h-7 { height: 70%; } .h-8 { height: 80%; } .h-9 { height: 90%; } .h-10 { height: 100%; }
+.dash-bar-labels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; text-align: center;
+	font-size: .75rem; color: var(--muted-2); }
+.dash-bar-labels .today { color: var(--ink); font-weight: 600; }
+@media (min-width: 768px) { .dash-bars, .dash-bar-labels { gap: 14px; } .dash-bars { height: 180px; } }
+
+.dash-top, .dash-recent { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
+.dash-top li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #F1F5F9; }
+.dash-top li:last-child { border-bottom: 0; }
+.dash-top a { min-width: 0; overflow-wrap: anywhere; }
+.dash-top .num { color: var(--muted-2); font-variant-numeric: tabular-nums; }
+.dash-recent { display: flex; flex-direction: column; }
+.dash-recent a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px;
+	color: var(--ink); text-decoration: none; }
+.dash-recent a:hover span:first-child { text-decoration: underline; color: var(--accent); }
+.dash-recent a span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

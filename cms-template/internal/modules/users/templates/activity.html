@@ -12,6 +12,7 @@
 	<button type="submit">Anzeigen</button>
 </form>
 {{if .Data.Rows}}
+<div class="table-box">
 <table>
 	<thead><tr><th scope="col">Zeit</th><th scope="col">Konto</th><th scope="col">Ereignis</th><th scope="col">Betrifft</th></tr></thead>
 	<tbody>
@@ -20,6 +21,7 @@
 	{{- end}}
 	</tbody>
 </table>
+</div>
 {{else}}<p>Noch keine Einträge.</p>{{end}}
 <p><a href="/admin/users">Zurück zu den Benutzern</a></p>
 </div>

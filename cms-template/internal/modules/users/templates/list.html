@@ -1,8 +1,8 @@
 <div data-styrixa-template="users-list" class="users">
 {{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
-{{with .Data.Notice}}<p class="notice" role="status">{{.}}{{with $.Data.Link}}<br><code class="users-link">{{.}}</code>{{end}}</p>{{end}}
+{{with .Data.Notice}}<p class="notice notice-ok" role="status">{{.}}{{with $.Data.Link}}<br><code class="users-link">{{.}}</code>{{end}}</p>{{end}}
 
-<section aria-labelledby="users-invite-h">
+<section class="card" aria-labelledby="users-invite-h">
 	<h2 id="users-invite-h">Benutzer einladen</h2>
 	<form method="post" action="/admin/users">
 		<input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -29,9 +29,10 @@
 	</details>
 </section>
 
-<section aria-labelledby="users-list-h">
+<section class="card" aria-labelledby="users-list-h">
 	<h2 id="users-list-h">Konten</h2>
 	<p><a href="/admin/users/aktivitaet">Aktivitätsprotokoll ansehen</a></p>
+	<div class="table-box">
 	<table>
 		<thead><tr><th scope="col">E-Mail</th><th scope="col">Rolle</th><th scope="col">2FA</th><th scope="col">Letzte Anmeldung</th><th scope="col">Aktionen</th></tr></thead>
 		<tbody>
@@ -69,6 +70,7 @@
 		{{- end}}
 		</tbody>
 	</table>
+</div>
 </section>
 </div>
 <link rel="stylesheet" href="{{asset "users/users.css"}}">

@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 // Admin-Shell (Session 1.4, ADR-002): html/template + vendortes htmx.
@@ -66,8 +67,10 @@ type AdminAssets interface {
 // Der Bild-Block bietet dann „Aus Mediathek wählen“ an (Media, Session 4.1).
 //
 // Für eigene Felder zur Seite (SEO, Session 4.2) enthält die Editor-Seite genau
-// ein Element [data-styrixa-panels] mit data-page-id (ID der Seite) und
-// data-csrf; Skripte hängen dort eigene Abschnitte an und speichern selbst.
+// ein Element [data-styrixa-panels] mit data-page-id (ID der Seite),
+// data-page-path (öffentlicher Pfad, z. B. „/leistungen“, ab D.1) und
+// data-csrf; Skripte hängen dort eigene Abschnitte an (am besten als
+// <section class="card">) und speichern selbst.
 //
 // Im Block-Modus meldet der Editor den aktuellen Inhalt (beim Start und bei
 // jeder Änderungsprüfung, also mindestens alle 5 s) als Ereignis an document:
@@ -118,6 +121,9 @@ type AdminPage struct {
 	// Anfrage neu) und data:-Bilder, z. B. für vendorte Skripte, die ihr CSS
 	// selbst einfügen (Editor.js). Skripte bleiben auf 'self' beschränkt.
 	StyleNonce bool
+	// Focus rendert ohne Navigation (Fokusmodus, z. B. Editor): Die Seite
+	// bringt ihre eigene Kopfzeile mit, die Überschrift kommt nicht vom Layout.
+	Focus bool
 }
 
 // AdminPlaceholder liefert einen Handler für eine Seite, die noch nicht gebaut
@@ -193,7 +199,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 		}
 	}
 
-	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Role: RoleAuthor, Order: 0},
+	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Icon: "layout-dashboard", Role: RoleAuthor, Order: 0},
 		{Label: "Rechtliches", Path: PathLegal, Icon: "scale", Order: 89},
 		{Label: "Website", Path: PathSite, Icon: "globe", Order: 90}}
 	for _, m := range mods {
@@ -201,7 +207,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 	}
 	sort.SliceStable(a.nav, func(i, j int) bool { return a.nav[i].Order < a.nav[j].Order })
 
-	layout, err := template.New("layout.html").Funcs(template.FuncMap{"asset": a.assetURL, "extensions": a.extensionURLs}).
+	layout, err := template.New("layout.html").Funcs(template.FuncMap{"asset": a.assetURL, "extensions": a.extensionURLs, "icon": adminIcon}).
 		ParseFS(adminFS, "admin/templates/layout.html")
 	if err != nil {
 		return nil, fmt.Errorf("admin: Layout: %w", err)
@@ -386,20 +392,29 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 }
 
 func (a *Admin) dashboard(w http.ResponseWriter, r *http.Request) {
-	a.Render(w, r, http.StatusOK, AdminPage{Title: "Übersicht", Template: "core/dashboard.html"})
+	a.Render(w, r, http.StatusOK, AdminPage{Title: "Übersicht", Template: "core/dashboard.html",
+		Data: map[string]any{"Tasks": CollectTasks(r.Context(), a.mods, CurrentRole(r.Context()))}})
 }
 
 func (a *Admin) static(w http.ResponseWriter, r *http.Request) {
 	// „content-editor.3f2a…9c.js“ → Schlüssel „content-editor.js“; der Hash muss passen.
+	// Schriften (.woff2) gibt es zusätzlich unter ihrem Namen ohne Hash: admin.css
+	// verweist relativ auf sie, und der Name trägt bereits die Version.
 	file := r.PathValue("file")
 	ext := path.Ext(file)
 	stem := strings.TrimSuffix(file, ext)
 	f := a.assets[strings.TrimSuffix(stem, path.Ext(stem))+ext]
+	var u string
+	var err error
+	if ff := a.assets[file]; ext == ".woff2" && ff != nil {
+		f, u = ff, file
+	} else if f != nil {
+		u, err = a.urlName(f)
+	}
 	if f == nil {
 		http.NotFound(w, r)
 		return
 	}
-	u, err := a.urlName(f)
 	var src fs.File
 	var info fs.FileInfo
 	if err == nil && u == file {
@@ -418,7 +433,11 @@ func (a *Admin) static(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Type", mime.TypeByExtension(ext))
+	ct := mime.TypeByExtension(ext)
+	if ext == ".woff2" {
+		ct = "font/woff2" // fehlt in Gos eingebauter Tabelle
+	}
+	h.Set("Content-Type", ct)
 	h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Length", strconv.FormatInt(info.Size(), 10))
@@ -431,6 +450,7 @@ func (a *Admin) static(w http.ResponseWriter, r *http.Request) {
 type adminNavView struct {
 	NavItem
 	Active bool
+	Badge  string // aus NavBadges, z. B. „3 offen“
 }
 
 type adminView struct {
@@ -438,6 +458,10 @@ type adminView struct {
 	StyleNonce                                string // nur bei AdminPage.StyleNonce
 	Nav                                       []adminNavView
 	Data                                      any
+	Focus                                     bool   // AdminPage.Focus
+	Role, RoleLabel                           string // Rolle des Kontos
+	Initials                                  string // aus der E-Mail, z. B. „JI“
+	TwoFA                                     bool   // zweiter Faktor eingerichtet
 }
 
 // htmxConfig: keine Inline-Styles (CSP), kein eval, keine Skripte aus Antworten.
@@ -452,7 +476,7 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 		http.Error(w, msgInternal, http.StatusInternalServerError)
 		return
 	}
-	v := adminView{Title: p.Title, CSRF: CSRFToken(ctx), HtmxConfig: htmxConfig, Data: p.Data}
+	v := adminView{Title: p.Title, CSRF: CSRFToken(ctx), HtmxConfig: htmxConfig, Data: p.Data, Focus: p.Focus}
 	csp := adminCSP
 	if p.StyleNonce {
 		v.StyleNonce = newNonce()
@@ -464,6 +488,14 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 			http.Error(w, msgInternal, http.StatusInternalServerError)
 			return
 		}
+		v.Initials = initials(v.Email)
+		if sf := secondFactor(a.mods); sf != nil {
+			on, err := sf.TwoFactorEnabled(ctx, id)
+			if err != nil {
+				slog.Error("admin: 2FA-Status nicht lesbar", "err", err) // nur Anzeige
+			}
+			v.TwoFA = on
+		}
 	}
 	if a.settings != nil {
 		if title, err := a.settings.Get(ctx, KeySiteTitle); err == nil {
@@ -474,12 +506,14 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 		v.SiteTitle = "STYRIXA"
 	}
 	role := CurrentRole(ctx)
+	v.Role, v.RoleLabel = role, RoleLabel(role)
+	badges := a.navBadges(r)
 	for _, n := range a.nav {
 		if !RoleAtLeast(role, n.Role) {
 			continue // Mindestrolle nicht erreicht (leer = Admin)
 		}
 		active := r.URL.Path == n.Path || (n.Path != "/admin" && strings.HasPrefix(r.URL.Path, n.Path+"/"))
-		v.Nav = append(v.Nav, adminNavView{NavItem: n, Active: active})
+		v.Nav = append(v.Nav, adminNavView{NavItem: n, Active: active, Badge: badges[n.Path]})
 	}
 
 	var buf bytes.Buffer // erst komplett rendern: bei Fehlern eine saubere 500
@@ -497,6 +531,62 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 	w.WriteHeader(status)
 	w.Write(buf.Bytes())
 }
+
+// navBadges sammelt die Badges aller Module. Fehler kosten nur das Badge.
+func (a *Admin) navBadges(r *http.Request) map[string]string {
+	out := map[string]string{}
+	for _, m := range a.mods {
+		nb, ok := m.(NavBadges)
+		if !ok {
+			continue
+		}
+		got, err := nb.NavBadges(r.Context())
+		if err != nil {
+			slog.Error("admin: Navigations-Hinweise nicht lesbar", "module", m.ID(), "err", err)
+			continue
+		}
+		for k, v := range got {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// initials: „julian.irmler@…“ → „JI“, „office@…“ → „O“.
+func initials(email string) string {
+	local, _, _ := strings.Cut(email, "@")
+	var out []rune
+	for _, part := range strings.FieldsFunc(local, func(r rune) bool { return r == '.' || r == '_' || r == '-' || r == '+' }) {
+		for _, c := range part {
+			if unicode.IsLetter(c) || unicode.IsDigit(c) {
+				out = append(out, unicode.ToUpper(c))
+				break
+			}
+		}
+		if len(out) == 2 {
+			break
+		}
+	}
+	return string(out)
+}
+
+// AdminStyleURL ist die URL von admin.css mit Inhalts-Hash – für Seiten außerhalb
+// der Admin-Shell (Anmeldung, Einrichtung). Gleich wie {{asset "admin.css"}}.
+var AdminStyleURL = sync.OnceValue(func() string {
+	b, err := fs.ReadFile(adminFS, "admin/static/admin.css")
+	if err != nil {
+		panic("admin: admin.css fehlt im Binary") // eingebettet, kann nicht fehlen
+	}
+	h := sha256.Sum256(b)
+	return pathAdminStatic + "admin." + hex.EncodeToString(h[:5]) + ".css"
+})
+
+// standaloneCSP gilt für Anmeldung und Einrichtung: nur eigenes Stylesheet und
+// eigene Schriften, keine Skripte, keine Inline-Stile (Session D.1).
+const standaloneCSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'"
+
+// standaloneFuncs: Template-Funktionen der Seiten außerhalb der Shell.
+var standaloneFuncs = template.FuncMap{"style": AdminStyleURL}
 
 // newNonce liefert 128 Bit Zufall, Base64url ohne Padding – pro Anfrage neu
 // (CSP-Nonce; keine Zeichen, die html/template in Attributen maskiert).

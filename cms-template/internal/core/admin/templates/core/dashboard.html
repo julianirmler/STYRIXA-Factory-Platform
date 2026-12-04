@@ -1,2 +1,11 @@
-<p>Willkommen{{with .Email}}, <strong>{{.}}</strong>{{end}}.</p>
-<p class="hint">Links findest du alle Bereiche, die in diesem CMS enthalten sind.</p>
+<p>Willkommen{{with .Email}}, <strong>{{.}}</strong>{{end}}. In der Navigation findest du alle Bereiche, die in diesem CMS enthalten sind.</p>
+<section class="card" aria-labelledby="core-tasks">
+	<h2 id="core-tasks">Zu erledigen</h2>
+	{{if .Data.Tasks}}
+	<ul class="tasks">
+	{{- range .Data.Tasks}}
+		<li>{{if .Link}}<a class="task task-{{.Level}}" href="{{.Link}}">{{else}}<div class="task task-{{.Level}}">{{end}}{{icon .Icon}}<span><strong>{{.Title}}</strong>{{.Text}}</span>{{if .Link}}</a>{{else}}</div>{{end}}</li>
+	{{- end}}
+	</ul>
+	{{else}}<p class="hint">Nichts offen – alles erledigt.</p>{{end}}
+</section>

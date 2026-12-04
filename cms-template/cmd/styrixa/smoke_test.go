@@ -73,15 +73,25 @@ func TestSmoke(t *testing.T) {
 	if r := c.get("/"); r.code != http.StatusSeeOther || r.location != "/install" {
 		t.Fatalf("vor der Installation: / → %d %q, erwartet 303 → /install", r.code, r.location)
 	}
-	if r := c.get("/install"); r.code != http.StatusOK {
+	r := c.get("/install")
+	if r.code != http.StatusOK {
 		t.Fatalf("GET /install: %d", r.code)
+	}
+	// Session D.1: Einrichtung lädt admin.css (strenge CSP ohne Inline-Stile),
+	// das Stylesheet ist vor der Installation erreichbar.
+	css := regexp.MustCompile(`<link rel="stylesheet" href="(/admin/static/admin\.[0-9a-f]+\.css)">`).FindStringSubmatch(r.body)
+	if css == nil || strings.Contains(r.csp, "unsafe-inline") {
+		t.Fatalf("/install: Stylesheet %v, CSP %q", css, r.csp)
+	}
+	if r := c.get(css[1]); r.code != http.StatusOK {
+		t.Fatalf("GET %s vor der Installation: %d", css[1], r.code)
 	}
 	code, err := os.ReadFile(filepath.Join(dataDir, "install-code"))
 	if err != nil {
 		t.Fatalf("Installations-Code: %v", err)
 	}
 	const email, password = "smoke@example.at", "smoke-test-passwort-123"
-	r := c.form("/install", "code", strings.TrimSpace(string(code)), "title", "Smoke-Site", "region", "de-AT",
+	r = c.form("/install", "code", strings.TrimSpace(string(code)), "title", "Smoke-Site", "region", "de-AT",
 		"email", email, "password", password, "password2", password)
 	if r.code != http.StatusOK {
 		t.Fatalf("POST /install: %d\n%s", r.code, r.body)
@@ -97,6 +107,19 @@ func TestSmoke(t *testing.T) {
 	r = c.get("/admin/content")
 	if r.code != http.StatusOK {
 		t.Fatalf("GET /admin/content: %d", r.code)
+	}
+	// Session D.1: neue Shell (Seitenleiste, Burger-Menü mit <details>-Rückfall),
+	// Admin-CSP unverändert streng, keine Inline-Skripte.
+	for _, want := range []string{`<nav class="stx-side"`, `<details class="stx-menu"`, `aria-controls="stx-drawer"`} {
+		if !strings.Contains(r.body, want) {
+			t.Errorf("/admin/content: fehlt %s", want)
+		}
+	}
+	if r.csp != "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" {
+		t.Errorf("Admin-CSP: %q", r.csp)
+	}
+	if strings.Contains(r.body, "<script>") {
+		t.Error("/admin/content: Inline-Skript")
 	}
 	m := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(r.body)
 	if m == nil {
@@ -170,6 +193,7 @@ type smokeResp struct {
 	location  string
 	body      string
 	setCookie bool
+	csp       string
 }
 
 func newSmokeClient(t *testing.T, base string) *smokeClient {
@@ -203,7 +227,7 @@ func (c *smokeClient) do(method, path, ctype, body string) smokeResp {
 	defer res.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	return smokeResp{code: res.StatusCode, location: res.Header.Get("Location"), body: string(b),
-		setCookie: len(res.Header.Values("Set-Cookie")) > 0}
+		setCookie: len(res.Header.Values("Set-Cookie")) > 0, csp: res.Header.Get("Content-Security-Policy")}
 }
 
 func (c *smokeClient) get(path string) smokeResp { c.t.Helper(); return c.do("GET", path, "", "") }

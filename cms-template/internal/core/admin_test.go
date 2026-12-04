@@ -61,7 +61,8 @@ func TestAdminLayout(t *testing.T) {
 		testEmail,
 		`name="csrf" value="` + csrf + `"`,              // Logout-Formular
 		`hx-headers='{"X-CSRF-Token": "` + csrf + `"}'`, // htmx-Header
-		`<a href="/admin/zeta/liste" aria-current="page">Zeta</a>`,
+		`<a href="/admin/zeta/liste" aria-current="page">`,
+		`<span class="stx-nav-label">Zeta</span>`,
 		`/admin/static/htmx-2.0.11.min.`,
 	} {
 		if !strings.Contains(body, want) {
@@ -72,7 +73,7 @@ func TestAdminLayout(t *testing.T) {
 		t.Error("nicht escaped")
 	}
 	// Navigation nach Order: Übersicht (0), Alpha (10), Zeta (50), Website (90)
-	order := regexp.MustCompile(`<a href="(/admin[^"]*)"`).FindAllStringSubmatch(body, -1)
+	order := regexp.MustCompile(`<li><a href="(/admin[^"]*)"`).FindAllStringSubmatch(sideNav(t, body), -1)
 	var got []string
 	for _, m := range order {
 		got = append(got, m[1])
@@ -100,7 +101,7 @@ func TestAdminDashboardAndPlaceholder(t *testing.T) {
 	e := newAuthEnv(t, testMods...)
 	tok := e.login(t, reqOpt{})
 	for _, tc := range []struct{ path, want string }{
-		{"/admin", `<a href="/admin" aria-current="page">Übersicht</a>`},
+		{"/admin", `<a href="/admin" aria-current="page">`},
 		{"/admin/", "Willkommen"},
 		{"/admin/zeta/bald", "<h1>Kommt bald</h1>"},
 	} {
@@ -174,7 +175,7 @@ func TestAdminNavByRole(t *testing.T) {
 			t.Fatalf("Status %d", w.Code)
 		}
 		var got []string
-		for _, m := range regexp.MustCompile(`<li><a href="(/admin[^"]*)"`).FindAllStringSubmatch(w.Body.String(), -1) {
+		for _, m := range regexp.MustCompile(`<li><a href="(/admin[^"]*)"`).FindAllStringSubmatch(sideNav(t, w.Body.String()), -1) {
 			got = append(got, m[1])
 		}
 		return strings.Join(got, " ")
@@ -214,4 +215,15 @@ func TestAdminStaticHash(t *testing.T) {
 			t.Errorf("%s: %d %q", f, w.Code, w.Header().Get("Cache-Control"))
 		}
 	}
+}
+
+// sideNav liefert die Seitenleiste (die Navigation steht zusätzlich im Drawer).
+func sideNav(t *testing.T, body string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(body, `<nav class="stx-side"`)
+	if !ok {
+		t.Fatal("Seitenleiste fehlt")
+	}
+	nav, _, _ := strings.Cut(rest, "</nav>")
+	return nav
 }

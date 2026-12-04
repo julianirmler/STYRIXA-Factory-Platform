@@ -102,6 +102,9 @@ type libraryView struct {
 	Error      string
 	IsAdmin    bool
 	MaxBytes   int
+	Detail     *fileView // ausgewähltes Bild (Detailbereich neben dem Raster, Session D.1)
+	Selected   int64
+	Saved      bool
 }
 
 func (m *module) library(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +115,20 @@ func (m *module) library(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *module) renderLibrary(w http.ResponseWriter, r *http.Request, status int, folderID int64, errMsg string) {
+	v, err := m.libraryData(r, folderID, errMsg)
+	if errors.Is(err, errNotFound) {
+		http.Redirect(w, r, "/admin/media", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		slog.Error("media: Mediathek", "err", err)
+		status, v.Error = http.StatusInternalServerError, msgInternal
+	}
+	m.d.Admin.Render(w, r, status, core.AdminPage{Title: "Medien", Template: "media/library.html", Data: v})
+}
+
+// libraryData lädt Ordnerpfad, Unterordner und eine Seite Bilder.
+func (m *module) libraryData(r *http.Request, folderID int64, errMsg string) (libraryView, error) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	offset := int(formID(q.Get("offset")))
@@ -153,15 +170,7 @@ func (m *module) renderLibrary(w http.ResponseWriter, r *http.Request, status in
 		}
 		return nil
 	}()
-	if errors.Is(err, errNotFound) {
-		http.Redirect(w, r, "/admin/media", http.StatusSeeOther)
-		return
-	}
-	if err != nil {
-		slog.Error("media: Mediathek", "err", err)
-		status, v.Error = http.StatusInternalServerError, msgInternal
-	}
-	m.d.Admin.Render(w, r, status, core.AdminPage{Title: "Medien", Template: "media/library.html", Data: v})
+	return v, err
 }
 
 // ---------- API für den Bildwähler ----------
@@ -430,7 +439,15 @@ func (m *module) renderFile(w http.ResponseWriter, r *http.Request, status int, 
 		slog.Error("media: Verwendung", "err", err)
 		v.RefsError = true
 	}
-	m.d.Admin.Render(w, r, status, core.AdminPage{Title: f.Name, Template: "media/file.html", Data: v})
+	// Detailbereich neben dem Raster des Ordners, in dem das Bild liegt (D.1).
+	lib, err := m.libraryData(r, f.FolderID.Int64, "")
+	if err != nil {
+		slog.Error("media: Mediathek", "err", err)
+		http.Error(w, msgInternal, http.StatusInternalServerError)
+		return
+	}
+	lib.Detail, lib.Selected, lib.Saved = &v, f.ID, r.URL.Query().Get("saved") == "1"
+	m.d.Admin.Render(w, r, status, core.AdminPage{Title: f.Name + " · Medien", Template: "media/library.html", Data: lib})
 }
 
 // refs fragt alle Module, die Medien verwenden (core.MediaReferrer), wo die

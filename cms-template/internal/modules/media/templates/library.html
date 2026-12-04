@@ -1,83 +1,140 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Medien</h1>
+		<p class="page-sub">Bilder werden beim Hochladen im Browser verkleinert und in drei Größen gespeichert.</p>
+	</div>
+	<div class="page-actions"><a class="btn" href="#media-upload-h">{{icon "upload"}}Bilder hochladen</a></div>
+</div>{{end}}
 <div data-styrixa-template="media-library" class="media">
 {{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+{{if .Data.Saved}}<p class="notice notice-ok" role="status">Gespeichert.</p>{{end}}
 
-<nav class="media-trail" aria-label="Ordnerpfad">
-	<a href="/admin/media"{{if not .Data.Trail}} aria-current="page"{{end}}>Alle Medien</a>
-	{{- range $i, $f := .Data.Trail}} / <a href="/admin/media?folder={{$f.ID}}"{{if eq $f.ID $.Data.Folder}} aria-current="page"{{end}}>{{$f.Name}}</a>{{end}}
-</nav>
-
-<section class="media-upload" aria-labelledby="media-upload-h" data-media-upload data-folder="{{.Data.Folder}}" data-csrf="{{.CSRF}}">
-	<h2 id="media-upload-h">Bild hochladen</h2>
-	<p class="hint">JPEG, PNG oder WebP. Das Bild wird im Browser auf höchstens 1920 px Breite verkleinert und als WebP (Safari: JPEG) gespeichert.</p>
-	<label for="media-file">Datei</label>
-	<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp" required>
-	<label for="media-alt">Alternativtext</label>
-	<input id="media-alt" maxlength="250" placeholder="Was zeigt das Bild? z. B. Weinberg im Herbst bei Sonnenuntergang">
-	<label class="check"><input id="media-decorative" type="checkbox" value="1"> Dekoratives Bild (ohne Aussage, kein Alternativtext nötig)</label>
-	<button type="button" data-media-upload-start>Hochladen</button>
-	<p class="hint" role="status" data-media-upload-status></p>
-	<noscript><p class="err">Zum Hochladen wird JavaScript benötigt (das Bild wird im Browser verkleinert).</p></noscript>
-</section>
-
-<form method="get" action="/admin/media" class="media-search" role="search">
-	<label for="media-q">Suchen</label>
-	<input id="media-q" name="q" value="{{.Data.Query}}" maxlength="100" placeholder="Name oder Alternativtext">
-	<button type="submit">Suchen</button>
-	{{if .Data.Query}}<a href="{{if .Data.Folder}}/admin/media?folder={{.Data.Folder}}{{else}}/admin/media{{end}}">Suche aufheben</a>{{end}}
-</form>
-
-{{if not .Data.Query}}
-<section aria-labelledby="media-folders-h">
-	<h2 id="media-folders-h">Ordner</h2>
-	{{if .Data.Folders}}
-	<ul class="media-folders">
-	{{- range .Data.Folders}}
-		<li><a href="/admin/media?folder={{.ID}}">{{.Name}}</a></li>
-	{{- end}}
-	</ul>
-	{{else}}<p class="hint">Keine Unterordner.</p>{{end}}
-	<form method="post" action="/admin/media/folders" class="media-inline">
-		<input type="hidden" name="csrf" value="{{.CSRF}}">
-		<input type="hidden" name="parent_id" value="{{.Data.Folder}}">
-		<label for="folder-name">Neuer Ordner</label>
-		<input id="folder-name" name="name" maxlength="80" required placeholder="z. B. Produkte">
-		<button type="submit">Anlegen</button>
+<div class="toolbar media-bar">
+	<nav class="chips" aria-label="Ordner">
+		<a href="/admin/media"{{if and (not .Data.Folder) (not .Data.Query)}} aria-current="page"{{end}}>Alle Bilder</a>
+		{{- range .Data.Trail}}
+		<a href="/admin/media?folder={{.ID}}"{{if eq .ID $.Data.Folder}} aria-current="page"{{end}}>{{icon "folder"}}{{.Name}}</a>
+		{{- end}}
+		{{- range .Data.Folders}}
+		<a href="/admin/media?folder={{.ID}}">{{icon "folder"}}{{.Name}}</a>
+		{{- end}}
+	</nav>
+	<form method="get" action="/admin/media" class="search" role="search">
+		<label for="media-q" class="visually-hidden">Medien durchsuchen</label>
+		<input id="media-q" name="q" type="search" value="{{.Data.Query}}" maxlength="100" placeholder="Name oder Alt-Text">
+		<button type="submit" class="btn-secondary" aria-label="Suchen">{{icon "search"}}</button>
 	</form>
-	{{if .Data.Folder}}
-	<details>
-		<summary>Diesen Ordner bearbeiten</summary>
-		<form method="post" action="/admin/media/folders/{{.Data.Folder}}/rename" class="media-inline">
-			<input type="hidden" name="csrf" value="{{.CSRF}}">
-			<label for="folder-rename">Name</label>
-			<input id="folder-rename" name="name" maxlength="80" required value="{{.Data.FolderName}}">
-			<button type="submit">Umbenennen</button>
-		</form>
-		<form method="post" action="/admin/media/folders/{{.Data.Folder}}/delete" data-confirm="Ordner löschen? Das geht nur, wenn er leer ist.">
-			<input type="hidden" name="csrf" value="{{.CSRF}}">
-			<button type="submit" class="link">Ordner löschen</button>
-		</form>
-	</details>
-	{{end}}
-</section>
-{{end}}
+</div>
+{{if .Data.Query}}<p class="hint">Suchergebnisse für „{{.Data.Query}}“ in allen Ordnern · <a href="{{if .Data.Folder}}/admin/media?folder={{.Data.Folder}}{{else}}/admin/media{{end}}">Suche aufheben</a></p>{{end}}
 
-<section aria-labelledby="media-files-h">
-	<h2 id="media-files-h">{{if .Data.Query}}Suchergebnisse{{else}}Bilder{{end}}</h2>
-	{{if .Data.Files}}
-	<ul class="media-grid">
-	{{- range .Data.Files}}
-		<li>
-			<a href="{{.EditURL}}">
+<div class="split media-split">
+	<section class="split-main" aria-labelledby="media-files-h">
+		<h2 id="media-files-h" class="visually-hidden">{{if .Data.Query}}Suchergebnisse{{else}}Bilder{{end}}</h2>
+		{{if .Data.Files}}
+		<ul class="media-grid">
+		{{- range .Data.Files}}
+			<li><a class="media-tile" href="{{.EditURL}}"{{if eq .ID $.Data.Selected}} aria-current="true"{{end}}>
 				<img src="{{.Thumb}}" alt="" width="{{.Width}}" height="{{.Height}}" loading="lazy">
-				<span class="media-name">{{.Name}}</span>
-			</a>
-			<span class="hint">{{.FullWidth}} × {{.FullHeight}} · {{.Size}}{{if .Decorative}} · dekorativ{{end}}</span>
-		</li>
-	{{- end}}
-	</ul>
-	{{if .Data.More}}<p><a href="{{.Data.Next}}">Weitere Bilder</a></p>{{end}}
-	{{else}}<p class="hint">{{if .Data.Query}}Nichts gefunden.{{else}}Noch keine Bilder in diesem Ordner.{{end}}</p>{{end}}
-</section>
+				<span class="media-tile-text">
+					<span class="media-name">{{.Name}}</span>
+					{{if .Decorative}}<span class="badge">dekorativ</span>{{else}}<span class="media-alt">{{.Alt}}</span>{{end}}
+				</span>
+			</a></li>
+		{{- end}}
+		</ul>
+		{{if .Data.More}}<p><a class="btn btn-secondary" href="{{.Data.Next}}">Weitere Bilder</a></p>{{end}}
+		{{else}}<p class="notice">{{if .Data.Query}}Nichts gefunden.{{else}}Noch keine Bilder in diesem Ordner.{{end}}</p>{{end}}
+	</section>
+
+	{{with .Data.Detail}}
+	<aside class="split-side media-detail" aria-labelledby="media-detail-h">
+	<div class="card stack">
+		<h2 id="media-detail-h">Bilddetails</h2>
+		{{with .Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+		{{with .File}}
+		<img class="media-preview" src="{{.URL}}" alt="" width="{{.Width}}" height="{{.Height}}">
+		{{end}}
+		<form method="post" action="/admin/media/files/{{.File.ID}}">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<label for="name">Name</label>
+			<input id="name" name="name" maxlength="120" value="{{.Name}}">
+			<label for="alt">Alt-Text <span class="label-note">– beschreibt das Bild für Screenreader und Google</span></label>
+			<textarea id="alt" name="alt" maxlength="250" rows="2" placeholder="Was zeigt das Bild?" aria-describedby="alt-hint">{{.Alt}}</textarea>
+			<p class="hint" id="alt-hint">Neuer Alt-Text gilt für neu eingefügte Bilder; bereits eingefügte Bild-Blöcke behalten ihren Text.</p>
+			<label class="check"><input type="checkbox" name="decorative" value="1"{{if .Decorative}} checked{{end}}>Dekoratives Bild (kein Alt-Text nötig)</label>
+			<label for="folder_id">Ordner</label>
+			<select id="folder_id" name="folder_id">
+				<option value="0">Kein Ordner (Alle Bilder)</option>
+				{{- $fid := .FolderID}}
+				{{- range .Folders}}
+				<option value="{{.ID}}"{{if eq .ID $fid}} selected{{end}}>{{.Label}}</option>
+				{{- end}}
+			</select>
+			<button type="submit">Speichern</button>
+		</form>
+		<dl class="facts">
+			<dt>Größe</dt><dd>{{.File.FullWidth}} × {{.File.FullHeight}} px · {{.File.Size}} gesamt</dd>
+			<dt>Fassungen</dt><dd>{{range $i, $v := .Variants}}{{if $i}} · {{end}}<a href="{{$v.URL}}" target="_blank" rel="noopener">{{$v.Width}} px</a>{{end}}</dd>
+			<dt>Hochgeladen</dt><dd>{{.Created}}</dd>
+			<dt>Verwendet</dt><dd>{{if .RefsError}}<span class="err">Die Verwendung konnte nicht geprüft werden.</span>{{else if .Refs}}{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}{{else}}In keiner Seite gefunden.{{end}}</dd>
+		</dl>
+		<details class="media-urls">
+			<summary>Adressen</summary>
+			<ul>{{range .Variants}}<li><code>{{.URL}}</code></li>{{end}}</ul>
+		</details>
+		{{if .IsAdmin}}
+		<form method="post" action="/admin/media/files/{{.File.ID}}/delete" data-confirm="{{if .Refs}}Das Bild wird noch verwendet und fehlt danach auf diesen Seiten. {{end}}Bild endgültig löschen? Das lässt sich nicht rückgängig machen.">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-danger">Bild löschen</button>
+		</form>
+		{{end}}
+	</div>
+	</aside>
+	{{end}}
+</div>
+
+<div class="grid-auto media-tools">
+	<section class="card media-upload" aria-labelledby="media-upload-h" data-media-upload data-folder="{{.Data.Folder}}" data-csrf="{{.CSRF}}">
+		<h2 id="media-upload-h">Bild hochladen</h2>
+		<p class="hint">JPEG, PNG oder WebP. Das Bild wird im Browser auf höchstens 1920 px Breite verkleinert und als WebP (Safari: JPEG) gespeichert{{with .Data.FolderName}} – in den Ordner „{{.}}“{{end}}.</p>
+		<label for="media-file">Datei</label>
+		<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp" required>
+		<label for="media-alt">Alt-Text</label>
+		<input id="media-alt" maxlength="250" placeholder="Was zeigt das Bild? z. B. Weinberg im Herbst bei Sonnenuntergang">
+		<label class="check"><input id="media-decorative" type="checkbox" value="1">Dekoratives Bild (ohne Aussage, kein Alt-Text nötig)</label>
+		<button type="button" data-media-upload-start>{{icon "upload"}}Hochladen</button>
+		<p class="hint" role="status" data-media-upload-status></p>
+		<noscript><p class="err">Zum Hochladen wird JavaScript benötigt (das Bild wird im Browser verkleinert).</p></noscript>
+	</section>
+
+	{{if not .Data.Query}}
+	<section class="card" aria-labelledby="media-folders-h">
+		<h2 id="media-folders-h">Ordner</h2>
+		<form method="post" action="/admin/media/folders">
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<input type="hidden" name="parent_id" value="{{.Data.Folder}}">
+			<label for="folder-name">Neuer Ordner{{with .Data.FolderName}} in „{{.}}“{{end}}</label>
+			<input id="folder-name" name="name" maxlength="80" required placeholder="z. B. Produkte">
+			<button type="submit" class="btn-secondary">{{icon "plus"}}Ordner anlegen</button>
+		</form>
+		{{if .Data.Folder}}
+		<details>
+			<summary>Ordner „{{.Data.FolderName}}“ bearbeiten</summary>
+			<form method="post" action="/admin/media/folders/{{.Data.Folder}}/rename">
+				<input type="hidden" name="csrf" value="{{.CSRF}}">
+				<label for="folder-rename">Name</label>
+				<input id="folder-rename" name="name" maxlength="80" required value="{{.Data.FolderName}}">
+				<button type="submit" class="btn-secondary">Umbenennen</button>
+			</form>
+			<form method="post" action="/admin/media/folders/{{.Data.Folder}}/delete" data-confirm="Ordner löschen? Das geht nur, wenn er leer ist.">
+				<input type="hidden" name="csrf" value="{{.CSRF}}">
+				<button type="submit" class="btn-danger">Ordner löschen</button>
+			</form>
+		</details>
+		{{end}}
+	</section>
+	{{end}}
+</div>
 </div>
 <link rel="stylesheet" href="{{asset "media/media.css"}}">
 <script src="{{asset "media/media-upload.js"}}" defer></script>

@@ -1,65 +1,96 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<p class="page-kicker">{{.Data.Date}}</p>
+		<h1>Übersicht</h1>
+	</div>
+	<div class="page-actions">
+		{{if .Data.Media}}<a class="btn btn-secondary" href="/admin/media">Bild hochladen</a>{{end}}
+		{{if .Data.Pages}}<a class="btn" href="/admin/content#neu">{{icon "plus"}}Neue Seite</a>{{end}}
+	</div>
+</div>{{end}}
 <div data-styrixa-template="dashboard-home" class="dash">
 {{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
-<p>Willkommen{{with .Email}}, <strong>{{.}}</strong>{{end}}.</p>
-
-<section class="dash-quick" aria-label="Schnellzugriffe">
-	<a class="dash-button" href="/admin/content#title">Neue Seite anlegen</a>
-	<a href="/admin/content">Alle Seiten</a>
-</section>
-
 {{with .Data}}
-{{if .Shop}}<section aria-labelledby="dash-ready" data-styrixa-readiness>
-	<h2 id="dash-ready">Shop-Bereitschaft</h2>
-	{{if .ReadyErr}}<p class="err">Die Prüfung ist gerade nicht möglich – die Kasse bleibt gesperrt.</p>
-	{{else if .Ready}}<p><strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:</p>
-	<ul>{{range .Ready}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
-	{{else}}<p>Alle Pflichtangaben sind vorhanden – die Kasse ist freigegeben.</p>{{end}}
-	<p class="hint">{{.Disclaimer}}</p>
-</section>
-{{end}}
-<section aria-labelledby="dash-views">
-	<h2 id="dash-views">Seitenaufrufe</h2>
-	<div class="dash-cards">
-		<p class="dash-card"><span class="dash-num">{{.Views7}}</span> letzte 7 Tage</p>
-		<p class="dash-card"><span class="dash-num">{{.Views30}}</span> letzte 30 Tage</p>
+<div class="grid-auto dash-tiles">
+	<div class="card dash-tile">
+		<span class="dash-label">Seitenaufrufe · 7 Tage</span>
+		<strong class="dash-num">{{.Views7}}</strong>
+		{{if .Trend}}<span class="dash-trend{{if .TrendUp}} up{{end}}">{{.Trend}}</span>{{else}}<span class="dash-sub">{{.Views30}} in 30 Tagen</span>{{end}}
 	</div>
-	<table class="dash-days">
-		<caption class="hint">Aufrufe je Tag (UTC)</caption>
-		<tbody>
-		{{- $max := .MaxDay}}
-		{{- range .Days}}
-			<tr><th scope="row">{{.Day}}</th><td><meter min="0" max="{{if $max}}{{$max}}{{else}}1{{end}}" value="{{.Count}}">{{.Count}}</meter></td><td class="dash-count">{{.Count}}</td></tr>
-		{{- end}}
-		</tbody>
-	</table>
-	<p class="hint">Gezählt werden nur Aufrufe veröffentlichter Seiten – ohne Cookies, ohne IP-Adressen, ohne Browser-Kennung. Bots und der Admin-Bereich zählen nicht mit. Gespeichert wird nur die Summe je Tag und Seite.</p>
-</section>
+	{{with .Pages}}<div class="card dash-tile">
+		<span class="dash-label">Veröffentlichte Seiten</span>
+		<strong class="dash-num">{{.Published}}</strong>
+		<span class="dash-sub">{{if eq .Drafts 1}}1 Entwurf{{else}}{{.Drafts}} Entwürfe{{end}}</span>
+	</div>{{end}}
+	{{with .Orders}}<div class="card dash-tile">
+		<span class="dash-label">Bestellungen · offen</span>
+		<strong class="dash-num">{{.}}</strong>
+		<a class="dash-sub" href="/admin/shop/orders">Zu den Bestellungen</a>
+	</div>{{end}}
+	<div class="card dash-tile">
+		<span class="dash-label">System</span>
+		{{if and .Job .Job.Error}}<strong class="dash-state warn"><span class="dash-dot" aria-hidden="true"></span>Hintergrundaufgabe fehlgeschlagen</strong>
+		{{else}}<strong class="dash-state"><span class="dash-dot" aria-hidden="true"></span>Alles in Ordnung</strong>{{end}}
+		<span class="dash-sub">Version {{.Version}}</span>
+	</div>
+</div>
 
-<section aria-labelledby="dash-top">
-	<h2 id="dash-top">Meistbesuchte Seiten (30 Tage)</h2>
-	{{if .Top}}
-	<table>
-		<thead><tr><th>Seite</th><th class="dash-count">Aufrufe</th></tr></thead>
-		<tbody>
+<div class="split">
+	<section class="card split-main dash-views" aria-labelledby="dash-views">
+		<div class="dash-head"><h2 id="dash-views">Seitenaufrufe</h2><span class="dash-sub">ohne Cookies gezählt</span></div>
+		<div class="dash-bars" aria-hidden="true">
+			{{- range .Days}}<span class="dash-bar h-{{.Height}}{{if .Today}} today{{end}}"></span>{{end}}
+		</div>
+		<div class="dash-bar-labels" aria-hidden="true">
+			{{- range .Days}}<span{{if .Today}} class="today"{{end}}>{{if .Today}}Heute{{else}}{{.Short}}{{end}}</span>{{end}}
+		</div>
+		<table class="visually-hidden">
+			<caption>Aufrufe je Tag (UTC)</caption>
+			<tbody>{{range .Days}}<tr><th scope="row">{{.Day}}</th><td>{{.Count}}</td></tr>{{end}}</tbody>
+		</table>
+		<h3>Meistbesucht · 30 Tage</h3>
+		{{if .Top}}
+		<ol class="dash-top">
 		{{- range .Top}}
-			<tr><td><a href="{{.Path}}"><code>{{.Path}}</code></a></td><td class="dash-count">{{.Count}}</td></tr>
+			<li><a href="{{.Path}}"><code>{{.Path}}</code></a><span class="num">{{.Count}}</span></li>
 		{{- end}}
-		</tbody>
-	</table>
-	{{else}}
-	<p class="hint">Noch keine Aufrufe gezählt.</p>
-	{{end}}
-</section>
+		</ol>
+		{{else}}<p class="hint">Noch keine Aufrufe gezählt.</p>{{end}}
+		<p class="hint">Gezählt werden nur Aufrufe veröffentlichter Seiten – ohne Cookies, ohne IP-Adressen, ohne Browser-Kennung. Bots und der Admin-Bereich zählen nicht mit. Gespeichert wird nur die Summe je Tag und Seite.</p>
+	</section>
 
-<section aria-labelledby="dash-status">
-	<h2 id="dash-status">Status</h2>
-	<dl class="dash-status">
-		<dt>Version</dt><dd><code>{{.Version}}</code></dd>
-		<dt>Datenbank</dt><dd>{{.DBSize}}</dd>
-		<dt>Letzte Hintergrundaufgabe</dt>
-		<dd>{{with .Job}}<code>{{.Name}}</code> am {{$.Data.JobAt}}{{if .Error}} – <span class="err">fehlgeschlagen</span>{{else}} – erfolgreich{{end}}{{else}}noch keine{{end}}</dd>
-	</dl>
-</section>
+	<div class="split-side">
+		<section class="card" aria-labelledby="dash-tasks">
+			<h2 id="dash-tasks">Zu erledigen</h2>
+			{{if .Tasks}}
+			<ul class="tasks">
+			{{- range .Tasks}}
+				<li>{{if .Link}}<a class="task task-{{.Level}}" href="{{.Link}}">{{else}}<div class="task task-{{.Level}}">{{end}}{{icon .Icon}}<span><strong>{{.Title}}</strong>{{.Text}}</span>{{if .Link}}</a>{{else}}</div>{{end}}</li>
+			{{- end}}
+			</ul>
+			{{else}}<p class="hint">Nichts offen – alles erledigt.</p>{{end}}
+		</section>
+		{{if .Recent}}
+		<section class="card" aria-labelledby="dash-recent">
+			<h2 id="dash-recent">Zuletzt geändert</h2>
+			<ul class="dash-recent">
+			{{- range .Recent}}
+				<li><a href="{{.Link}}"><span>{{.Title}}</span><span class="dash-sub">{{.When}}</span></a></li>
+			{{- end}}
+			</ul>
+		</section>
+		{{end}}
+		<section class="card" aria-labelledby="dash-status">
+			<h2 id="dash-status">Status</h2>
+			<dl class="facts">
+				<dt>Version</dt><dd><code>{{.Version}}</code></dd>
+				<dt>Datenbank</dt><dd>{{.DBSize}}</dd>
+				<dt>Hintergrund</dt>
+				<dd>{{with .Job}}<code>{{.Name}}</code> am {{$.Data.JobAt}}{{if .Error}} – <span class="err">fehlgeschlagen</span>{{else}} – erfolgreich{{end}}{{else}}noch keine{{end}}</dd>
+			</dl>
+		</section>
+	</div>
+</div>
 {{end}}
 <link rel="stylesheet" href="{{asset "dashboard/dashboard.css"}}">
 </div>

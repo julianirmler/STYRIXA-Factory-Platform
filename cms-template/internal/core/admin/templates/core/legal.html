@@ -1,8 +1,8 @@
-{{with .Data}}<p class="notice" role="note"><strong>Hinweis:</strong> {{.Disclaimer}}</p>
+{{with .Data}}<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{.Disclaimer}}</p>
 {{with .Error}}<p class="err" role="alert" id="legal-error">{{.}}</p>{{end}}
-{{with .Saved}}<p class="notice" role="status">{{.}}</p>{{end}}
+{{with .Saved}}<p class="notice notice-ok" role="status">{{.}}</p>{{end}}
 
-<section aria-labelledby="ready-h">
+<section class="card" aria-labelledby="ready-h">
 <h2 id="ready-h">{{if .Shop}}Shop-Bereitschaft{{else}}Pflichtangaben{{end}}</h2>
 {{if .ReadyErr}}<p class="err">Die Prüfung ist gerade nicht möglich.{{if .Shop}} Die Kasse bleibt gesperrt.{{end}}</p>
 {{else if .Issues}}<p>{{if .Shop}}<strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:{{else}}Noch offen:{{end}}</p>
@@ -10,10 +10,10 @@
 {{else}}<p role="status">{{if .Shop}}Alle Pflichtangaben sind vorhanden – die Kasse ist freigegeben.{{else}}Alle Pflichtangaben sind vorhanden.{{end}}</p>{{end}}
 </section>
 
-<section aria-labelledby="betreiber">
+<section class="card" aria-labelledby="betreiber">
 <h2 id="betreiber">Betreiberangaben</h2>
 <p class="hint">Daraus entsteht das <a href="/impressum">Impressum</a> (§ 5 ECG, § 14 UGB, § 63 GewO, § 25 MedienG). Die Angaben stehen auch in geschäftlichen E-Mails des Shops.</p>
-{{if .OwnImprint}}<p class="notice">Unter <code>/impressum</code> ist eine eigene Seite veröffentlicht – sie wird statt des erzeugten Impressums angezeigt. Bitte prüfen, ob sie alle Pflichtangaben enthält, oder sie zurückziehen.</p>{{end}}
+{{if .OwnImprint}}<p class="notice notice-warn">Unter <code>/impressum</code> ist eine eigene Seite veröffentlicht – sie wird statt des erzeugten Impressums angezeigt. Bitte prüfen, ob sie alle Pflichtangaben enthält, oder sie zurückziehen.</p>{{end}}
 {{$f := .ErrorField}}
 <form method="post" action="/admin/rechtliches/betreiber">
 	<input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -80,10 +80,11 @@
 </form>
 </section>
 
-<section aria-labelledby="register">
+<section class="card" aria-labelledby="register">
 <h2 id="register">Pflichtseiten</h2>
 {{if .NoPages}}<p class="hint">Pflichtseiten sind ohne das Content-Modul nicht verfügbar.</p>{{else}}
 <p class="hint">Pflichtseiten sind normale Seiten. Jede veröffentlichte Fassung wird aufbewahrt; Bestellungen merken sich, welche Fassung galt. Vorlagen entstehen als <strong>Entwurf</strong> – bitte prüfen, ergänzen und veröffentlichen.</p>
+<div class="table-box">
 <table>
 <thead><tr><th scope="col">Pflichtseite</th><th scope="col">Seite</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -93,6 +94,7 @@
 <td>{{if not .Assigned}}nicht zugeordnet{{else if .Page.RevisionID}}veröffentlicht{{else}}Entwurf{{end}}</td></tr>
 {{end}}</tbody>
 </table>
+</div>
 
 {{range .Rows}}<details{{if not .Assigned}} open{{end}}>
 <summary>{{.Title}} {{if .Assigned}}ändern{{else}}einrichten{{end}}</summary>

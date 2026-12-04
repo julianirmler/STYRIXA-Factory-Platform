@@ -1,11 +1,11 @@
 {{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
-{{if .Data.Saved}}<p class="notice" role="status">Die Adresse ist gespeichert.</p>{{end}}
-<form method="post" action="/admin/website">
+{{if .Data.Saved}}<p class="notice notice-ok" role="status">Die Adresse ist gespeichert.</p>{{end}}
+<form method="post" action="/admin/website" class="card">
 	<input type="hidden" name="csrf" value="{{.CSRF}}">
 	<label for="site-url">Adresse der Website</label>
 	<input id="site-url" name="url" value="{{.Data.URL}}" maxlength="300" required placeholder="https://example.at" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="site-url-hint">
 	<p class="hint" id="site-url-hint">Gilt für kanonische Adressen, die Sitemap und Links in Mails (z. B. „Passwort vergessen“). Die Domain selbst wird beim Anbieter eingerichtet – eine falsche Adresse macht diese Links unbrauchbar.</p>
-	{{with .Data.Request}}<p class="notice">Diese Seite ist gerade unter <code>{{.}}</code> geöffnet – das weicht von der hinterlegten Adresse ab.</p>{{end}}
-	{{if .Data.HTTP}}<p class="notice">Die hinterlegte Adresse beginnt mit „http://“. Sobald ein Zertifikat eingerichtet ist, bitte auf „https://“ umstellen.</p>{{end}}
+	{{with .Data.Request}}<p class="notice notice-warn">Diese Seite ist gerade unter <code>{{.}}</code> geöffnet – das weicht von der hinterlegten Adresse ab.</p>{{end}}
+	{{if .Data.HTTP}}<p class="notice notice-warn">Die hinterlegte Adresse beginnt mit „http://“. Sobald ein Zertifikat eingerichtet ist, bitte auf „https://“ umstellen.</p>{{end}}
 	<button type="submit">Adresse speichern</button>
 </form>

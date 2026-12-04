@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -454,7 +455,7 @@ func TestFolders(t *testing.T) {
 	}
 	// Brotkrumen und Unterordner
 	body := e.get(fmt.Sprintf("/admin/media?folder=%d", parent)).Body.String()
-	if !strings.Contains(body, ">Produkte</a> / <a") || !strings.Contains(body, `aria-current="page">Rot</a>`) {
+	if !strings.Contains(body, "</svg>Produkte</a>") || !regexp.MustCompile(`aria-current="page">[^<]*<svg[^>]*><path[^>]*></path></svg>Rot</a>`).MatchString(body) {
 		t.Errorf("Brotkrumen fehlen:\n%s", body)
 	}
 	// Nicht leer → 400
@@ -491,13 +492,14 @@ func TestLibraryAndAPI(t *testing.T) {
 	e.ref.refs["/media/"+strings.Split(strings.TrimPrefix(p.URL, "/media/"), "-")[0]+"-"] = []string{"Über uns"}
 
 	body := e.get("/admin/media").Body.String()
-	for _, want := range []string{`data-styrixa-template="media-library"`, `src="` + p.Variants[0].URL + `"`, "Chefin &#34;Anna&#34;", "Team &amp; &lt;Leute&gt;", "1920 × 1280"} {
+	for _, want := range []string{`data-styrixa-template="media-library"`, `src="` + p.Variants[0].URL + `"`, "Chefin &#34;Anna&#34;", "Team &amp; &lt;Leute&gt;", "Porträt &lt;b&gt;Anna&lt;/b&gt;"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Mediathek ohne %q", want)
 		}
 	}
 	detail := e.get(fmt.Sprintf("/admin/media/files/%d", p.ID)).Body.String()
-	for _, want := range []string{"Über uns", "Bild löschen", "noch verwendet", p.Variants[2].URL} {
+	for _, want := range []string{"Über uns", "Bild löschen", "noch verwendet", p.Variants[2].URL, "1920 × 1280",
+		`<aside class="split-side media-detail"`, `aria-current="true"`} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("Detailseite ohne %q:\n%s", want, detail)
 		}

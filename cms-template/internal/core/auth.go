@@ -55,7 +55,7 @@ var authTemplates embed.FS
 
 // authTmpl wird erst bei Bedarf geparst (CGI: nicht bei jeder Anfrage).
 var authTmpl = sync.OnceValue(func() *template.Template {
-	return template.Must(template.ParseFS(authTemplates, "templates/auth.html"))
+	return template.Must(template.New("auth.html").Funcs(standaloneFuncs).ParseFS(authTemplates, "templates/auth.html"))
 })
 
 // Auth stellt Login/Logout/Reset bereit und schützt /admin/*.
@@ -680,7 +680,7 @@ func (a *Auth) render(w http.ResponseWriter, status int, name string, p authPage
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer") // Reset-Token in der URL nicht weitergeben
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", standaloneCSP)
 	w.WriteHeader(status)
 	if err := authTmpl().ExecuteTemplate(w, name, p); err != nil {
 		slog.Error("auth: Template", "err", err)

@@ -198,7 +198,7 @@ func TestRestoreRevision(t *testing.T) {
 
 	// Revisionsliste: Zeit, Autor, Markierungen, Aktionen.
 	b := e.get(fmt.Sprintf("/admin/content/pages/%d", id)).Body.String()
-	for _, want := range []string{"Revisionen", "admin@example.at", "aktueller Entwurf · veröffentlicht",
+	for _, want := range []string{"Versionen", "admin@example.at", "<strong>aktueller Entwurf</strong> · <strong>veröffentlicht</strong>",
 		fmt.Sprintf("/revisions/%d/restore", old.RevisionID), fmt.Sprintf("/preview?rev=%d", old.RevisionID)} {
 		if !strings.Contains(b, want) {
 			t.Errorf("Revisionsliste: fehlt %q", want)

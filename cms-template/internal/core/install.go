@@ -45,7 +45,7 @@ var installTemplates embed.FS
 
 // installTmpl wird erst bei Bedarf geparst (CGI: nicht bei jeder Anfrage).
 var installTmpl = sync.OnceValue(func() *template.Template {
-	return template.Must(template.ParseFS(installTemplates, "templates/install.html"))
+	return template.Must(template.New("install.html").Funcs(standaloneFuncs).ParseFS(installTemplates, "templates/install.html"))
 })
 
 // NewInstallCode erzeugt einen Einmal-Code der Form ABCD-EFGH-IJKL-MNOP
@@ -119,10 +119,11 @@ func (in *Installer) Mount(mux *http.ServeMux) {
 }
 
 // RequireInstalled leitet vor Abschluss der Installation jede Seite außer
-// /healthz und /install auf /install um.
+// /healthz, /install und den Admin-Assets (Stylesheet und Schriften der
+// Einrichtungsseite, ohnehin ohne Login abrufbar) auf /install um.
 func (in *Installer) RequireInstalled(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" || r.URL.Path == "/install" {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/install" || strings.HasPrefix(r.URL.Path, "/admin/static/") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -335,7 +336,7 @@ func (in *Installer) render(w http.ResponseWriter, status int, name string, p in
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", standaloneCSP)
 	w.WriteHeader(status)
 	if err := installTmpl().ExecuteTemplate(w, name, p); err != nil {
 		slog.Error("install: Template", "err", err)

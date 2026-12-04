@@ -4,25 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>STYRIXA Admin</title>
-<style>
-body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f4f5f7;color:#1c1f24}
-main{max-width:26rem;margin:3rem auto;padding:1.5rem 2rem;background:#fff;border-radius:8px;box-shadow:0 1px 3px #0002}
-h1{font-size:1.4rem;margin-top:0}
-label{display:block;margin-top:1rem;font-weight:600}
-input{box-sizing:border-box;width:100%;padding:.5rem;font:inherit;border:1px solid #b8bcc4;border-radius:4px}
-.hint{font-size:.85rem;color:#5a606b;margin:.2rem 0 0}
-.err{color:#b00020;font-size:.9rem;margin:.6rem 0 0}
-button{margin-top:1.5rem;padding:.6rem 1.2rem;font:inherit;font-weight:600;border:0;border-radius:4px;background:#1c4fd8;color:#fff;cursor:pointer}
-@media (prefers-color-scheme:dark){body{background:#15171a;color:#e6e8eb}main{background:#22252a}input{background:#15171a;color:inherit;border-color:#4a4f57}.hint{color:#a0a6b0}.err{color:#ff8a8a}a{color:#8ab4ff}}
-</style>
+<title>Anmeldung · STYRIXA Admin</title>
+<link rel="stylesheet" href="{{style}}">
 </head>
-<body><main>{{end}}
+<body class="stx-auth">
+<div class="stx-auth-brand">
+	<span class="stx-brand"><span class="stx-mark" aria-hidden="true"></span><span class="stx-brand-name">STYRIXA CMS</span></span>
+	<div>
+		<p class="stx-auth-claim">Willkommen zurück.</p>
+		<p>Verwalte Seiten, Bilder und deinen Shop an einem Ort.</p>
+	</div>
+</div>
+<main class="stx-auth-main"><div class="stx-auth-form">{{end}}
 
-{{define "foot"}}</main></body></html>{{end}}
+{{define "foot"}}</div></main></body></html>{{end}}
 
 {{define "login"}}{{template "head"}}
-<h1>Anmelden</h1>
+<p class="stx-steps"><span class="current">1 Anmelden</span> › <span>2 Bestätigen</span></p>
+<div>
+	<h1>Anmelden</h1>
+	<p class="hint">Mit E-Mail und Passwort deines Admin-Kontos.</p>
+</div>
 <form method="post" action="/admin/login" novalidate>
 	<label for="email">E-Mail</label>
 	<input id="email" name="email" type="email" value="{{.Email}}" autocomplete="username" required autofocus>
@@ -31,37 +33,45 @@ button{margin-top:1.5rem;padding:.6rem 1.2rem;font:inherit;font-weight:600;borde
 	{{with .Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 	<button type="submit">Anmelden</button>
 </form>
-<p class="hint"><a href="/admin/passwort-vergessen">Passwort vergessen?</a></p>
+<p class="stx-links"><a href="/admin/passwort-vergessen">Passwort vergessen?</a></p>
 {{template "foot"}}{{end}}
 
 {{define "code"}}{{template "head"}}
-<h1>Bestätigungscode</h1>
+<p class="stx-steps"><span class="done">1 Anmelden ✓</span> › <span class="current">2 Bestätigen</span></p>
+<div>
+	<h1>Bestätigungscode</h1>
+	<p class="hint">Gib den 6-stelligen Code aus deiner Authenticator-App ein.</p>
+</div>
 <form method="post" action="/admin/login/code" novalidate>
-	<label for="code">Code aus der Authenticator-App</label>
-	<input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus>
-	<p class="hint">Kein Zugriff auf die App? Einen der Wiederherstellungscodes eingeben.</p>
+	<label for="code">Bestätigungscode</label>
+	<input id="code" name="code" class="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" spellcheck="false" autocapitalize="off" required autofocus aria-describedby="code-hint">
+	<p class="hint" id="code-hint">Kein Zugriff auf die App? Einen der Wiederherstellungscodes in dasselbe Feld eingeben.</p>
 	{{with .Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 	<button type="submit">Bestätigen</button>
 </form>
-<p class="hint"><a href="/admin/login">Zurück zur Anmeldung</a></p>
+<p class="stx-links"><a href="/admin/login">Zurück zur Anmeldung</a></p>
 {{template "foot"}}{{end}}
 
 {{define "forgot"}}{{template "head"}}
-<h1>Passwort vergessen</h1>
-<p>Wir schicken dir einen Link, mit dem du ein neues Passwort festlegen kannst.</p>
+<div>
+	<h1>Passwort vergessen</h1>
+	<p class="hint">Wir schicken dir einen Link, mit dem du ein neues Passwort festlegen kannst.</p>
+</div>
 <form method="post" action="/admin/passwort-vergessen" novalidate>
 	<label for="email">E-Mail</label>
 	<input id="email" name="email" type="email" value="{{.Email}}" autocomplete="username" required autofocus>
 	{{with .Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 	<button type="submit">Link anfordern</button>
 </form>
-<p class="hint"><a href="/admin/login">Zurück zur Anmeldung</a></p>
+<p class="stx-links"><a href="/admin/login">Zurück zur Anmeldung</a></p>
 {{template "foot"}}{{end}}
 
 {{define "forgot-sent"}}{{template "head"}}
-<h1>Bitte Postfach prüfen</h1>
-<p>Falls es ein Konto mit dieser E-Mail-Adresse gibt, haben wir einen Link geschickt. Er ist 30 Minuten gültig.</p>
-<p class="hint"><a href="/admin/login">Zurück zur Anmeldung</a></p>
+<div>
+	<h1>Bitte Postfach prüfen</h1>
+	<p>Falls es ein Konto mit dieser E-Mail-Adresse gibt, haben wir einen Link geschickt. Er ist 30 Minuten gültig.</p>
+</div>
+<p class="stx-links"><a href="/admin/login">Zurück zur Anmeldung</a></p>
 {{template "foot"}}{{end}}
 
 {{define "reset"}}{{template "head"}}
@@ -69,8 +79,8 @@ button{margin-top:1.5rem;padding:.6rem 1.2rem;font:inherit;font-weight:600;borde
 <form method="post" action="/admin/passwort-neu" novalidate>
 	<input type="hidden" name="token" value="{{.Token}}">
 	<label for="password">Neues Passwort</label>
-	<input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required autofocus>
-	<p class="hint">Mindestens 12 Zeichen.</p>
+	<input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required autofocus aria-describedby="password-hint">
+	<p class="hint" id="password-hint">Mindestens 12 Zeichen. Ein Satz aus mehreren Wörtern ist am sichersten.</p>
 	{{with .Errors.password}}<p class="err">{{.}}</p>{{end}}
 	<label for="password2">Passwort wiederholen</label>
 	<input id="password2" name="password2" type="password" autocomplete="new-password" required>
@@ -80,13 +90,17 @@ button{margin-top:1.5rem;padding:.6rem 1.2rem;font:inherit;font-weight:600;borde
 {{template "foot"}}{{end}}
 
 {{define "reset-invalid"}}{{template "head"}}
-<h1>Link ungültig</h1>
-<p>Der Link ist abgelaufen oder wurde bereits verwendet.</p>
-<p><a href="/admin/passwort-vergessen">Neuen Link anfordern</a></p>
+<div>
+	<h1>Link ungültig</h1>
+	<p>Der Link ist abgelaufen oder wurde bereits verwendet.</p>
+</div>
+<p class="stx-links"><a href="/admin/passwort-vergessen">Neuen Link anfordern</a></p>
 {{template "foot"}}{{end}}
 
 {{define "reset-done"}}{{template "head"}}
-<h1>Passwort geändert</h1>
-<p>Alle bisherigen Anmeldungen wurden beendet.</p>
-<p><a href="/admin/login">Jetzt anmelden</a></p>
+<div>
+	<h1>Passwort geändert</h1>
+	<p>Alle bisherigen Anmeldungen wurden beendet.</p>
+</div>
+<p class="stx-links"><a href="/admin/login">Jetzt anmelden</a></p>
 {{template "foot"}}{{end}}

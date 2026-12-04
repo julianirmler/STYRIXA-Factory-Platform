@@ -146,7 +146,7 @@ Vorhanden – benutzen, nicht neu bauen:
 ## Abnahme Phase 5 (alles muss erfüllt sein)
 
 - [x] 5.1 Betreiberangaben, Impressum, Pflichtseiten vorbefüllt, Bereitschaftsprüfung sperrt die Kasse
-- [ ] D.1 CMS-Admin in neuer Shell, Burger-Menü mobil, „Zu erledigen“, responsiv 360/768/1280
+- [x] D.1 CMS-Admin in neuer Shell, Burger-Menü mobil, „Zu erledigen“, responsiv 360/768/1280
 - [ ] D.2 Factory im neuen Design, KI-Karte nur mit `mod_ai`, responsiv 360/768/1280
 - [ ] 5.2 Produkt-Admin vollständig, Downloads privat
 - [ ] 5.3 Preisangaben, Tiefstpreis, Labels, Hinweise je Produkttyp

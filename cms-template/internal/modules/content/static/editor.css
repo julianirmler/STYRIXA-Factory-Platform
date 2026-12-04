@@ -1,37 +1,85 @@
-/* STYRIXA – Block-Editor (Session 3.2). Ergänzt admin.css; das CSS der
-   vendorten Editor.js-Dateien fügen diese selbst ein (mit CSP-Nonce). */
-.editor { max-width: 48rem; }
-.editor .label { margin: 1rem 0 .25rem; font-weight: 600; }
-.editorjs { padding: 1rem 1rem 1rem 3.5rem; background: var(--panel); border: 1px solid var(--line);
-	border-radius: var(--radius); color: var(--text); }
-.editor-bar { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; }
-.editor-bar button[disabled] { opacity: .6; cursor: progress; }
+/* STYRIXA – Seiten-Editor im Fokusmodus (Sessions 3.2/3.3, D.1). Ergänzt
+   admin.css; das CSS der vendorten Editor.js-Dateien fügen diese selbst ein
+   (mit CSP-Nonce). Mobile First: Seitenspalte unter dem Inhalt. */
+.ed { min-height: 100vh; }
+.ed-top { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+	padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.ed-back { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+	border-radius: var(--r); color: var(--ink); }
+.ed-back:hover { background: var(--soft); color: var(--ink); }
+.ed-crumb { display: flex; flex-direction: column; min-width: 0; flex: 1 1 140px; }
+.ed-crumb-path { font-size: .8125rem; color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-crumb-title { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-save { display: none; font-size: .8125rem; color: var(--muted-2); }
+.ed-save.err { color: var(--danger); }
+.ed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.ed-actions form { margin: 0; }
+.ed-actions form > button { margin-top: 0; }
+.ed-mode { display: inline-flex; gap: 2px; padding: 2px; background: #F1F5F9; border-radius: var(--r); }
+.ed-mode .ed-mode-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0;
+	border-radius: var(--r-sm); background: transparent; color: var(--muted); font-size: .875rem; font-weight: 500; }
+.ed-mode button.ed-mode-btn { min-height: 44px; margin: 0; }
+.ed-mode button.ed-mode-btn:hover { background: rgba(255, 255, 255, .7); color: var(--ink); }
+.ed-mode .ed-mode-btn.current { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
 
-/* Editor.js-Popover und Werkzeugleisten im Dunkelmodus lesbar halten */
-@media (prefers-color-scheme: dark) {
-	.editorjs .ce-popover, .editorjs .ce-inline-toolbar, .editorjs .ce-conversion-toolbar,
-	.editorjs .ce-settings {
-		color: #1c1f24;
-	}
-	.editorjs .ce-toolbar__plus, .editorjs .ce-toolbar__settings-btn { color: var(--text); }
-	.editorjs .ce-toolbar__plus:hover, .editorjs .ce-toolbar__settings-btn:hover { background: var(--line); }
-	.editorjs ::selection { background: #3d5a99; }
-	.editorjs .ce-block--selected .ce-block__content { background: #2d3a57; }
+.ed-wrap { max-width: 1360px; margin: 0 auto; padding: 16px 12px 40px; }
+.ed-paper { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px 16px 24px; }
+.ed-title-label { margin: 0; font-size: .8125rem; color: var(--muted-2); }
+.ed-title { max-width: none; margin: 4px 0 12px; padding: 4px 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0;
+	font-family: var(--font-head); font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
+.ed-title:focus-visible { outline: none; border-bottom-color: var(--accent); }
+.ed-side .card { padding: 18px; }
+.ed-side .card h2 { font-size: .9375rem; }
+.ed-side input, .ed-side select, .ed-side textarea { max-width: none; font-size: .9375rem; }
+.ed-panels { display: flex; flex-direction: column; gap: 16px; }
+.ed-panels:empty { display: none; }
+input.mono { font-family: var(--mono); }
+.ed-revs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: .875rem; }
+.ed-revs li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 0; border-bottom: 1px solid #F1F5F9; }
+.ed-rev-what { flex: 1 1 auto; }
+.ed-rev-when { flex-basis: 100%; order: 3; color: var(--muted-2); font-size: .8125rem; overflow-wrap: anywhere; }
+.ed-rev-actions { display: flex; gap: 12px; align-items: center; }
+.ed-rev-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (min-width: 768px) {
+	.ed-top { padding: 8px 24px; }
+	.ed-save { display: inline; white-space: nowrap; }
+	.ed-wrap { padding: 32px 24px 48px; }
+	.ed-paper { padding: 40px 56px 32px 72px; }
+	.ed-title { font-size: 2.25rem; }
+}
+@media (min-width: 1024px) {
+	.ed-top { flex-wrap: nowrap; }
+	.ed-actions { width: auto; margin-left: auto; flex-wrap: nowrap; }
 }
 
+.editor .label { margin: 1rem 0 .25rem; font-weight: 600; }
+.editorjs { color: var(--ink); font-size: 1rem; line-height: 1.65; }
+.editorjs :where(button) { min-height: 0; padding: 0; background: none; color: inherit; border: 0; font-weight: inherit; }
+.editorjs h1, .editorjs h2, .editorjs h3 { font-family: var(--font-head); }
+.editor-bar button[disabled] { opacity: .6; cursor: progress; }
+/* Mobil: Editor.js zeigt seine Werkzeuge unter dem Block; wenig Einzug. */
+/* Mobile First: volle Breite, ab 768 px die übliche Editor.js-Spaltenbreite. */
+.editorjs .ce-block__content, .editorjs .ce-toolbar__content { max-width: none; }
+@media (min-width: 768px) { .editorjs .ce-block__content, .editorjs .ce-toolbar__content { max-width: 650px; } }
+
 /* Eigene Blöcke */
-.styrixa-block { display: grid; gap: .5rem; padding: .75rem; margin: .5rem 0;
-	border: 1px dashed var(--line); border-radius: var(--radius); }
-.styrixa-block__title { margin: 0; font-size: .8rem; font-weight: 600; text-transform: uppercase;
-	letter-spacing: .04em; color: var(--muted); }
+.styrixa-block { display: grid; gap: .5rem; padding: 10px 14px; margin: .5rem 0;
+	border: 1px solid var(--line); border-radius: var(--r); }
+/* Kurzantwort-Block hervorheben – wie im Entwurf. */
+.styrixa-answer { background: var(--accent-soft); border-color: var(--accent-line); }
+.styrixa-answer .styrixa-block__title { color: var(--accent); }
+.styrixa-block__title { margin: 0; font-size: .75rem; font-weight: 600; text-transform: uppercase;
+	letter-spacing: .06em; color: var(--muted); }
 .styrixa-block .styrixa-input { max-width: none; }
 .styrixa-field { min-height: 2.4rem; outline: none; }
 .styrixa-field:empty::before { content: attr(data-placeholder); color: var(--muted); }
 .styrixa-field--strong { font-weight: 600; }
 .styrixa-faq__list { display: grid; gap: .75rem; }
 .styrixa-faq__item { display: grid; gap: .4rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
-.styrixa-btn { justify-self: start; padding: .3rem .75rem; font-size: .9rem; font-weight: 400;
-	background: none; color: var(--accent); border: 1px solid var(--line); }
+.editorjs .styrixa-btn { justify-self: start; min-height: 44px; padding: 0 14px; font-size: .875rem; font-weight: 500;
+	background: var(--card); color: var(--accent); border: 1px solid var(--line-strong); border-radius: var(--r); }
+.editorjs .styrixa-btn:hover { background: var(--soft); }
 .styrixa-warn { margin: 0; font-size: .85rem; color: var(--danger); }
 .styrixa-warn[hidden], .styrixa-image__preview[hidden] { display: none; }
 [aria-invalid="true"] { border-color: var(--danger); }
@@ -41,5 +89,4 @@
 .editor textarea.code { max-width: none; min-height: 24rem; font: .9rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	tab-size: 2; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 .editor .notice[hidden] { display: none; }
-.revisions .actions { display: flex; gap: .75rem; align-items: baseline; white-space: nowrap; }
-.revisions .actions form { margin: 0; }
+

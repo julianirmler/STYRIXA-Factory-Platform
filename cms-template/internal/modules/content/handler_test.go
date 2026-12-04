@@ -364,7 +364,7 @@ func TestAdminPages(t *testing.T) {
 	e.create("Webdesign <b>", parent)
 	w := e.get("/admin/content")
 	b := w.Body.String()
-	for _, want := range []string{`data-styrixa-template="content-list"`, "<code>/leistungen/webdesign-b</code>", "Webdesign &lt;b&gt;", "– ", "Entwurf", `<option value="1">/leistungen</option>`} {
+	for _, want := range []string{`data-styrixa-template="content-list"`, `<code class="muted">/leistungen/webdesign-b</code>`, "Webdesign &lt;b&gt;", `<td class="indent-1"><span class="tree-mark" aria-hidden="true">└</span>`, "Entwurf", `<option value="1">/leistungen</option>`} {
 		if w.Code != 200 || !strings.Contains(b, want) {
 			t.Errorf("Liste: fehlt %q (%d)", want, w.Code)
 		}
@@ -379,7 +379,7 @@ func TestAdminPages(t *testing.T) {
 		}
 	}
 	e.asEditor()
-	if w := e.get("/admin/content"); w.Code != 200 || !strings.Contains(w.Body.String(), `<a href="/admin/content" aria-current="page">Seiten</a>`) {
+	if w := e.get("/admin/content"); w.Code != 200 || !strings.Contains(w.Body.String(), `<a href="/admin/content" aria-current="page">`) {
 		t.Errorf("Editor sieht „Seiten“ nicht: %d", w.Code)
 	}
 }

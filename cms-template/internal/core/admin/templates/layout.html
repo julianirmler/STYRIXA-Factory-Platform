@@ -8,28 +8,58 @@
 <title>{{.Title}} · {{.SiteTitle}}</title>
 <link rel="stylesheet" href="{{asset "admin.css"}}">
 <script src="{{asset "htmx-2.0.11.min.js"}}" defer></script>
+{{- if not .Focus}}
+<script src="{{asset "admin-menu.js"}}" defer></script>
+{{- end}}
 </head>
 <body hx-headers='{"X-CSRF-Token": "{{.CSRF}}"}'>
-<header class="top">
-	<a class="site" href="/admin">{{.SiteTitle}}</a>
-	<span class="who">{{.Email}}</span>
-	<form method="post" action="/admin/logout">
-		<input type="hidden" name="csrf" value="{{.CSRF}}">
-		<button type="submit" class="link">Abmelden</button>
-	</form>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+{{- if .Focus}}
+<main id="main" class="stx-focus">
+{{template "content" .}}
+</main>
+{{- else}}
+<div class="stx-app">
+<header class="stx-top">
+	<button type="button" class="stx-burger" data-stx-burger hidden aria-expanded="false" aria-controls="stx-drawer" aria-label="Menü öffnen">{{icon "menu"}}</button>
+	<details class="stx-menu" data-stx-menu>
+		<summary class="stx-burger" aria-label="Menü">{{icon "menu"}}</summary>
+		<nav id="stx-drawer" class="stx-drawer" aria-label="Hauptnavigation mobil">
+			{{template "stx-nav" .}}
+			<div class="stx-drawer-foot">
+				{{template "stx-user" .}}
+				{{template "stx-logout" .}}
+			</div>
+		</nav>
+	</details>
+	<a class="stx-brand" href="/admin"><span class="stx-mark" aria-hidden="true"></span><span class="stx-brand-name">{{.SiteTitle}}</span></a>
+	<a class="stx-top-icon" href="/" target="_blank" rel="noopener" aria-label="Website ansehen (neuer Tab)">{{icon "external"}}</a>
+	{{with .Initials}}<span class="stx-avatar" aria-hidden="true">{{.}}</span>{{end}}
 </header>
-<div class="shell">
-<nav class="side" aria-label="Admin-Navigation">
-	<ul>
-	{{- range .Nav}}
-		<li><a href="{{.Path}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a></li>
-	{{- end}}
-	</ul>
+<nav class="stx-side" aria-label="Hauptnavigation">
+	<a class="stx-brand" href="/admin"><span class="stx-mark" aria-hidden="true"></span><span class="stx-brand-text"><span class="stx-brand-name">{{.SiteTitle}}</span><span class="stx-brand-sub">STYRIXA CMS</span></span></a>
+	{{template "stx-nav" .}}
+	<div class="stx-side-foot">
+		<a class="stx-site-link" href="/" target="_blank" rel="noopener">{{icon "external"}}Website ansehen</a>
+		{{template "stx-user" .}}
+		{{template "stx-logout" .}}
+	</div>
 </nav>
-<main>
-<h1>{{.Title}}</h1>
+<main id="main" class="stx-main">
+{{block "pagehead" .}}<div class="page-head"><h1>{{.Title}}</h1></div>{{end}}
 {{template "content" .}}
 </main>
 </div>
+{{- end}}
 </body>
 </html>
+{{define "stx-nav"}}<ul class="stx-nav">
+{{- range .Nav}}
+	<li><a href="{{.Path}}"{{if .Active}} aria-current="page"{{end}}>{{icon .Icon}}<span class="stx-nav-label">{{.Label}}</span>{{with .Badge}}<span class="stx-nav-badge">{{.}}</span>{{end}}</a></li>
+{{- end}}
+</ul>{{end}}
+{{define "stx-user"}}<div class="stx-user">{{with .Initials}}<span class="stx-avatar" aria-hidden="true">{{.}}</span>{{end}}<span class="stx-user-text"><span class="stx-user-mail">{{.Email}}</span><span class="stx-user-role">{{.RoleLabel}}{{if .TwoFA}} · 2FA aktiv{{end}}</span></span></div>{{end}}
+{{define "stx-logout"}}<form method="post" action="/admin/logout" class="stx-logout">
+	<input type="hidden" name="csrf" value="{{.CSRF}}">
+	<button type="submit" class="btn btn-dark">Abmelden</button>
+</form>{{end}}

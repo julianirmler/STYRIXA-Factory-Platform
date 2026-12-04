@@ -1,7 +1,7 @@
 <div data-styrixa-template="themes-home" class="themes">
 {{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 
-<section aria-labelledby="themes-active-h">
+<section class="card" aria-labelledby="themes-active-h">
 	<h2 id="themes-active-h">Aktives Design</h2>
 	<p>{{with .Data.Active}}Hochgeladenes Theme <strong>{{.}}</strong>.{{else}}Eingebaute <strong>Design-Vorlage</strong> (Einstellungen unter <a href="/admin/design">Design</a>).{{end}}</p>
 	{{if .Data.CanRoll}}
@@ -19,7 +19,7 @@
 	<p class="hint">Farben und Schriften des aktiven Themes lassen sich unter <a href="/admin/design">Design</a> anpassen, ohne das Theme zu ändern – je Theme getrennt.</p>
 </section>
 
-<section aria-labelledby="themes-list-h">
+<section class="card" aria-labelledby="themes-list-h">
 	<h2 id="themes-list-h">Installierte Themes</h2>
 	{{if .Data.Themes}}
 	<ul class="themes-list">
@@ -53,7 +53,7 @@
 	{{end}}
 </section>
 
-<section aria-labelledby="themes-upload-h">
+<section class="card" aria-labelledby="themes-upload-h">
 	<h2 id="themes-upload-h">Theme hochladen</h2>
 	<form data-themes-upload="/admin/themes/upload" enctype="multipart/form-data">
 		<label for="themes-file">ZIP-Datei (Theme-Spezifikation v1, höchstens 20 MB)</label>

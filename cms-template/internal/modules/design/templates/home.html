@@ -1,7 +1,7 @@
 <div data-styrixa-template="design-home" class="design">
 {{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 
-<section aria-labelledby="design-tmpl-h">
+<section class="card" aria-labelledby="design-tmpl-h">
 	<h2 id="design-tmpl-h">Vorlage</h2>
 	{{with .Data.Theme}}<p class="hint" role="note">Das hochgeladene Theme <strong>{{.}}</strong> ist aktiv – die Vorlage gilt erst wieder ohne Theme (siehe <a href="/admin/themes">Themes</a>).</p>{{end}}
 	<form method="post" action="/admin/design/template">
@@ -16,7 +16,7 @@
 	</form>
 </section>
 
-<section aria-labelledby="design-tokens-h">
+<section class="card" aria-labelledby="design-tokens-h">
 	<h2 id="design-tokens-h">Farben und Schriften</h2>
 	<p class="hint">Erscheinen als CSS-Variablen (<code>--stx-…</code>) auf jeder Seite – auch hochgeladene Themes verwenden sie. Text auf Flächen muss mindestens 4,5 : 1 Kontrast haben (WCAG AA), sonst wird nicht gespeichert.</p>
 	{{with .Data.Theme}}<p class="hint" role="note">Diese Werte gelten für das Theme <strong>{{.}}</strong>; jedes Theme behält seine eigenen. Ohne eigene Werte gelten die des Themes.</p>{{end}}
@@ -51,10 +51,11 @@
 	{{end}}
 </section>
 
-<section aria-labelledby="design-fonts-h">
+<section class="card" aria-labelledby="design-fonts-h">
 	<h2 id="design-fonts-h">Schriften hochladen</h2>
 	<p class="hint">Schriften werden nur von dieser Website geladen – keine Verbindung zu Google Fonts oder anderen Anbietern (DSGVO). Erlaubt sind WOFF2-Dateien bis 1 MB; bitte die Lizenz beachten (z. B. SIL Open Font License).</p>
 	{{if .Data.Fonts}}
+	<div class="table-box">
 	<table>
 		<thead><tr><th scope="col">Name</th><th scope="col">Stärke</th><th scope="col">Stil</th><th scope="col">Größe</th><th scope="col"><span class="visually-hidden">Aktion</span></th></tr></thead>
 		<tbody>
@@ -64,6 +65,7 @@
 		{{end}}
 		</tbody>
 	</table>
+</div>
 	{{else}}<p class="hint">Noch keine Schriften hochgeladen.</p>{{end}}
 	<form data-design-upload="/admin/design/fonts" enctype="multipart/form-data">
 		<label for="f-file">WOFF2-Datei</label>
@@ -79,7 +81,7 @@
 	</form>
 </section>
 
-<section aria-labelledby="design-logo-h">
+<section class="card" aria-labelledby="design-logo-h">
 	<h2 id="design-logo-h">Logo</h2>
 	{{if .Data.LogoURL}}
 	<p class="design-logo"><img src="{{.Data.LogoURL}}" width="{{.Data.Logo.Width}}" height="{{.Data.Logo.Height}}" alt="Aktuelles Logo"></p>
@@ -95,7 +97,7 @@
 	</form>
 </section>
 
-<section aria-labelledby="design-legal-h">
+<section class="card" aria-labelledby="design-legal-h">
 	<h2 id="design-legal-h">Rechtslinks im Footer</h2>
 	<form method="post" action="/admin/design/legal">
 		<input type="hidden" name="csrf" value="{{.CSRF}}">

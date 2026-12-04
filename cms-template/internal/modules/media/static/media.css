@@ -1,25 +1,36 @@
-/* STYRIXA – Mediathek und Bildwähler (Session 4.1). Ergänzt admin.css. */
-.media section { margin-top: 1.5rem; }
-.media h2, .media-picker h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
-.media-trail { margin: .5rem 0; }
-.media-trail a[aria-current="page"] { font-weight: 600; color: inherit; text-decoration: none; }
-.media-upload { display: grid; gap: .4rem; max-width: 36rem; padding: 1rem;
-	border: 1px dashed var(--line); border-radius: var(--radius); }
-.media-upload button { justify-self: start; }
-.media-inline, .media-search { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin: .75rem 0; }
-.media-inline input, .media-search input { max-width: 20rem; }
-label.check { display: flex; align-items: center; gap: .4rem; font-weight: 400; }
-.media-folders { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; padding: 0; margin: .5rem 0; }
-.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem;
-	list-style: none; padding: 0; margin: .5rem 0; }
-.media-grid li { display: grid; gap: .25rem; min-width: 0; }
-.media-grid a, .media-pick { display: grid; gap: .25rem; color: inherit; text-decoration: none; }
-.media-grid img { width: 100%; height: 8rem; object-fit: cover; border-radius: var(--radius);
-	background: var(--line); }
-.media-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
-.media-preview img { max-width: 100%; height: auto; max-height: 24rem; border-radius: var(--radius); }
-.media-urls { list-style: none; padding: 0; }
-button.danger { color: var(--danger); }
+/* STYRIXA – Mediathek und Bildwähler (Sessions 4.1, D.1). Ergänzt admin.css. */
+.media { display: flex; flex-direction: column; gap: 20px; }
+.media h2, .media-picker h2 { font-size: 1.0625rem; margin: 0 0 .5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+	background: var(--card); border: 1px solid var(--line); color: var(--text-2); font-size: .875rem; text-decoration: none; }
+.chips a:hover { border-color: var(--line-strong); color: var(--ink); }
+.chips a[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+.chips .icon { width: 14px; height: 14px; }
+
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 16px;
+	list-style: none; padding: 0; margin: 0; }
+.media-grid li { min-width: 0; }
+.media-tile { display: flex; flex-direction: column; overflow: hidden; height: 100%; border: 1px solid var(--line);
+	border-radius: var(--r-md); background: var(--card); color: inherit; text-decoration: none; }
+.media-tile:hover { border-color: var(--line-strong); color: inherit; }
+.media-tile[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.media-tile img { display: block; width: 100%; height: 128px; object-fit: cover; background: var(--line); }
+.media-tile-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; min-width: 0; }
+.media-name, .media-alt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-name { font-size: .8125rem; font-weight: 500; color: var(--ink); }
+.media-alt { font-size: .75rem; color: var(--muted-2); }
+
+/* Mobil steht das gewählte Bild über dem Raster, ab 1024 px daneben. */
+.media-detail { order: -1; }
+@media (min-width: 1024px) { .media-detail { order: 0; position: sticky; top: 24px; } }
+.media-detail input, .media-detail select, .media-detail textarea { max-width: none; }
+.media-preview { display: block; width: 100%; max-height: 220px; height: auto; object-fit: contain; border-radius: 12px; background: var(--soft); }
+.label-note { font-weight: 400; color: var(--muted-2); }
+.media-urls ul { list-style: none; margin: 0; padding: 0; font-size: .8125rem; }
+
+.media-upload input[type="file"], .media-upload input { max-width: none; }
+.media-tools .card form + details { margin-top: 12px; }
 
 /* Bildwähler-Dialog */
 .media-picker { width: min(56rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); padding: 1rem 1.25rem;
