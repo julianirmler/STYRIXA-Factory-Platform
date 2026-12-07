@@ -36,7 +36,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | R-PRE-1 | Bruttopreise „inkl. USt.“, Versandkosten-Hinweis mit Link | Produkt-, Katalog-, Warenkorbseite |
 | R-PRE-2 | Grundpreis (Preis je Mengeneinheit) wo vorgeschrieben | Produktfelder Inhalt/Einheit (vorhanden), Anzeige |
 | R-PRE-3 | Preisermäßigung mit niedrigstem Preis der letzten **30 Tage** (§ 9a PrAG) | Preisverlauf (vorhanden), Anzeige neben Streichpreis |
-| R-PRE-4 | Kleinunternehmerregelung: keine USt ausweisen, Hinweis auf Steuerbefreiung | Setting; Preis- und Rechnungstexte passen sich an |
+| R-PRE-4 | Kleinunternehmerregelung: keine USt ausweisen, Hinweis auf Steuerbefreiung | Setting; Preis- und Rechnungstexte passen sich an · Wortlaut (Konstante): „Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.“ |
 | R-PRE-5 | keine Zuschläge für Zahlungsmittel über den Kosten (ZaDiG 2018) | Shop bietet **keine** Zahlungsgebühren an |
 | R-PRE-6 | Bewertungen: Angabe, ob echte Käufer sichergestellt sind (UWG) | v1 ohne Bewertungsfunktion; bei späterem Ausbau Pflicht |
 
