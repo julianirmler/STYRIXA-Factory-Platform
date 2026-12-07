@@ -76,8 +76,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("GET /admin/shop/settings", m.adminTodo("Einstellungen"))
 
 	// Öffentlich
-	mux.HandleFunc("GET /shop", todo("Katalog"))
-	mux.HandleFunc("GET /shop/produkt/{slug}", todo("Produktseite + JSON-LD"))
+	m.mountStorefront(mux) // Katalog, Kategorien, Produkte, Gewährleistung, Garantielabel (5.3)
 	mux.HandleFunc("POST /shop/warenkorb", todo("Warenkorb"))
 	mux.HandleFunc("POST /shop/kasse", m.checkout)            // gesperrt, solange die Bereitschaftsprüfung nicht grün ist
 	mux.HandleFunc("GET /vertrag-widerrufen", m.withdrawPage) // Link „Vertrag widerrufen“ (Formular ab 5.7)

@@ -601,3 +601,13 @@ func newNonce() string {
 func adminCSPWithStyleNonce(nonce string) string {
 	return adminCSP + "; style-src 'self' 'nonce-" + nonce + "'; img-src 'self' data:"
 }
+
+// FontInterFile ist die vendorte Inter-Schrift (variabel, latin, OFL; siehe
+// admin/VENDOR.md).
+const FontInterFile = "inter-latin-wght-5.3.0.woff2"
+
+// FontInter liefert die vendorte Inter-Schrift (woff2) – für Grafiken, die
+// ihre Schrift eingebettet brauchen (EU-Garantielabel als SVG, Session 5.3).
+func FontInter() ([]byte, error) {
+	return fs.ReadFile(adminFS, "admin/static/"+FontInterFile)
+}

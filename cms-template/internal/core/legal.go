@@ -30,6 +30,12 @@ const (
 	TextImprint  = "Impressum"
 	TextWithdraw = "Vertrag widerrufen" // § 13a Abs. 2 FAGG
 
+	// Gesetzlicher Gewährleistungshinweis der EU (DVO (EU) 2025/1960, R-LBL-1):
+	// zentral im Footer jeder Seite, wenn ein Shop im Binary ist. Die Seite
+	// liefert das Shop-Modul.
+	PathGuarantee = "/shop/gewaehrleistung"
+	TextGuarantee = "Ihre gesetzlichen Gewährleistungsrechte"
+
 	// LegalDisclaimer steht auf jeder Steuer- und Rechtsseite im Admin (R-SYS-3).
 	LegalDisclaimer = "Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung."
 

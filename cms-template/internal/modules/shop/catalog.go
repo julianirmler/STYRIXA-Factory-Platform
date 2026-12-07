@@ -188,6 +188,9 @@ func (p *Product) validate() error {
 		if !slugRE.MatchString(p.Slug) {
 			return badf("Die Adresse darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten (z. B. „rotwein-reserve“).")
 		}
+		if reservedProductSlug(p.Slug) {
+			return badf("Die Adresse „%s“ ist für den Shop reserviert – bitte eine andere wählen.", p.Slug)
+		}
 	}
 
 	// Lieferzeit (R-LIE-1): nur für Waren, ohne Vereinbarung höchstens 30 Tage.

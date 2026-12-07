@@ -1,0 +1,15 @@
+{{/* Rückfall-Template Produktseite (Session 5.3). Themes liefern
+     shop/product.html; Preise über {{template "stx:price" .Product}}, Hinweise
+     und Labels über {{template "stx:product" .Product}} (Pflicht-Hooks). */}}
+<article class="stx-shop stx-product{{if .Product.Images}} stx-product-has-media{{end}}">
+{{with .Product.Images}}<div class="stx-product-media">{{range .}}<img src="{{.URL}}" alt="{{.Alt}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}}>{{end}}</div>{{end}}
+<div class="stx-product-main">
+<h1>{{.Product.Title}}</h1>
+{{with .Product.Brand}}<p class="stx-product-brand">{{.}}</p>{{end}}
+{{with .Product.Summary}}<p class="stx-product-summary">{{.}}</p>{{end}}
+{{template "stx:price" .Product}}
+{{template "stx:product" .Product}}
+</div>
+{{with .Product.Body}}<div class="stx-product-body">{{.}}</div>{{end}}
+<p class="stx-shop-back"><a href="/shop">Zurück zum Shop</a></p>
+</article>

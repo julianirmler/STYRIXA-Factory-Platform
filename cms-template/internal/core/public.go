@@ -77,11 +77,20 @@ type PublicView struct {
 
 	// Ab Session 5.1: Ziele der Pflicht-Links im Hook stx:foot (setzt der Kern).
 	LegalHook LegalHook
+
+	// Ab Session 5.3: Shop-Seiten (shop/catalog.html, shop/product.html). Die
+	// Typen gehören dem Shop-Modul; Themes nutzen die dokumentierten Felder und
+	// geben Preise und Pflichtangaben über die Hooks stx:price und stx:product aus.
+	Product    any // Produktseite: ein Produkt
+	Products   any // Katalog: Liste der Produkte
+	Category   any // Katalog: gewählte Kategorie (nil = alle)
+	Categories any // Katalog: Kategorien für die Navigation
 }
 
 // LegalHook sind die Pflicht-Links, die stx:foot immer ausgibt.
 type LegalHook struct {
-	Withdraw string // Online-Widerrufsfunktion; leer ohne Shop (das Impressum steht immer da)
+	Withdraw  string // Online-Widerrufsfunktion; leer ohne Shop (das Impressum steht immer da)
+	Guarantee string // EU-Gewährleistungshinweis (R-LBL-1); leer ohne Shop
 }
 
 // PublicPage ist die Antwort einer PageSource.
@@ -251,6 +260,12 @@ type tmplSource struct {
 	home     bool              // Theme bringt home.html: auch für die Content-Startseite
 	asset    func(string) (string, error)
 	sets     map[string]*tmplSet
+
+	// Weitere Seiten des hochgeladenen Themes (shop/…, ab 5.3) und ihre
+	// geparsten Fassungen je Region (siehe modulePage).
+	others  map[string]string
+	modMu   sync.Mutex
+	modPage map[string]*template.Template
 }
 
 func newTmplSource(asset func(string) (string, error)) *tmplSource {
@@ -470,11 +485,57 @@ func (p *Public) serveImprint(w http.ResponseWriter, r *http.Request) bool {
 // (Theme), z. B. die gesperrte Kasse (Session 5.1). v wie bei PageSource.
 type PublicRenderer interface {
 	Page(w http.ResponseWriter, r *http.Request, status int, v PublicView)
+	// Template rendert name (z. B. „shop/product.html“) aus dem aktiven
+	// hochgeladenen Theme, sonst fallback (Quelltext des Moduls) – beides als
+	// „content“ im Layout. Scheitert das Theme-Template, gilt fallback.
+	// Erfolgreiche GET-Seiten mit Status 200 zählen als Aufruf.
+	Template(w http.ResponseWriter, r *http.Request, status int, name, fallback string, v PublicView)
+	// Error antwortet mit der 404- bzw. 500-Seite des Themes.
+	Error(w http.ResponseWriter, r *http.Request, status int)
 }
 
 // Page implementiert PublicRenderer.
 func (p *Public) Page(w http.ResponseWriter, r *http.Request, status int, v PublicView) {
 	p.render(w, r, status, PublicContent, v)
+}
+
+// Template implementiert PublicRenderer.
+func (p *Public) Template(w http.ResponseWriter, r *http.Request, status int, name, fallback string, v PublicView) {
+	cacheControl := "no-cache"
+	if status >= 500 {
+		cacheControl = "no-store"
+	}
+	if p.renderCache(w, r, status, name, fallback, v, cacheControl) && status == http.StatusOK {
+		p.countHit(r)
+	}
+}
+
+// modulePage liefert die Modul-Seite name: aus dem Theme (theme = true) oder
+// aus fallback. Je Region, Name und Herkunft einmal pro Prozess geparst.
+func (s *tmplSource) modulePage(region, name, fallback string, fromTheme bool) (*template.Template, error) {
+	src, origin := fallback, "fallback/"+name
+	if fromTheme {
+		src, origin = s.others[name], name
+	}
+	key := region + "\x00" + origin
+	s.modMu.Lock()
+	defer s.modMu.Unlock()
+	if t, ok := s.modPage[key]; ok {
+		return t, nil
+	}
+	layout, err := s.parseLayout(region)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.withContent(layout, src, origin)
+	if err != nil {
+		return nil, err
+	}
+	if s.modPage == nil {
+		s.modPage = map[string]*template.Template{}
+	}
+	s.modPage[key] = t
+	return t, nil
 }
 
 // PublicPreviewer rendert eine Seite im öffentlichen Layout als Vorschau
@@ -496,7 +557,7 @@ func (p *Public) Preview(w http.ResponseWriter, r *http.Request, v PublicView) {
 	h.Set("X-Robots-Tag", "noindex, nofollow")
 	h.Set("Content-Security-Policy", previewCSP)
 	v.NoIndex = true
-	p.renderCache(w, r, http.StatusOK, PublicContent, v, "no-store")
+	p.renderCache(w, r, http.StatusOK, PublicContent, "", v, "no-store")
 }
 
 // render ergänzt v um Sprache, Seitentitel und Status und rendert name.
@@ -506,10 +567,12 @@ func (p *Public) render(w http.ResponseWriter, r *http.Request, status int, name
 	if status >= 500 {
 		cacheControl = "no-store"
 	}
-	return p.renderCache(w, r, status, name, v, cacheControl)
+	return p.renderCache(w, r, status, name, "", v, cacheControl)
 }
 
-func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int, name string, v PublicView, cacheControl string) bool {
+// renderCache rendert name; mit fallback ≠ "" ist name eine Modul-Seite
+// (siehe Template).
+func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int, name, fallback string, v PublicView, cacheControl string) bool {
 	ctx := r.Context()
 	v.Lang, v.Status = Regions[0], status
 	if p.settings != nil {
@@ -549,7 +612,13 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 		name = PublicHome
 	}
 	var buf bytes.Buffer // erst komplett rendern: bei Fehlern eine saubere 500
-	if err := pages[name].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
+	if fallback != "" {
+		if err := p.execModule(&buf, src, name, fallback, v); err != nil {
+			slog.Error("public: Template", "template", name, "err", err)
+			p.fail(w, r)
+			return false
+		}
+	} else if err := pages[name].ExecuteTemplate(&buf, PublicLayout, v); err != nil {
 		slog.Error("public: Template", "template", name, "err", err)
 		p.fail(w, r)
 		return false
@@ -559,6 +628,27 @@ func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int,
 	}
 	writeHTML(w, r, status, cacheControl, buf.Bytes())
 	return true
+}
+
+// execModule rendert eine Modul-Seite: zuerst das Template des Themes, bei
+// Fehlern (Parsen oder Ausführen, z. B. falsche Felder) das des Moduls.
+func (p *Public) execModule(buf *bytes.Buffer, src *tmplSource, name, fallback string, v PublicView) error {
+	if _, ok := src.others[name]; ok {
+		t, err := src.modulePage(v.Lang, name, fallback, true)
+		if err == nil {
+			err = t.ExecuteTemplate(buf, PublicLayout, v)
+		}
+		if err == nil {
+			return nil
+		}
+		slog.Error("public: Theme-Template, nehme Standard", "template", name, "err", err)
+		buf.Reset()
+	}
+	t, err := src.modulePage(v.Lang, name, fallback, false)
+	if err != nil {
+		return err
+	}
+	return t.ExecuteTemplate(buf, PublicLayout, v)
 }
 
 // fail rendert die 500-Seite ohne Settings. Scheitert auch sie (Theme-Fehler),

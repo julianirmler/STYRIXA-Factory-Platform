@@ -1,0 +1,34 @@
+/* STYRIXA – Shop, öffentliche Grundgestaltung (Session 5.3). Mobile First;
+   Farben und Abstände aus den Theme-Tokens (--stx-…) mit Rückfallwerten. */
+.stx-shop { --shop-gap: var(--stx-space, 1rem); --shop-line: var(--stx-color-border, #d9d9d9); --shop-muted: var(--stx-color-muted, #555); }
+.stx-shop-cats ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 var(--shop-gap); padding: 0; list-style: none; }
+.stx-shop-cats a { display: inline-block; min-height: 44px; padding: .65rem .9rem; border: 1px solid var(--shop-line); border-radius: var(--stx-radius, 6px); text-decoration: none; }
+.stx-shop-cats a[aria-current] { font-weight: 700; border-color: currentColor; }
+.stx-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--shop-gap); margin: 0; padding: 0; list-style: none; }
+.stx-product-card { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.stx-product-link { display: block; color: inherit; text-decoration: none; }
+.stx-product-link h2 { margin: .5rem 0 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.stx-product-card img, .stx-product-media img { display: block; width: 100%; height: auto; border-radius: var(--stx-radius, 6px); }
+.stx-product-summary { margin: 0; color: var(--shop-muted); }
+.stx-price { display: flex; flex-direction: column; gap: .15rem; margin: .5rem 0; }
+.stx-price-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
+.stx-price-amount { font-size: 1.25rem; font-weight: 700; }
+.stx-price-compare, .stx-price-lowest, .stx-price-base, .stx-price-note, .stx-price-stock { font-size: .875rem; color: var(--shop-muted, #555); }
+.stx-price-lowest, .stx-price-base, .stx-price-note, .stx-price-stock { display: block; }
+.stx-price-variants { margin: 0 0 .25rem; padding: 0; list-style: none; }
+.stx-price-variants li { padding: .5rem 0; border-bottom: 1px solid var(--shop-line, #d9d9d9); }
+.stx-price-variant { display: block; font-weight: 600; }
+.stx-product { display: grid; gap: var(--shop-gap); }
+.stx-product-media { display: grid; gap: .5rem; }
+.stx-product-notes { margin: .5rem 0; padding-left: 1.25rem; }
+.stx-product-notes li { margin: .25rem 0; }
+.stx-garan { margin: .75rem 0; }
+.stx-garan summary { display: inline-block; min-height: 44px; cursor: pointer; list-style: none; }
+.stx-garan summary::-webkit-details-marker { display: none; }
+.stx-garan details[open] img + img, .stx-garan details img + img { margin-top: .5rem; }
+.stx-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: var(--shop-gap) 0; }
+.stx-pagination a, .stx-shop-back a { display: inline-block; min-height: 44px; padding: .65rem 0; }
+@media (min-width: 768px) {
+	.stx-product-has-media { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+	.stx-product-body, .stx-shop-back { grid-column: 1 / -1; }
+}

@@ -20,12 +20,12 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-INF-1 | wesentliche Merkmale, Identität, Anschrift, **Telefon und E-Mail** | Produktseite + Pflichtseiten + Impressum |
+| R-INF-1 | wesentliche Merkmale, Identität, Anschrift, **Telefon und E-Mail** | Produktseite + Pflichtseiten + Impressum · ✅ 5.3: Produktseite mit Titel, Marke, Kurztext, Beschreibung, Varianten, Bildern; Identität/Kontakt über Impressum-Link im Pflicht-Hook (`TestR_INF_1_ProductCharacteristics`) |
 | R-INF-2 | Gesamtpreis inkl. Steuern und aller Nebenkosten | Preisanzeige (R-PRE), Versandkosten vor dem Checkout |
 | R-INF-3 | Zahlungs-, Liefer- und Leistungsbedingungen, **Lieferfrist** | Seite „Versand & Zahlung“, Lieferzeit je Produkt |
 | R-INF-4 | Widerrufsbedingungen, Frist, Verfahren, **Muster-Widerrufsformular**, Hinweis auf Bestehen und Platzierung der **Online-Widerrufsfunktion** (§ 13a) | vorbefüllte Seite „Widerrufsbelehrung“ inkl. Formular, Textbaustein zum Widerrufsbutton · ✅ 5.1: `TestR_INF_4_WithdrawalTemplate` (Wortlaut FAGG Anhang I, Fassung BGBl. I Nr. 59/2026) |
-| R-INF-5 | ggf. Rücksendekosten; Hinweis, wenn Ware nicht per Post rücksendbar ist (Höhe angeben) | Setting „Rücksendekosten trägt“; Produktfeld „Speditionsware“ mit Kostenangabe · 5.2: Produktfeld mit Pflicht-Kostenangabe (`TestR_INF_5_FreightNeedsReturnCost`); Ausgabe auf der Produktseite mit 5.3 |
-| R-INF-6 | ggf. Hinweis auf Verlust des Widerrufsrechts (Downloads, Dienstleistungen, ausgenommene Waren) | Produkttyp-abhängiger Hinweis · 5.2: Produktfeld „Ausschluss des Widerrufsrechts“ nach § 18 FAGG je Produkttyp (`TestProductValidate`); Hinweis auf der Produktseite mit 5.3; ob ein Ausschlussgrund zutrifft, ist **Betreiberpflicht** |
+| R-INF-5 | ggf. Rücksendekosten; Hinweis, wenn Ware nicht per Post rücksendbar ist (Höhe angeben) | Setting „Rücksendekosten trägt“; Produktfeld „Speditionsware“ mit Kostenangabe · 5.2: Produktfeld mit Pflicht-Kostenangabe (`TestR_INF_5_FreightNeedsReturnCost`); Ausgabe auf der Produktseite mit 5.3 · ✅ 5.3: Hinweis „Speditionsware … Kosten der Rücksendung betragen höchstens …“ mit Link auf die Widerrufsbelehrung (`TestR_INF_5_FreightNotice`) |
+| R-INF-6 | ggf. Hinweis auf Verlust des Widerrufsrechts (Downloads, Dienstleistungen, ausgenommene Waren) | Produkttyp-abhängiger Hinweis · 5.2: Produktfeld „Ausschluss des Widerrufsrechts“ nach § 18 FAGG je Produkttyp (`TestProductValidate`); Hinweis auf der Produktseite mit 5.3; ob ein Ausschlussgrund zutrifft, ist **Betreiberpflicht** · ✅ 5.3: Hinweise je Produkttyp und Ausschlussgrund (Download Z 11, Dienstleistung Z 1/§ 16, § 18-Gründe; `TestR_INF_6_WithdrawalNotes`) |
 | R-INF-7 | Gewährleistung/Garantien mit **EU-Gewährleistungslabel** (seit 27.09.2026, DVO (EU) 2025/1960; § 4 Abs 1 Z 12, 12a FAGG) | siehe R-LBL |
 | R-INF-8 | AGB vor der Bestellung abrufbar und akzeptiert | Pflichtseite „AGB“ (Inhalt vom Betreiber), Checkbox im Checkout |
 
@@ -33,10 +33,10 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-PRE-1 | Bruttopreise „inkl. USt.“, Versandkosten-Hinweis mit Link | Produkt-, Katalog-, Warenkorbseite |
-| R-PRE-2 | Grundpreis (Preis je Mengeneinheit) wo vorgeschrieben | Produktfelder Inhalt/Einheit (vorhanden), Anzeige |
-| R-PRE-3 | Preisermäßigung mit niedrigstem Preis der letzten **30 Tage** (§ 9a PrAG) | Preisverlauf (vorhanden), Anzeige neben Streichpreis |
-| R-PRE-4 | Kleinunternehmerregelung: keine USt ausweisen, Hinweis auf Steuerbefreiung | Setting; Preis- und Rechnungstexte passen sich an · Wortlaut (Konstante): „Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.“ |
+| R-PRE-1 | Bruttopreise „inkl. USt.“, Versandkosten-Hinweis mit Link | Produkt-, Katalog-, Warenkorbseite · ✅ 5.3 Produkt- und Katalogseite: feste Texte „inkl. USt.“ und „zzgl. Versand“ (Link auf „Versand & Zahlung“, nur bei Waren) über den Pflicht-Hook `stx:price` (`TestR_PRE_1_PriceNote`); Warenkorb mit 5.5 |
+| R-PRE-2 | Grundpreis (Preis je Mengeneinheit) wo vorgeschrieben | Produktfelder Inhalt/Einheit (vorhanden), Anzeige · ✅ 5.3: Grundpreis je 1 kg / 1 l / 1 m / 1 m² / 1 m³ / 1 Stück, kaufmännisch gerundet, ohne float (`TestR_PRE_2_BasePrice`) |
+| R-PRE-3 | Preisermäßigung mit niedrigstem Preis der letzten **30 Tage** (§ 9a PrAG) | Preisverlauf (vorhanden), Anzeige neben Streichpreis · ✅ 5.3: nur bei Streichpreis; Referenz = niedrigster Preis in den 30 Tagen vor Beginn des aktuellen Preises, ohne früheren Preis bzw. nach ≥ 30 Tagen unverändert = aktueller Preis (`TestR_PRE_3_Lowest30`). **Betreiberpflicht:** Streichpreis zusammen mit der Preissenkung setzen (ein später ergänzter Streichpreis ohne Preisänderung ist keine Ermäßigung) |
+| R-PRE-4 | Kleinunternehmerregelung: keine USt ausweisen, Hinweis auf Steuerbefreiung | Setting; Preis- und Rechnungstexte passen sich an · Wortlaut (Konstante): „Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.“ · ✅ 5.3: Konstante statt „inkl. USt.“ auf Produkt- und Katalogseite (`TestR_PRE_4_SmallBusiness`); Rechnung mit 5.8 |
 | R-PRE-5 | keine Zuschläge für Zahlungsmittel über den Kosten (ZaDiG 2018) | Shop bietet **keine** Zahlungsgebühren an |
 | R-PRE-6 | Bewertungen: Angabe, ob echte Käufer sichergestellt sind (UWG) | v1 ohne Bewertungsfunktion; bei späterem Ausbau Pflicht |
 
@@ -78,10 +78,10 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-LBL-1 | Gewährleistungslabel: unveränderte **farbige** EU-Grafik mit QR-Code, in allen Shop-Sprachen, an zentraler gut sichtbarer Stelle | offizielle deutsche Fassung vendort (Quelle: EU-Kommission), Ausgabe auf Produkt- und Infoseite; Variante für Gebrauchtwaren |
-| R-LBL-2 | Garantielabel nur bei kostenloser Herstellergarantie > 2 Jahre (vom Hersteller mitgeteilt); anpassbar nur Dauer, Marke, Modell | Produktfelder; Ausgabe auf Produktseite **und** unmittelbar vor der Bestellung · 5.2: Felder mit Prüfung (Halbjahresschritte, Marke + Modell ab 25 Monaten, nur Waren; `TestR_LBL_2_WarrantyLabelOnlyAbove24Months`); Ausgabe mit 5.3/5.5; dass die Garantie kostenlos ist, bestätigt der **Betreiber** |
+| R-LBL-1 | Gewährleistungslabel: unveränderte **farbige** EU-Grafik mit QR-Code, in allen Shop-Sprachen, an zentraler gut sichtbarer Stelle | offizielle deutsche Fassung vendort (Quelle: EU-Kommission), Ausgabe auf Produkt- und Infoseite; Variante für Gebrauchtwaren · ✅ 5.3: offizielle farbige deutsche Fassung vendort (`internal/modules/shop/assets/eu-label/VENDOR.md`), unverändert unter `/shop/gewaehrleistung` mit Link auf `europa.eu/youreurope/garantien`; zentral im Pflicht-Hook `stx:foot` („Ihre gesetzlichen Gewährleistungsrechte“) und auf jeder Warenseite (`TestR_LBL_1_GuaranteeNotice`). Ein Hinweis deckt neue und gebrauchte Waren ab; Shop-Sprache nur Deutsch |
+| R-LBL-2 | Garantielabel nur bei kostenloser Herstellergarantie > 2 Jahre (vom Hersteller mitgeteilt); anpassbar nur Dauer, Marke, Modell | Produktfelder; Ausgabe auf Produktseite **und** unmittelbar vor der Bestellung · 5.2: Felder mit Prüfung (Halbjahresschritte, Marke + Modell ab 25 Monaten, nur Waren; `TestR_LBL_2_WarrantyLabelOnlyAbove24Months`); Ausgabe mit 5.3/5.5; dass die Garantie kostenlos ist, bestätigt der **Betreiber** · ✅ 5.3 Produktseite: verschachtelte Anzeige, volle Grafik beim ersten Klick (`<details>`, ohne JS), nur „XX“/Marke/Modell ausgefüllt, Inter eingebettet, Pflicht-Link zur Haltbarkeitsgarantie (`TestR_LBL_2_WarrantyLabel`, `TestLabelTemplates`); Kasse mit 5.5 |
 | R-LBL-3 | beide Labels in der Bestellmail | siehe R-BEST-3 |
-| R-LBL-4 | Downloads/Dienstleistungen: Gewährleistungsinformation ohne Label | Textbaustein |
+| R-LBL-4 | Downloads/Dienstleistungen: Gewährleistungsinformation ohne Label | Textbaustein · ✅ 5.3: Textbaustein VGG (Download) bzw. gesetzliche Gewährleistung (Dienstleistung), kein Label (`TestR_LBL_4_DigitalServiceNoLabel`) |
 
 ## 8. Lieferung, Steuern, Rechnung
 

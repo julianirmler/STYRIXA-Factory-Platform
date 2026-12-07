@@ -3,8 +3,10 @@ package core
 import (
 	"context"
 	"errors"
+	"html/template"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -102,6 +104,22 @@ func TestCheckThemeHooks(t *testing.T) {
 		"money falsch":     {func(f fstest.MapFS) { f["page.html"] = file(`{{ define "content" }}{{ money .Page.Title }}{{ end }}`) }, "Probelauf"},
 		"Shop nur geparst": {func(f fstest.MapFS) { f["shop/cart.html"] = file(`{{ define "content" }}{{ .Cart.Total }}{{ end }}`) }, ""},
 		"Shop Syntax":      {func(f fstest.MapFS) { f["shop/cart.html"] = file(`{{ end }}`) }, "shop/cart.html"},
+		// Session 5.3: Preis- und Pflichtangaben nur über die Hooks des CMS.
+		"Katalog ohne stx:price": {func(f fstest.MapFS) {
+			f["shop/catalog.html"] = file(`{{ define "content" }}{{ range .Products }}{{ money .Price }}{{ end }}{{ end }}`)
+		}, `Pflicht-Hook {{ template "stx:price" … }}`},
+		"Katalog mit stx:price": {func(f fstest.MapFS) {
+			f["shop/catalog.html"] = file(`{{ define "content" }}{{ range .Products }}{{ template "stx:price" . }}{{ end }}{{ end }}`)
+		}, ""},
+		"Produkt ohne stx:product": {func(f fstest.MapFS) {
+			f["shop/product.html"] = file(`{{ define "content" }}{{ template "stx:price" .Product }}{{ end }}`)
+		}, `Pflicht-Hook {{ template "stx:product" … }}`},
+		"Produkt mit Hooks": {func(f fstest.MapFS) {
+			f["shop/product.html"] = file(`{{ define "content" }}{{ with .Product }}{{ template "stx:price" . }}{{ template "stx:product" . }}{{ end }}{{ end }}`)
+		}, ""},
+		"Hook im Kommentar zählt nicht": {func(f fstest.MapFS) {
+			f["shop/catalog.html"] = file(`{{ define "content" }}{{/* {{ template "stx:price" . }} */}}{{ end }}`)
+		}, "stx:price"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := upTheme("x")
@@ -136,5 +154,42 @@ func TestFontStack(t *testing.T) {
 		if got != want || ok != (want != "") {
 			t.Errorf("%q → %q %v", in, got, ok)
 		}
+	}
+}
+
+// shopItem ist ein Produkt für die Shop-Hooks (die Typen liefert das Modul).
+type shopItem struct{ Name string }
+
+func (i shopItem) StxPrice() template.HTML {
+	return template.HTML(`<p class="preis">` + i.Name + `</p>`)
+}
+func (i shopItem) StxProduct() template.HTML { return `<p class="pflicht">Hinweis</p>` }
+
+// Session 5.3: Modul-Seiten aus dem Theme, sonst aus dem Rückfall-Template des
+// Moduls; scheitert das Theme-Template, gilt der Rückfall.
+func TestPublicTemplateFallback(t *testing.T) {
+	src := &themeSrc{}
+	p, _ := newTestPublic(t, src)
+	const fallback = `<div class="rueckfall">{{ template "stx:price" .Product }}{{ template "stx:product" .Product }}</div>`
+	render := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		p.Template(w, get("/shop/x"), http.StatusOK, "shop/product.html", fallback, PublicView{Title: "X", Path: "/shop/x", Product: shopItem{"€ 1"}})
+		return w
+	}
+	if b := render().Body.String(); !strings.Contains(b, `<div class="rueckfall"><p class="preis">€ 1</p><p class="pflicht">Hinweis</p></div>`) {
+		t.Fatalf("ohne Theme kein Rückfall:\n%s", b)
+	}
+	theme := upTheme("x")
+	theme["shop/product.html"] = file(`{{ define "content" }}<section class="theme">{{ template "stx:price" .Product }}</section>{{ end }}`)
+	src.at = &ActiveTheme{Key: "x@1.0.0", ID: "x", Templates: theme, Asset: assetOK}
+	if b := render().Body.String(); !strings.Contains(b, `<section class="theme"><p class="preis">€ 1</p></section>`) || !strings.Contains(b, "<nav>") {
+		t.Fatalf("Theme-Template nicht verwendet:\n%s", b)
+	}
+	theme2 := upTheme("x")
+	theme2["shop/product.html"] = file(`{{ define "content" }}<section class="theme">{{ .Product.GibtEsNicht }}</section>{{ end }}`)
+	src.at = &ActiveTheme{Key: "x@1.1.0", ID: "x", Templates: theme2, Asset: assetOK}
+	w := render()
+	if w.Code != 200 || strings.Contains(w.Body.String(), `class="theme"`) || !strings.Contains(w.Body.String(), `class="rueckfall"`) {
+		t.Fatalf("fehlerhaftes Theme-Template: %d\n%s", w.Code, w.Body)
 	}
 }

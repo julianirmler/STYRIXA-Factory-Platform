@@ -114,8 +114,22 @@ const publicHooks = `{{define "stx:head"}}<meta charset="utf-8">
 {{end}}{{with .Canonical}}<link rel="canonical" href="{{.}}">
 {{end}}{{.HeadHTML}}{{end}}{{define "stx:foot"}}<nav class="stx-legal" aria-label="Pflichtangaben"><a href="` + PathImprint + `">` + TextImprint + `</a>
 {{with .LegalHook.Withdraw}}<a class="stx-withdraw" href="{{.}}" style="display:inline-block;margin:.5rem 0 .5rem 1rem;padding:.5rem 1rem;border:2px solid currentColor;border-radius:.25rem;font-weight:700">` + TextWithdraw + `</a>
+{{end}}{{with .LegalHook.Guarantee}}<a class="stx-guarantee" href="{{.}}">` + TextGuarantee + `</a>
 {{end}}</nav>
-{{.FootHTML}}{{end}}`
+{{.FootHTML}}{{end}}` + shopHooks
+
+// shopHooks sind die Pflicht-Hooks der Shop-Templates (ab Session 5.3):
+// {{template "stx:price" .}} für ein Produkt in catalog.html und product.html,
+// {{template "stx:product" .Product}} in product.html. Die Texte (Preisangabe,
+// Grundpreis, Tiefstpreis, Labels, Hinweise je Produkttyp) erzeugt das
+// Shop-Modul; das Theme bestimmt nur, wo sie stehen.
+const shopHooks = `{{define "stx:price"}}{{.StxPrice}}{{end}}{{define "stx:product"}}{{.StxProduct}}{{end}}`
+
+// ShopHooks nennt je Shop-Template die Pflicht-Hooks (Theme-Prüfung).
+var ShopHooks = map[string][]string{
+	"shop/catalog.html": {"stx:price"},
+	"shop/product.html": {"stx:price", "stx:product"},
+}
 
 // applyMeta übernimmt die Metadaten der Seite v.Path in v.
 func (p *Public) applyMeta(ctx context.Context, v *PublicView) error {

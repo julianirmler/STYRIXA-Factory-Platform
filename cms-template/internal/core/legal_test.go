@@ -248,6 +248,10 @@ func TestR_IMP_2_FooterHook(t *testing.T) {
 			if tc.shop && !strings.Contains(b, `class="stx-withdraw" href="/vertrag-widerrufen"`) {
 				t.Errorf("%s %s: Widerrufs-Link nicht hervorgehoben", tc.name, path)
 			}
+			// R-LBL-1 (5.3): Gewährleistungshinweis zentral, nur mit Shop.
+			if strings.Contains(b, `<a class="stx-guarantee" href="`+PathGuarantee+`">`+TextGuarantee+`</a>`) != tc.shop {
+				t.Errorf("%s %s: Gewährleistungs-Link vorhanden = %v, erwartet %v", tc.name, path, !tc.shop, tc.shop)
+			}
 		}
 	}
 }

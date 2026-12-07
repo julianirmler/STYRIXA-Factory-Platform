@@ -1,0 +1,23 @@
+{{/* Rückfall-Template Katalog (Session 5.3). Themes liefern shop/catalog.html;
+     Preise nur über {{template "stx:price" .}} (Pflicht-Hook). */}}
+<div class="stx-shop">
+<h1>{{.Title}}</h1>
+{{with .Categories}}<nav class="stx-shop-cats" aria-label="Kategorien"><ul>
+<li><a href="/shop"{{if not $.Category}} aria-current="page"{{end}}>Alle Produkte</a></li>
+{{range .}}<li class="stx-depth-{{.Depth}}"><a href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Title}}</a></li>
+{{end}}</ul></nav>{{end}}
+{{if .Products}}<ul class="stx-products">
+{{range .Products}}<li class="stx-product-card">
+<a class="stx-product-link" href="{{.URL}}">{{with .Image}}<img src="{{.URL}}" alt="{{.Alt}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}} loading="lazy">{{end}}
+<h2>{{.Title}}</h2></a>
+{{with .Summary}}<p class="stx-product-summary">{{.}}</p>{{end}}
+{{template "stx:price" .}}
+</li>
+{{end}}</ul>
+{{else}}<p>Derzeit sind hier keine Produkte verfügbar.</p>{{end}}
+{{with .Data}}{{if or .Prev .Next}}<nav class="stx-pagination" aria-label="Seiten">
+{{with .Prev}}<a href="{{.}}" rel="prev">Zurück</a>{{end}}
+<span>Seite {{.Page}} von {{.Pages}}</span>
+{{with .Next}}<a href="{{.}}" rel="next">Weiter</a>{{end}}
+</nav>{{end}}{{end}}
+</div>

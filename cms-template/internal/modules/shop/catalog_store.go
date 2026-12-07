@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // catalogStore: Produkte, Varianten, Kategorien und Download-Dateien in SQLite
@@ -145,6 +146,9 @@ func freeSlug(ctx context.Context, q interface {
 		slug := base
 		if i > 1 {
 			slug = base + "-" + strconv.Itoa(i)
+		}
+		if table == "shop_products" && reservedProductSlug(slug) { // eigene Routen unter /shop/
+			continue
 		}
 		var n int
 		if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE slug = ? AND id != ?`, slug, self).Scan(&n); err != nil {
@@ -515,12 +519,6 @@ func touch(ctx context.Context, tx *sql.Tx, productID int64) error {
 	return err
 }
 
-// pricePoint ist ein Eintrag im Preisverlauf.
-type pricePoint struct {
-	Price Cents
-	At    string
-}
-
 // priceHistory: die letzten Preise einer Variante, neueste zuerst.
 func (s catalogStore) priceHistory(ctx context.Context, variantID int64, limit int) ([]pricePoint, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT price_cents, changed_at FROM shop_price_history WHERE variant_id = ?
@@ -773,4 +771,93 @@ func (s catalogStore) deleteDownload(ctx context.Context, id int64) (download, e
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM shop_downloads WHERE id = ?`, id)
 	return d, err
+}
+
+// ---------- Öffentlicher Katalog (Session 5.3) ----------
+
+func scanProduct(sc interface{ Scan(...any) error }) (Product, error) {
+	var p Product
+	var rc sql.NullInt64
+	err := sc.Scan(&p.ID, &p.Slug, &p.Title, &p.Summary, &p.Body, &p.Brand, &p.Status, &p.TaxClass, &p.Type, &p.DeliveryDay,
+		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt)
+	if rc.Valid {
+		c := Cents(rc.Int64)
+		p.ReturnCost = &c
+	}
+	return p, err
+}
+
+// activeProducts liefert eine Seite aktiver Produkte (mit mindestens einer
+// Variante), optional nur aus den Kategorien cats, nach Titel sortiert.
+func (s catalogStore) activeProducts(ctx context.Context, cats []int64, limit, offset int) ([]Product, int, error) {
+	where, args := `status = 'active' AND EXISTS (SELECT 1 FROM shop_variants v WHERE v.product_id = shop_products.id)`, []any{}
+	if len(cats) > 0 {
+		where += ` AND id IN (SELECT product_id FROM shop_product_categories WHERE category_id IN (?` + strings.Repeat(",?", len(cats)-1) + `))`
+		for _, c := range cats {
+			args = append(args, c)
+		}
+	}
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_products WHERE `+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+productCols+` FROM shop_products WHERE `+where+
+		` ORDER BY title COLLATE NOCASE, id LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	var out []Product
+	for rows.Next() {
+		p, err := scanProduct(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	for i := range out { // nur das erste Bild für die Liste
+		if out[i].Media, err = s.ids(ctx, `SELECT media_id FROM shop_product_media WHERE product_id = ? ORDER BY position, media_id LIMIT 1`, out[i].ID); err != nil {
+			return nil, 0, err
+		}
+	}
+	return out, total, nil
+}
+
+// activeProduct liefert ein aktives Produkt mit Variante nach Adresse.
+func (s catalogStore) activeProduct(ctx context.Context, slug string) (Product, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM shop_products WHERE slug = ? AND status = 'active'
+		AND EXISTS (SELECT 1 FROM shop_variants v WHERE v.product_id = shop_products.id)`, slug).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Product{}, errNotFound
+	}
+	if err != nil {
+		return Product{}, err
+	}
+	return s.product(ctx, id)
+}
+
+// priceWindow liefert die Preise einer Variante seit since und den letzten
+// davor (er galt zu Beginn des Zeitraums) – für lowest30.
+func (s catalogStore) priceWindow(ctx context.Context, variantID int64, since time.Time) ([]pricePoint, error) {
+	from := since.UTC().Format(historyLayout)
+	rows, err := s.db.QueryContext(ctx, `SELECT price_cents, changed_at, rowid FROM shop_price_history WHERE variant_id = ? AND changed_at >= ?
+		UNION ALL SELECT * FROM (SELECT price_cents, changed_at, rowid FROM shop_price_history WHERE variant_id = ? AND changed_at < ?
+		ORDER BY changed_at DESC, rowid DESC LIMIT 1)`, variantID, from, variantID, from)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []pricePoint
+	for rows.Next() {
+		var p pricePoint
+		if err := rows.Scan(&p.Price, &p.At, &p.seq); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

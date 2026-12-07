@@ -153,6 +153,7 @@ func readTheme(base *tmplSource, fsys fs.FS, asset func(string) (string, error),
 			s.srcs[name], s.origin[name] = base.srcs[name], base.origin[name]
 		}
 	}
+	s.others = others
 	return s, others, nil
 }
 
@@ -221,6 +222,19 @@ func CheckTheme(fsys fs.FS, asset func(string) (string, error)) error {
 		for _, d := range t.Templates() {
 			if strings.HasPrefix(d.Name(), "stx:") || d.Name() == "stx" {
 				return ThemeError(fmt.Sprintf("templates/%s: „%s“ ist für das CMS reserviert.", name, d.Name()))
+			}
+		}
+		if need := ShopHooks[name]; need != nil { // Preisangaben und Pflichtangaben (5.3)
+			calls := map[string]bool{}
+			for _, d := range t.Templates() {
+				if d.Tree != nil {
+					templateCalls(d.Tree.Root, calls)
+				}
+			}
+			for _, hook := range need {
+				if !calls[hook] {
+					return ThemeError(fmt.Sprintf("templates/%s: Pflicht-Hook {{ template \"%s\" … }} fehlt (Preis- und Pflichtangaben gibt das CMS aus).", name, hook))
+				}
 			}
 		}
 		if name == PublicLayout {

@@ -85,6 +85,7 @@ func (p *Public) siteData(ctx context.Context, v *PublicView, now time.Time) {
 	v.Year = now.Year()
 	if p.shop {
 		v.LegalHook.Withdraw = PathWithdraw
+		v.LegalHook.Guarantee = PathGuarantee
 	}
 	v.Site.Legal = p.legalLinks(ctx)
 	for _, b := range p.brandings {

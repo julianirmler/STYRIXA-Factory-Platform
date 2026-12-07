@@ -1,1 +1,1 @@
-{{ define "content" }}<h1>Katalog</h1>{{ range .Products }}<p>{{ .Title }}</p>{{ end }}{{ end }}
+{{ define "content" }}<h1>Katalog</h1>{{ range .Products }}<p>{{ .Title }}</p>{{ template "stx:price" . }}{{ end }}{{ end }}
