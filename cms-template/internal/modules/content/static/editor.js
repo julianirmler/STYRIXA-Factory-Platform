@@ -247,54 +247,9 @@
 			data = { blocks: [] };
 		}
 
-		// Inline-Werkzeuge = Allowlist des Servers (fett, kursiv, Link, Markierung, Code).
-		var inline = ["bold", "italic", "link", "marker", "inlineCode"];
-
-		var tools = {
-			paragraph: { inlineToolbar: inline, config: { placeholder: "Text eingeben – mit „+“ weitere Blöcke einfügen" } },
-			header: { class: window.Header, inlineToolbar: inline, config: { levels: [2, 3, 4], defaultLevel: 2, placeholder: "Überschrift" } },
-			list: { class: B.List || window.EditorjsList, inlineToolbar: inline, config: { defaultStyle: "unordered", maxLevel: 3, counterTypes: ["numeric"] } },
-			quote: { class: window.Quote, inlineToolbar: inline, config: { quotePlaceholder: "Zitat", captionPlaceholder: "Quelle (optional)" } },
-			delimiter: window.Delimiter,
-			image: { class: B.Image, inlineToolbar: inline },
-			faq: { class: B.FAQ, inlineToolbar: inline },
-			answer: { class: B.Answer, inlineToolbar: inline },
-			cta: { class: B.CTA, inlineToolbar: inline },
-			marker: { class: window.Marker },
-			inlineCode: { class: window.InlineCode }
-		};
-		// Raw-HTML nur für Admins (der Server prüft die Rolle beim Speichern erneut).
-		if (root.dataset.allowRaw === "1" && window.RawTool) {
-			tools.raw = { class: window.RawTool, config: { placeholder: "HTML-Code – wird ungefiltert ausgegeben" } };
-		}
-
-		var i18n = {
-			messages: {
-				ui: {
-					blockTunes: { toggler: { "Click to tune": "Klicken für Optionen", "or drag to move": "oder ziehen zum Verschieben" } },
-					inlineToolbar: { converter: { "Convert to": "Umwandeln in" } },
-					toolbar: { toolbox: { Add: "Hinzufügen" } },
-					popover: { Filter: "Suchen", "Nothing found": "Nichts gefunden", "Convert to": "Umwandeln in" }
-				},
-				toolNames: {
-					Text: "Absatz", Heading: "Überschrift", List: "Liste", "Unordered List": "Aufzählung", "Ordered List": "Nummerierte Liste",
-					Quote: "Zitat", Delimiter: "Trennlinie", "Raw HTML": "HTML", Bold: "Fett", Italic: "Kursiv", Link: "Link",
-					Marker: "Markierung", InlineCode: "Code"
-				},
-				tools: {
-					link: { "Add a link": "Link-Adresse eingeben" },
-					list: { Unordered: "Aufzählung", Ordered: "Nummeriert", Checklist: "Checkliste", "Start with": "Beginnt mit", "Counter type": "Zählweise", Numeric: "Zahlen" },
-					header: { "Heading 2": "Überschrift 2", "Heading 3": "Überschrift 3", "Heading 4": "Überschrift 4" },
-					quote: { "Align Left": "Linksbündig", "Align Center": "Zentriert" },
-					stub: { "The block can not be displayed correctly.": "Der Block kann nicht angezeigt werden." }
-				},
-				blockTunes: {
-					delete: { Delete: "Löschen", "Click to delete": "Zum Löschen erneut klicken" },
-					moveUp: { "Move up": "Nach oben" },
-					moveDown: { "Move down": "Nach unten" }
-				}
-			}
-		};
+		// Werkzeuge und Texte: editor-blocks.js (gemeinsam mit block-field.js).
+		var cfg = B.config(root.dataset.allowRaw === "1");
+		var inline = cfg.inline, tools = cfg.tools, i18n = cfg.i18n;
 
 		return {
 			start: function (onChange) {

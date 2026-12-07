@@ -26,7 +26,13 @@ var templates embed.FS
 type module struct {
 	d     core.Deps
 	store PaymentStore
+	cat   *catalogStore // Produkte und Kategorien (5.2); nil ohne DB
 }
+
+// Admin-Skripte und -Styles (Produktbilder, Datei-Upload) – nur mit mod_shop im Binary.
+//
+//go:embed static/*
+var static embed.FS
 
 func (*module) ID() string         { return "shop" }
 func (*module) Requires() []string { return []string{"media"} }
@@ -40,10 +46,16 @@ func (*module) Templates() fs.FS {
 	return sub
 }
 
+func (*module) Assets() fs.FS {
+	sub, _ := fs.Sub(static, "static")
+	return sub
+}
+
 func (*module) AdminNav() []core.NavItem {
 	return []core.NavItem{
 		{Label: "Shop · Bestellungen", Path: "/admin/shop/orders", Icon: "shopping-cart", Order: 40},
-		{Label: "Shop · Produkte", Path: "/admin/shop/products", Icon: "package", Order: 41},
+		{Label: "Shop · Produkte", Path: pathProducts, Icon: "package", Role: core.RoleEditor, Order: 41},
+		{Label: "Shop · Kategorien", Path: pathCategories, Icon: "folder", Role: core.RoleEditor, Order: 41},
 		{Label: "Shop · Gutscheine", Path: "/admin/shop/coupons", Icon: "ticket", Order: 42},
 		{Label: "Shop · Einstellungen", Path: "/admin/shop/settings", Icon: "settings", Order: 43},
 	}
@@ -53,13 +65,13 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	m.d = d
 	if d.DB != nil {
 		m.store = SQLPaymentStore{DB: d.DB}
+		m.cat = &catalogStore{db: d.DB}
 	}
 	// Admin (Auth-Middleware des Kerns umschließt /admin/*)
 	mux.HandleFunc("GET /admin/shop/orders", m.adminTodo("Bestellungen"))
 	mux.HandleFunc("GET /admin/shop/orders/{number}", m.adminTodo("Bestelldetail"))
 	mux.HandleFunc("POST /admin/shop/orders/{number}/status", m.adminTodo("Status ändern"))
-	mux.HandleFunc("GET /admin/shop/products", m.adminTodo("Produkte"))
-	mux.HandleFunc("POST /admin/shop/products", m.adminTodo("Produkt anlegen"))
+	m.mountCatalog(mux)
 	mux.HandleFunc("GET /admin/shop/coupons", m.adminTodo("Gutscheine"))
 	mux.HandleFunc("GET /admin/shop/settings", m.adminTodo("Einstellungen"))
 

@@ -1,7 +1,7 @@
 /* STYRIXA – Bildwähler für den Editor (Erweiterungspunkt core.ExtEditor, Session 4.1).
  *
  * window.StyrixaMediaPicker.pick() → Promise<Bild | null>
- *   Bild = {url, alt, width, height, variants: [{url, width}]}
+ *   Bild = {id, url, thumb, alt, width, height, variants: [{url, width}]}
  * Öffnet einen <dialog> mit Ordnern, Suche, Bildern und Upload. Alle Texte
  * aus der Datenbank werden per textContent eingesetzt, nie als HTML.
  */
@@ -85,7 +85,7 @@
 			}
 
 			function chosen(p) {
-				return { url: p.url, alt: p.alt || "", width: p.width, height: p.height, variants: p.variants || [] };
+				return { id: p.id, url: p.url, thumb: p.thumb || p.url, alt: p.alt || "", width: p.width, height: p.height, variants: p.variants || [] };
 			}
 
 			function load(append) {

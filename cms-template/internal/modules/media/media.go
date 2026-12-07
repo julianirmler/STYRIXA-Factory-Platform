@@ -45,9 +45,11 @@ func (*module) Assets() fs.FS {
 	return sub
 }
 
-// AdminExtensions: Bildwähler für den Bild-Block des Editors (core.ExtEditor).
+// AdminExtensions: Bildwähler für den Bild-Block des Editors (core.ExtEditor)
+// und für Seiten anderer Module (core.ExtMediaPicker, z. B. Produktbilder).
 func (*module) AdminExtensions() map[string][]string {
-	return map[string][]string{core.ExtEditor: {"media-upload.js", "media-picker.js", "media.css"}}
+	picker := []string{"media-upload.js", "media-picker.js", "media.css"}
+	return map[string][]string{core.ExtEditor: picker, core.ExtMediaPicker: picker}
 }
 
 func (*module) AdminNav() []core.NavItem {

@@ -281,5 +281,57 @@
 		};
 	}
 
-	window.StyrixaBlocks = { Image: ImageBlock, FAQ: FAQBlock, Answer: AnswerBlock, CTA: CTABlock, List: List, okImageURL: okImageURL, okHref: okHref };
+	// Werkzeuge und deutsche Texte für Editor.js – gemeinsam für den
+	// Seiten-Editor (editor.js) und Editor-Felder anderer Module (block-field.js,
+	// core.ExtBlockEditor). Raw-HTML nur für Admins (der Server prüft erneut).
+	function config(allowRaw) {
+		// Inline-Werkzeuge = Allowlist des Servers (fett, kursiv, Link, Markierung, Code).
+		var inline = ["bold", "italic", "link", "marker", "inlineCode"];
+		var tools = {
+			paragraph: { inlineToolbar: inline, config: { placeholder: "Text eingeben – mit „+“ weitere Blöcke einfügen" } },
+			header: { class: window.Header, inlineToolbar: inline, config: { levels: [2, 3, 4], defaultLevel: 2, placeholder: "Überschrift" } },
+			list: { class: List || window.EditorjsList, inlineToolbar: inline, config: { defaultStyle: "unordered", maxLevel: 3, counterTypes: ["numeric"] } },
+			quote: { class: window.Quote, inlineToolbar: inline, config: { quotePlaceholder: "Zitat", captionPlaceholder: "Quelle (optional)" } },
+			delimiter: window.Delimiter,
+			image: { class: ImageBlock, inlineToolbar: inline },
+			faq: { class: FAQBlock, inlineToolbar: inline },
+			answer: { class: AnswerBlock, inlineToolbar: inline },
+			cta: { class: CTABlock, inlineToolbar: inline },
+			marker: { class: window.Marker },
+			inlineCode: { class: window.InlineCode }
+		};
+		if (allowRaw && window.RawTool) {
+			tools.raw = { class: window.RawTool, config: { placeholder: "HTML-Code – wird ungefiltert ausgegeben" } };
+		}
+		var i18n = {
+			messages: {
+				ui: {
+					blockTunes: { toggler: { "Click to tune": "Klicken für Optionen", "or drag to move": "oder ziehen zum Verschieben" } },
+					inlineToolbar: { converter: { "Convert to": "Umwandeln in" } },
+					toolbar: { toolbox: { Add: "Hinzufügen" } },
+					popover: { Filter: "Suchen", "Nothing found": "Nichts gefunden", "Convert to": "Umwandeln in" }
+				},
+				toolNames: {
+					Text: "Absatz", Heading: "Überschrift", List: "Liste", "Unordered List": "Aufzählung", "Ordered List": "Nummerierte Liste",
+					Quote: "Zitat", Delimiter: "Trennlinie", "Raw HTML": "HTML", Bold: "Fett", Italic: "Kursiv", Link: "Link",
+					Marker: "Markierung", InlineCode: "Code"
+				},
+				tools: {
+					link: { "Add a link": "Link-Adresse eingeben" },
+					list: { Unordered: "Aufzählung", Ordered: "Nummeriert", Checklist: "Checkliste", "Start with": "Beginnt mit", "Counter type": "Zählweise", Numeric: "Zahlen" },
+					header: { "Heading 2": "Überschrift 2", "Heading 3": "Überschrift 3", "Heading 4": "Überschrift 4" },
+					quote: { "Align Left": "Linksbündig", "Align Center": "Zentriert" },
+					stub: { "The block can not be displayed correctly.": "Der Block kann nicht angezeigt werden." }
+				},
+				blockTunes: {
+					delete: { Delete: "Löschen", "Click to delete": "Zum Löschen erneut klicken" },
+					moveUp: { "Move up": "Nach oben" },
+					moveDown: { "Move down": "Nach unten" }
+				}
+			}
+		};
+		return { inline: inline, tools: tools, i18n: i18n };
+	}
+
+	window.StyrixaBlocks = { Image: ImageBlock, FAQ: FAQBlock, Answer: AnswerBlock, CTA: CTABlock, List: List, okImageURL: okImageURL, okHref: okHref, config: config };
 })();

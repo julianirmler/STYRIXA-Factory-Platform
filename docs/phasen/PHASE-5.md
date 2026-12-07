@@ -148,7 +148,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 5.1 Betreiberangaben, Impressum, Pflichtseiten vorbefüllt, Bereitschaftsprüfung sperrt die Kasse
 - [x] D.1 CMS-Admin in neuer Shell, Burger-Menü mobil, „Zu erledigen“, responsiv 360/768/1280
 - [x] D.2 Factory im neuen Design, KI-Karte nur mit `mod_ai`, responsiv 360/768/1280
-- [ ] 5.2 Produkt-Admin vollständig, Downloads privat
+- [x] 5.2 Produkt-Admin vollständig, Downloads privat
 - [ ] 5.3 Preisangaben, Tiefstpreis, Labels, Hinweise je Produkttyp
 - [ ] 5.4 Steuern je Land und OSS, CSV-Export
 - [ ] 5.5 Checkout nach § 8 FAGG, Zustimmungen mit Zeitstempel, Lager bei Zahlung

@@ -24,8 +24,8 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | R-INF-2 | Gesamtpreis inkl. Steuern und aller Nebenkosten | Preisanzeige (R-PRE), Versandkosten vor dem Checkout |
 | R-INF-3 | Zahlungs-, Liefer- und Leistungsbedingungen, **Lieferfrist** | Seite „Versand & Zahlung“, Lieferzeit je Produkt |
 | R-INF-4 | Widerrufsbedingungen, Frist, Verfahren, **Muster-Widerrufsformular**, Hinweis auf Bestehen und Platzierung der **Online-Widerrufsfunktion** (§ 13a) | vorbefüllte Seite „Widerrufsbelehrung“ inkl. Formular, Textbaustein zum Widerrufsbutton · ✅ 5.1: `TestR_INF_4_WithdrawalTemplate` (Wortlaut FAGG Anhang I, Fassung BGBl. I Nr. 59/2026) |
-| R-INF-5 | ggf. Rücksendekosten; Hinweis, wenn Ware nicht per Post rücksendbar ist (Höhe angeben) | Setting „Rücksendekosten trägt“; Produktfeld „Speditionsware“ mit Kostenangabe |
-| R-INF-6 | ggf. Hinweis auf Verlust des Widerrufsrechts (Downloads, Dienstleistungen, ausgenommene Waren) | Produkttyp-abhängiger Hinweis |
+| R-INF-5 | ggf. Rücksendekosten; Hinweis, wenn Ware nicht per Post rücksendbar ist (Höhe angeben) | Setting „Rücksendekosten trägt“; Produktfeld „Speditionsware“ mit Kostenangabe · 5.2: Produktfeld mit Pflicht-Kostenangabe (`TestR_INF_5_FreightNeedsReturnCost`); Ausgabe auf der Produktseite mit 5.3 |
+| R-INF-6 | ggf. Hinweis auf Verlust des Widerrufsrechts (Downloads, Dienstleistungen, ausgenommene Waren) | Produkttyp-abhängiger Hinweis · 5.2: Produktfeld „Ausschluss des Widerrufsrechts“ nach § 18 FAGG je Produkttyp (`TestProductValidate`); Hinweis auf der Produktseite mit 5.3; ob ein Ausschlussgrund zutrifft, ist **Betreiberpflicht** |
 | R-INF-7 | Gewährleistung/Garantien mit **EU-Gewährleistungslabel** (seit 27.09.2026, DVO (EU) 2025/1960; § 4 Abs 1 Z 12, 12a FAGG) | siehe R-LBL |
 | R-INF-8 | AGB vor der Bestellung abrufbar und akzeptiert | Pflichtseite „AGB“ (Inhalt vom Betreiber), Checkbox im Checkout |
 
@@ -79,7 +79,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | ID | Anforderung | Umsetzung |
 |---|---|---|
 | R-LBL-1 | Gewährleistungslabel: unveränderte **farbige** EU-Grafik mit QR-Code, in allen Shop-Sprachen, an zentraler gut sichtbarer Stelle | offizielle deutsche Fassung vendort (Quelle: EU-Kommission), Ausgabe auf Produkt- und Infoseite; Variante für Gebrauchtwaren |
-| R-LBL-2 | Garantielabel nur bei kostenloser Herstellergarantie > 2 Jahre (vom Hersteller mitgeteilt); anpassbar nur Dauer, Marke, Modell | Produktfelder; Ausgabe auf Produktseite **und** unmittelbar vor der Bestellung |
+| R-LBL-2 | Garantielabel nur bei kostenloser Herstellergarantie > 2 Jahre (vom Hersteller mitgeteilt); anpassbar nur Dauer, Marke, Modell | Produktfelder; Ausgabe auf Produktseite **und** unmittelbar vor der Bestellung · 5.2: Felder mit Prüfung (Halbjahresschritte, Marke + Modell ab 25 Monaten, nur Waren; `TestR_LBL_2_WarrantyLabelOnlyAbove24Months`); Ausgabe mit 5.3/5.5; dass die Garantie kostenlos ist, bestätigt der **Betreiber** |
 | R-LBL-3 | beide Labels in der Bestellmail | siehe R-BEST-3 |
 | R-LBL-4 | Downloads/Dienstleistungen: Gewährleistungsinformation ohne Label | Textbaustein |
 
@@ -87,7 +87,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-LIE-1 | Lieferung ohne Vereinbarung binnen **30 Tagen** (§ 7a KSchG); Gefahr geht erst mit Übergabe an den Verbraucher über (§ 7b KSchG) | Lieferzeit je Produkt (max. 30 Tage ohne Vereinbarung), AGB-Hinweis vom Betreiber |
+| R-LIE-1 | Lieferung ohne Vereinbarung binnen **30 Tagen** (§ 7a KSchG); Gefahr geht erst mit Übergabe an den Verbraucher über (§ 7b KSchG) | Lieferzeit je Produkt (max. 30 Tage ohne Vereinbarung), AGB-Hinweis vom Betreiber · ✅ 5.2: Produktfeld 1–30 Tage, im Admin und per DB-CHECK erzwungen (`TestR_LIE_1_DeliveryDaysMax30`); Gefahrübergang/AGB-Hinweis = **Betreiberpflicht** |
 | R-STE-1 | EU-Fernverkauf: über **10.000 €** EU-weit Besteuerung im Bestimmungsland (OSS) | Setting „OSS aktiv“; Steuersätze je EU-Land mit Gültigkeit; Satz nach Lieferland |
 | R-STE-2 | OSS-Meldung | Export je Quartal (Land × Steuersatz × Netto/USt) als CSV |
 | R-RE-1 | Rechnung mit Pflichtangaben nach UStG, fortlaufende Nummer | Session 5.8 |

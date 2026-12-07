@@ -1,0 +1,35 @@
+/* STYRIXA – Shop-Admin (Session 5.2). Ergänzt admin.css; Mobile First. */
+.shop-product legend { display: block; margin: 1rem 0 0; padding: 0; font-size: .875rem; font-weight: 600; color: var(--ink); }
+.shop-group { margin-top: 1rem; padding-top: .25rem; border-top: 1px solid var(--line); }
+.shop-blocks { min-height: 120px; padding: 8px 0; border: 1px solid var(--line); border-radius: var(--r); }
+.shop-blocks .editorjs { padding: 0 8px; }
+
+.shop-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 12px;
+	margin: 0 0 12px; padding: 0; list-style: none; }
+.shop-images li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.shop-images img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line);
+	border-radius: var(--r); background: var(--soft); }
+.shop-images li:first-child img { border-color: var(--accent); }
+.shop-images button { margin: 0; min-height: 44px; font-size: .8125rem; }
+
+.shop-variant { margin: 12px 0 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.shop-variant > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 44px;
+	padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.shop-variant[open] > summary { border-bottom: 1px solid var(--line); }
+.shop-variant > form, .shop-variant > p { margin: 12px; }
+.shop-variant > form + form { margin-top: 0; }
+
+.shop-cats { margin: 0 0 20px; padding: 0; list-style: none; }
+.shop-depth-1 { margin-left: 16px; }
+.shop-depth-2 { margin-left: 32px; }
+.shop-depth-3 { margin-left: 48px; }
+label.shop-depth-1, label.shop-depth-2, label.shop-depth-3 { margin-top: 0; }
+
+.shop-hash { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.shop-upload { margin-top: 16px; }
+
+@media (min-width: 768px) {
+	.shop-depth-1 { margin-left: 24px; }
+	.shop-depth-2 { margin-left: 48px; }
+	.shop-depth-3 { margin-left: 72px; }
+}

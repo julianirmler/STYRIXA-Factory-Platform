@@ -1,0 +1,58 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<p class="page-kicker"><a href="/admin/shop/products">{{icon "chevron-left"}}Produkte</a></p>
+		<h1>Kategorien</h1>
+		<p class="page-sub">Ordnen die Produkte im Shop. Unterkategorien erscheinen eingerückt.</p>
+	</div>
+	<div class="page-actions"><a class="btn" href="#neu">{{icon "plus"}}Neue Kategorie</a></div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-categories" class="shop-product">
+{{if $d.Saved}}<p class="notice notice-ok" role="status">Gespeichert.</p>{{end}}
+{{if and $d.Error (not $d.ErrorAt)}}<p class="err" role="alert">{{$d.Error}}</p>{{end}}
+
+{{if $d.Rows}}
+<ul class="shop-cats">
+{{- range $d.Rows}}
+	{{$at := printf "cat-%d" .ID}}
+	<li class="{{with .Depth}}shop-depth-{{if gt . 3}}3{{else}}{{.}}{{end}}{{end}}">
+	<details class="shop-variant"{{if eq $d.ErrorAt $at}} open{{end}}>
+		<summary>{{if .Depth}}<span class="tree-mark" aria-hidden="true">└</span>{{end}}<strong>{{.Title}}</strong> <code class="muted">/shop/kategorie/{{.Slug}}</code></summary>
+		{{if eq $d.ErrorAt $at}}<p class="err" role="alert">{{$d.Error}}</p>{{end}}
+		<form method="post" action="/admin/shop/categories/{{.ID}}">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<div class="grid-auto">
+				<div><label for="c{{.ID}}-title">Name</label><input id="c{{.ID}}-title" name="title" value="{{.Title}}" maxlength="200" required></div>
+				<div><label for="c{{.ID}}-slug">Adresse</label><input id="c{{.ID}}-slug" name="slug" value="{{.Slug}}" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*"></div>
+				<div><label for="c{{.ID}}-parent">Übergeordnet</label><select id="c{{.ID}}-parent" name="parent_id"><option value="0">Keine (oberste Ebene)</option>{{range .Parents}}<option value="{{.ID}}"{{if .Checked}} selected{{end}}>{{.Title}}</option>{{end}}</select></div>
+				<div><label for="c{{.ID}}-pos">Reihenfolge</label><input id="c{{.ID}}-pos" name="position" type="number" value="{{.Position}}" inputmode="numeric"></div>
+			</div>
+			<div class="form-actions"><button type="submit">Speichern</button></div>
+		</form>
+		{{if $d.IsAdmin}}<form method="post" action="/admin/shop/categories/{{.ID}}/delete" data-confirm="Kategorie {{.Title}} löschen? Produkte bleiben erhalten, Unterkategorien rücken eine Ebene hinauf.">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-danger">Kategorie löschen</button>
+		</form>{{end}}
+	</details>
+	</li>
+{{- end}}
+</ul>
+{{else}}
+<p class="notice">Noch keine Kategorien.</p>
+{{end}}
+
+<section class="card" id="neu" aria-labelledby="neu-h">
+	<h2 id="neu-h">Neue Kategorie</h2>
+	{{if eq $d.ErrorAt "new"}}<p class="err" role="alert" id="cat-error">{{$d.Error}}</p>{{end}}
+	<form method="post" action="/admin/shop/categories">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label for="nc-title">Name</label>
+		<input id="nc-title" name="title" value="{{$d.New.Title}}" maxlength="200" required placeholder="z. B. Weißwein">
+		{{if $d.All}}<label for="nc-parent">Übergeordnete Kategorie</label>
+		<select id="nc-parent" name="parent_id"><option value="0">Keine (oberste Ebene)</option>{{range $d.All}}<option value="{{.ID}}"{{if eq .ID $d.New.ParentID}} selected{{end}}>{{.Title}}</option>{{end}}</select>{{end}}
+		<button type="submit">Kategorie anlegen</button>
+	</form>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "shop/shop.css"}}">
+<script src="{{asset "shop/shop-admin.js"}}" defer></script>

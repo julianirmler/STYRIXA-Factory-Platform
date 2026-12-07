@@ -10,7 +10,7 @@ test:
 	cd cms-template && go vet -tags "$(CMS_TAGS)" ./... && go test -tags "$(CMS_TAGS)" ./...
 	# Alle Module zusammen: vet, Templates (Admin-Templates werden erst beim Rendern
 	# geparst) und Mindestrolle jeder Admin-Route (Session 4.4).
-	cd cms-template && go vet -tags "$(ALL_TAGS)" ./... && go test -tags "$(ALL_TAGS)" -run '^(TestAdminTemplatesParse|TestRouteTableComplete|TestRolesPerRoute)$$' ./cmd/styrixa
+	cd cms-template && go vet -tags "$(ALL_TAGS)" ./... && go test -tags "$(ALL_TAGS)" -run '^(TestAdminTemplatesParse|TestRouteTableComplete|TestRolesPerRoute|TestShopDownloadsNotPublic)$$' ./cmd/styrixa
 	cd factory-api && go vet ./... && go test ./...
 
 # Smoke-Test (ADR-010): echtes Binary bauen, starten, /install → Login → Seite

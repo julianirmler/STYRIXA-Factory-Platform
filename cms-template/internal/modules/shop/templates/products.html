@@ -1,0 +1,65 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Produkte</h1>
+		<p class="page-sub">Waren, Downloads und Dienstleistungen mit Varianten, Preisen und Pflichtangaben.</p>
+	</div>
+	<div class="page-actions"><a class="btn-secondary btn" href="/admin/shop/categories">{{icon "folder"}}Kategorien</a><a class="btn" href="#neu">{{icon "plus"}}Neues Produkt</a></div>
+</div>{{end}}
+<div data-styrixa-template="shop-products">
+{{with .Data.Error}}<p class="err" role="alert" id="product-error">{{.}}</p>{{end}}
+
+<div class="toolbar">
+	<nav class="tabs" aria-label="Filter">
+	{{- range .Data.Tabs}}
+		<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} · {{.Count}}</a>
+	{{- end}}
+	</nav>
+	<form method="get" action="/admin/shop/products" class="search" role="search">
+		{{with .Data.Status}}<input type="hidden" name="status" value="{{.}}">{{end}}
+		<label for="product-q" class="visually-hidden">Produkte durchsuchen</label>
+		<input id="product-q" name="q" type="search" value="{{.Data.Query}}" maxlength="100" placeholder="Name oder Artikelnummer">
+		<button type="submit" class="btn-secondary" aria-label="Suchen">{{icon "search"}}</button>
+	</form>
+</div>
+
+{{if .Data.Rows}}
+<div class="table-box">
+<table>
+	<thead><tr><th scope="col">Produkt</th><th scope="col">Typ</th><th scope="col">Status</th><th scope="col">Preis</th><th scope="col">Lager</th><th scope="col"><span class="visually-hidden">Aktion</span></th></tr></thead>
+	<tbody>
+	{{- range .Data.Rows}}
+		<tr>
+			<td><a class="row-title" href="/admin/shop/products/{{.ID}}">{{.Title}}</a></td>
+			<td>{{.TypeLabel}}</td>
+			<td><span class="badge{{if eq .Status "active"}} badge-ok{{else if eq .Status "draft"}} badge-warn{{end}}">{{.StatusLabel}}</span></td>
+			<td>{{if .Price}}{{.Price}}{{else}}<span class="muted">keine Variante</span>{{end}}</td>
+			<td>{{if and .Variants .TrackStock}}{{.Stock}}{{else}}<span class="muted">–</span>{{end}}</td>
+			<td class="actions"><a href="/admin/shop/products/{{.ID}}">Bearbeiten<span class="visually-hidden">: {{.Title}}</span></a></td>
+		</tr>
+	{{- end}}
+	</tbody>
+</table>
+</div>
+{{else if .Data.Total}}
+<p class="notice">Kein Produkt passt zu diesem Filter.{{if .Data.Query}} <a href="/admin/shop/products">Suche aufheben</a>{{end}}</p>
+{{else}}
+<p class="notice">Noch keine Produkte – leg unten das erste an.</p>
+{{end}}
+
+<section class="card" id="neu" aria-labelledby="neu-h">
+	<h2 id="neu-h">Neues Produkt</h2>
+	<form method="post" action="/admin/shop/products">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="new-title">Produktname</label>
+		<input id="new-title" name="title" value="{{.Data.Title}}" maxlength="200" required placeholder="z. B. Grüner Veltliner Reserve"{{if .Data.Error}} aria-describedby="product-error"{{end}}>
+		<fieldset>
+			<legend class="label">Produkttyp</legend>
+			{{- range .Data.Types}}
+			<label class="check"><input type="radio" name="product_type" value="{{.Value}}"{{if eq .Value $.Data.Type}} checked{{end}}>{{.Label}}</label>
+			{{- end}}
+		</fieldset>
+		<p class="hint">Das Produkt startet als Entwurf. Aktiv schalten geht, sobald es eine Variante mit Preis hat.</p>
+		<button type="submit">Produkt anlegen</button>
+	</form>
+</section>
+</div>

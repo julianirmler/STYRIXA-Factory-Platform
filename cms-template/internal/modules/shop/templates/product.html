@@ -1,0 +1,243 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<p class="page-kicker"><a href="/admin/shop/products">{{icon "chevron-left"}}Produkte</a></p>
+		<h1>{{.Data.Product.Title}}</h1>
+		<p class="page-sub">{{range .Data.Types}}{{if eq .Value $.Data.Product.Type}}{{.Label}}{{end}}{{end}} · <code>/shop/{{.Data.Product.Slug}}</code></p>
+	</div>
+</div>{{end}}
+{{$d := .Data}}{{$p := .Data.Product}}
+<div data-styrixa-template="shop-product" class="shop-product">
+<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{$d.Disclaimer}}</p>
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{.}}</p>{{end}}
+{{if and $d.Error (eq $d.ErrorAt "product")}}<p class="err" role="alert" id="product-error">{{$d.Error}}</p>{{end}}
+{{if and $d.Error (eq $d.ErrorAt "downloads")}}<p class="err" role="alert">{{$d.Error}}</p>{{end}}
+
+<div class="split">
+<div class="split-main stack">
+<form method="post" action="/admin/shop/products/{{$p.ID}}" id="product-form" class="stack">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+
+	<section class="card" aria-labelledby="h-basis">
+		<h2 id="h-basis">Grunddaten</h2>
+		<label for="p-title">Produktname</label>
+		<input id="p-title" name="title" value="{{$p.Title}}" maxlength="200" required>
+		<label for="p-slug">Adresse</label>
+		<input id="p-slug" name="slug" value="{{$p.Slug}}" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="p-slug-hint">
+		<p class="hint" id="p-slug-hint">Teil der Adresse <code>/shop/…</code>; leer lassen, um sie aus dem Namen zu bilden.</p>
+		<label for="p-type">Produkttyp</label>
+		<select id="p-type" name="product_type" aria-describedby="p-type-hint">
+			{{range $d.Types}}<option value="{{.Value}}"{{if eq .Value $p.Type}} selected{{end}}>{{.Label}}</option>{{end}}
+		</select>
+		<p class="hint" id="p-type-hint">Der Typ bestimmt die Pflichtangaben: Lieferzeit und Garantie bei Waren, Dateien bei Downloads.</p>
+		<label for="p-brand">Marke</label>
+		<input id="p-brand" name="brand" value="{{$p.Brand}}" maxlength="100">
+		<label for="p-summary">Kurzbeschreibung</label>
+		<textarea id="p-summary" name="summary" maxlength="300" rows="3" aria-describedby="p-summary-hint">{{$p.Summary}}</textarea>
+		<p class="hint" id="p-summary-hint">Ein bis zwei Sätze, die die wichtigste Frage zum Produkt beantworten – erscheinen in Übersichten und Suchmaschinen.</p>
+	</section>
+
+	<section class="card" aria-labelledby="h-text">
+		<h2 id="h-text">Produkttext</h2>
+		{{if $d.Blocks}}
+		<div data-styrixa-blocks data-input="p-body"{{if $d.IsAdmin}} data-allow-raw="1"{{end}} class="shop-blocks"><div class="editorjs"></div></div>
+		<noscript><p class="hint">Der Text-Editor braucht JavaScript. Ohne JavaScript bleibt der gespeicherte Text unverändert.</p></noscript>
+		{{else}}<p class="hint">Der Text-Editor ist in dieser Ausgabe nicht verfügbar.</p>{{end}}
+		<input type="hidden" id="p-body" name="body" value="{{$p.Body}}">
+	</section>
+
+	<section class="card" aria-labelledby="h-bilder">
+		<h2 id="h-bilder">Bilder</h2>
+		<ul class="shop-images" data-shop-images>
+		{{- range $d.Images}}
+			<li><img src="{{.Thumb}}" alt="{{.Alt}}" width="120" height="120" loading="lazy">
+				<input type="hidden" name="media" value="{{.ID}}">
+				<button type="button" class="btn-secondary" data-shop-image-up hidden>Nach vorne</button>
+				<button type="button" class="btn-secondary" data-shop-image-remove hidden>Entfernen</button></li>
+		{{- end}}
+		</ul>
+		{{if $d.Picker}}<button type="button" class="btn-secondary" data-shop-image-add hidden>{{icon "image"}}Bild aus der Mediathek</button>
+		<p class="hint">Das erste Bild ist das Hauptbild. Alternativtexte pflegst du in der <a href="/admin/media">Mediathek</a>.</p>
+		<noscript><p class="hint">Bilder auswählen und sortieren braucht JavaScript.</p></noscript>
+		{{else}}<p class="hint">Ohne Mediathek gibt es keine Produktbilder.</p>{{end}}
+	</section>
+
+	<section class="card" aria-labelledby="h-pflicht">
+		<h2 id="h-pflicht">Pflichtangaben</h2>
+		<label for="p-delivery">Lieferzeit in Tagen (nur Waren)</label>
+		<input id="p-delivery" name="delivery_days" type="number" min="1" max="{{$d.DeliveryMax}}" value="{{$p.DeliveryDay}}" inputmode="numeric" aria-describedby="p-delivery-hint">
+		<p class="hint" id="p-delivery-hint">Höchstens {{$d.DeliveryMax}} Tage – ohne andere Vereinbarung muss in dieser Frist geliefert werden (§ 7a KSchG).</p>
+
+		<label for="p-age">Altersgrenze</label>
+		<select id="p-age" name="min_age" aria-describedby="p-age-hint">
+			{{range $d.MinAges}}<option value="{{.Value}}"{{if eq .Value (printf "%d" $p.MinAge)}} selected{{end}}>{{.Label}}</option>{{end}}
+		</select>
+		<p class="hint" id="p-age-hint">Kunden bestätigen das Alter an der Kasse. Die Zustellung nur an Erwachsene organisiert der Betreiber (z. B. Versand mit Altersprüfung).</p>
+
+		<fieldset class="shop-group">
+			<legend>Herstellergarantie (nur Waren)</legend>
+			<label for="p-warranty">Kostenlose Herstellergarantie in Monaten</label>
+			<input id="p-warranty" name="warranty_months" type="number" min="0" max="600" value="{{$p.Warranty}}" inputmode="numeric" aria-describedby="p-warranty-hint">
+			<p class="hint" id="p-warranty-hint">0 = keine. Mehr als {{$d.LabelMinimum}} Monate (in Halbjahresschritten) zeigt das EU-Garantielabel – nur, wenn der Hersteller die Garantie kostenlos gewährt.</p>
+			<label for="p-wbrand">Marke laut Hersteller</label>
+			<input id="p-wbrand" name="warranty_brand" value="{{$p.WarrantyBr}}" maxlength="100">
+			<label for="p-wmodel">Modell laut Hersteller</label>
+			<input id="p-wmodel" name="warranty_model" value="{{$p.WarrantyMod}}" maxlength="100">
+		</fieldset>
+
+		<fieldset class="shop-group">
+			<legend>Speditionsware</legend>
+			<label class="check"><input type="checkbox" name="freight" value="1"{{if $p.Freight}} checked{{end}}>Kann nicht normal per Post zurückgeschickt werden</label>
+			<label for="p-return">Rücksendekosten für den Kunden</label>
+			<input id="p-return" name="return_cost" value="{{$d.ReturnCost}}" inputmode="decimal" placeholder="z. B. 89,00" aria-describedby="p-return-hint">
+			<p class="hint" id="p-return-hint">Pflicht bei Speditionsware: Die Höhe steht in der Widerrufsbelehrung und auf der Produktseite.</p>
+		</fieldset>
+
+		<label for="p-excl">Ausschluss des Widerrufsrechts</label>
+		<select id="p-excl" name="withdrawal_exclusion" aria-describedby="p-excl-hint">
+			<option value="">Kein Ausschluss</option>
+			{{range $d.Exclusions}}<option value="{{.Code}}"{{if eq .Code $p.Exclusion}} selected{{end}}>{{.Label}} ({{.Law}})</option>{{end}}
+		</select>
+		<p class="hint" id="p-excl-hint">Nur wählen, wenn der Grund wirklich zutrifft. Bei Downloads und Dienstleistungen holt die Kasse die nötige Zustimmung ein – dafür hier nichts wählen.</p>
+	</section>
+
+	{{if $d.Categories}}
+	<section class="card" aria-labelledby="h-kat">
+		<h2 id="h-kat">Kategorien</h2>
+		<fieldset>
+			<legend class="visually-hidden">Kategorien</legend>
+			{{- range $d.Categories}}
+			<label class="check{{with .Depth}} shop-depth-{{if gt . 3}}3{{else}}{{.}}{{end}}{{end}}"><input type="checkbox" name="category" value="{{.ID}}"{{if .Checked}} checked{{end}}>{{.Title}}</label>
+			{{- end}}
+		</fieldset>
+	</section>
+	{{end}}
+</form>
+
+<section class="card" id="varianten" aria-labelledby="h-var">
+	<h2 id="h-var">Varianten</h2>
+	<p class="hint">Jede Variante hat eine eigene Artikelnummer, einen Preis (brutto, inkl. USt.) und einen Lagerbestand.{{if not $d.IsAdmin}} Preise ändern und Varianten anlegen dürfen Administratoren.{{end}}</p>
+	{{- range $d.Variants}}
+	{{$at := printf "variant-%d" .ID}}
+	<details class="shop-variant"{{if eq $d.ErrorAt $at}} open{{end}}>
+		<summary><strong>{{.SKU}}</strong>{{with .Name}} · {{.}}{{end}} · {{.PriceLabel}}{{if .TrackStock}} · Lager {{.Stock}}{{end}}</summary>
+		{{if eq $d.ErrorAt $at}}<p class="err" role="alert" id="err-{{.ID}}">{{$d.Error}}</p>{{end}}
+		<form method="post" action="/admin/shop/variants/{{.ID}}">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<div class="grid-auto">
+				<div><label for="v{{.ID}}-sku">Artikelnummer (SKU)</label><input id="v{{.ID}}-sku" name="sku" value="{{.SKU}}" maxlength="64" required></div>
+				<div><label for="v{{.ID}}-name">Variantenname</label><input id="v{{.ID}}-name" name="name" value="{{.Name}}" maxlength="100" placeholder="z. B. 0,75 l"></div>
+				<div><label for="v{{.ID}}-gtin">GTIN/EAN</label><input id="v{{.ID}}-gtin" name="gtin" value="{{.GTIN}}" maxlength="20" inputmode="numeric"></div>
+				<div><label for="v{{.ID}}-price">Preis in €</label><input id="v{{.ID}}-price" name="price" value="{{.PriceInput}}" inputmode="decimal"{{if not $d.IsAdmin}} disabled{{end}} required></div>
+				<div><label for="v{{.ID}}-cmp">Streichpreis in €</label><input id="v{{.ID}}-cmp" name="compare_at" value="{{.CompareInput}}" inputmode="decimal"{{if not $d.IsAdmin}} disabled{{end}}></div>
+				<div><label for="v{{.ID}}-stock">Lagerbestand</label><input id="v{{.ID}}-stock" name="stock" type="number" min="0" value="{{.Stock}}" inputmode="numeric"></div>
+				<div><label for="v{{.ID}}-weight">Gewicht in g</label><input id="v{{.ID}}-weight" name="weight_g" type="number" min="0" value="{{.WeightG}}" inputmode="numeric"></div>
+				<div><label for="v{{.ID}}-amount">Inhalt (Grundpreis)</label><input id="v{{.ID}}-amount" name="content_amount" value="{{.ContentAmount}}" inputmode="decimal" placeholder="z. B. 0,75"></div>
+				<div><label for="v{{.ID}}-unit">Einheit</label><select id="v{{.ID}}-unit" name="content_unit"><option value="">–</option>{{$u := .ContentUnit}}{{range $d.Units}}<option value="{{.Value}}"{{if eq .Value $u}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+			</div>
+			<label class="check"><input type="checkbox" name="track_stock" value="1"{{if .TrackStock}} checked{{end}}>Lagerbestand führen</label>
+			{{with .History}}<p class="hint">Preisverlauf (für den 30-Tage-Tiefstpreis): {{range $i, $h := .}}{{if $i}} · {{end}}{{$h.Price}} <span class="muted">({{$h.At}})</span>{{end}}</p>{{end}}
+			<div class="form-actions"><button type="submit">Variante speichern</button></div>
+		</form>
+		{{if $d.IsAdmin}}<form method="post" action="/admin/shop/variants/{{.ID}}/delete" data-confirm="Variante {{.SKU}} löschen?">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-danger">Variante löschen</button>
+		</form>{{end}}
+	</details>
+	{{- else}}
+	<p class="notice">Noch keine Variante – ohne Variante hat das Produkt keinen Preis und kann nicht aktiv werden.</p>
+	{{- end}}
+
+	{{if $d.IsAdmin}}
+	<details class="shop-variant"{{if or (eq $d.ErrorAt "new-variant") (not $d.Variants)}} open{{end}}>
+		<summary>{{icon "plus"}}Neue Variante</summary>
+		{{if eq $d.ErrorAt "new-variant"}}<p class="err" role="alert">{{$d.Error}}</p>{{end}}
+		{{$n := $d.NewVariant}}
+		<form method="post" action="/admin/shop/products/{{$p.ID}}/variants">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<div class="grid-auto">
+				<div><label for="nv-sku">Artikelnummer (SKU)</label><input id="nv-sku" name="sku" value="{{$n.SKU}}" maxlength="64" required></div>
+				<div><label for="nv-name">Variantenname</label><input id="nv-name" name="name" value="{{$n.Name}}" maxlength="100" placeholder="z. B. Größe M"></div>
+				<div><label for="nv-gtin">GTIN/EAN</label><input id="nv-gtin" name="gtin" value="{{$n.GTIN}}" maxlength="20" inputmode="numeric"></div>
+				<div><label for="nv-price">Preis in € (brutto)</label><input id="nv-price" name="price" value="{{$n.Price}}" inputmode="decimal" required placeholder="12,90"></div>
+				<div><label for="nv-cmp">Streichpreis in €</label><input id="nv-cmp" name="compare_at" value="{{$n.CompareAt}}" inputmode="decimal"></div>
+				<div><label for="nv-stock">Lagerbestand</label><input id="nv-stock" name="stock" type="number" min="0" value="{{$n.Stock}}" inputmode="numeric"></div>
+				<div><label for="nv-weight">Gewicht in g</label><input id="nv-weight" name="weight_g" type="number" min="0" value="{{$n.WeightG}}" inputmode="numeric"></div>
+				<div><label for="nv-amount">Inhalt (Grundpreis)</label><input id="nv-amount" name="content_amount" value="{{$n.ContentAmount}}" inputmode="decimal" placeholder="z. B. 0,75"></div>
+				<div><label for="nv-unit">Einheit</label><select id="nv-unit" name="content_unit"><option value="">–</option>{{range $d.Units}}<option value="{{.Value}}"{{if eq .Value $n.ContentUnit}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+			</div>
+			<label class="check"><input type="checkbox" name="track_stock" value="1"{{if $n.TrackStock}} checked{{end}}>Lagerbestand führen</label>
+			<div class="form-actions"><button type="submit">Variante anlegen</button></div>
+		</form>
+	</details>
+	{{end}}
+</section>
+
+{{if eq $p.Type "digital"}}
+<section class="card" id="dateien" aria-labelledby="h-dateien">
+	<h2 id="h-dateien">Download-Dateien</h2>
+	<p class="hint">Die Dateien sind privat: Es gibt keinen öffentlichen Link. Käufer erhalten nach der Zahlung einen persönlichen, ablaufenden Link.</p>
+	{{if $d.Downloads}}
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Datei</th><th scope="col">Größe</th><th scope="col">Für</th><th scope="col">Prüfsumme (SHA-256)</th>{{if $d.IsAdmin}}<th scope="col"><span class="visually-hidden">Aktion</span></th>{{end}}</tr></thead>
+		<tbody>
+		{{- range $d.Downloads}}
+			<tr><td>{{.Name}}</td><td>{{.SizeLabel}}</td><td>{{.VariantLabel}}</td><td><code class="muted shop-hash" title="{{.SHA256}}">{{.SHA256}}</code></td>
+			{{if $d.IsAdmin}}<td class="actions"><form method="post" action="/admin/shop/downloads/{{.ID}}/delete" data-confirm="Datei {{.Name}} löschen?">
+				<input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn-danger">Löschen<span class="visually-hidden">: {{.Name}}</span></button></form></td>{{end}}</tr>
+		{{- end}}
+		</tbody>
+	</table>
+	</div>
+	{{else}}<p class="notice">Noch keine Datei – ein Download-Produkt braucht mindestens eine, bevor es aktiv werden kann.</p>{{end}}
+	<form class="shop-upload" method="post" action="/admin/shop/products/{{$p.ID}}/downloads" enctype="multipart/form-data" data-shop-upload data-csrf="{{$.CSRF}}">
+		{{if $d.Variants}}<label for="dl-variant">Für Variante</label>
+		<select id="dl-variant" name="variant_id"><option value="0">Alle Varianten</option>{{range $d.Variants}}<option value="{{.ID}}">{{.SKU}}{{with .Name}} · {{.}}{{end}}</option>{{end}}</select>{{end}}
+		<label for="dl-file">Datei</label>
+		<input id="dl-file" name="file" type="file" required aria-describedby="dl-hint">
+		<p class="hint" id="dl-hint">Höchstens {{$d.MaxMB}} MB je Datei. Manche Webhoster begrenzen Uploads stärker – bricht der Upload ab, bitte eine kleinere Datei versuchen.</p>
+		<div class="form-actions"><button type="submit" data-shop-upload-start disabled>{{icon "upload"}}Hochladen</button></div>
+		<p class="hint" role="status" data-shop-upload-status></p>
+		<noscript><p class="err">Das Hochladen braucht JavaScript.</p></noscript>
+	</form>
+</section>
+{{end}}
+</div>
+
+<aside class="split-side" aria-label="Status und Veröffentlichung">
+	<section class="card" aria-labelledby="h-status">
+		<h2 id="h-status">Status</h2>
+		<label for="p-status">Sichtbarkeit</label>
+		<select id="p-status" name="status" form="product-form" aria-describedby="p-status-hint">
+			{{range $d.Statuses}}<option value="{{.Value}}"{{if eq .Value $p.Status}} selected{{end}}>{{.Label}}</option>{{end}}
+		</select>
+		<p class="hint" id="p-status-hint">Aktive Produkte erscheinen im Shop. Archivierte bleiben für alte Bestellungen erhalten.</p>
+		<label for="p-tax">Steuerklasse</label>
+		<select id="p-tax" name="tax_class" form="product-form"{{if not $d.IsAdmin}} disabled aria-describedby="p-tax-hint"{{end}}>
+			{{range $d.TaxClasses}}<option value="{{.Value}}"{{if eq .Value $p.TaxClass}} selected{{end}}>{{.Label}}</option>{{end}}
+		</select>
+		{{if not $d.IsAdmin}}<p class="hint" id="p-tax-hint">Die Steuerklasse ändern Administratoren.</p>{{end}}
+		<div class="form-actions"><button type="submit" form="product-form">Produkt speichern</button></div>
+		<p class="hint">Zuletzt geändert: {{$p.UpdatedAt}}</p>
+	</section>
+	{{if $d.IsAdmin}}
+	<section class="card" aria-labelledby="h-del">
+		<h2 id="h-del">Löschen</h2>
+		<p class="hint">Bereits bestellte Produkte lassen sich nur archivieren.</p>
+		<form method="post" action="/admin/shop/products/{{$p.ID}}/delete" data-confirm="Produkt endgültig löschen? Varianten und Dateien werden mit gelöscht.">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-danger">Produkt löschen</button>
+		</form>
+	</section>
+	{{end}}
+</aside>
+</div>
+</div>
+<link rel="stylesheet" href="{{asset "shop/shop.css"}}">
+{{range extensions "media-picker"}}{{if .Style}}<link rel="stylesheet" href="{{.URL}}">
+{{else}}<script src="{{.URL}}" defer></script>
+{{end}}{{end -}}
+{{if $d.Blocks}}{{range extensions "block-editor"}}{{if .Style}}<link rel="stylesheet" href="{{.URL}}">
+{{else}}<script src="{{.URL}}" nonce="{{$.StyleNonce}}" defer></script>
+{{end}}{{end}}{{end -}}
+<script src="{{asset "shop/shop-admin.js"}}" defer></script>
