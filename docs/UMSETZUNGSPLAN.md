@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **47 Sessions** (vorher 44, dann 34; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **58 Sessions** (vorher 47, 44, 34; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -383,7 +383,34 @@ Anforderungskatalog mit Quellen: [`docs/shop/RECHTSRAHMEN-AT.md`](shop/RECHTSRAH
 - [ ] **5.10** Compliance-Abnahme: Testbestellungen je Produkttyp (Ware AT, Ware DE mit OSS, Download, Dienstleistung, Wein 18+) im Stripe-Testmodus inkl. EPS/PayPal, Widerruf, Erstattung, Gutschrift; automatischer Prüftest aller `R-…`; Betreiber-Checkliste aus dem Katalog in die Kunden-Doku übernehmen
   - *Abnahme:* alle `R-…` grün oder begründet als Betreiberpflicht markiert
 
-## Phase K – KI-Modul `mod_ai` (4 Sessions, nach Phase 5)
+## Phase E – Erweiterungen für Websites (11 Sessions, nach Phase 5, vor K)
+
+Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08.12.2026. Details, Regeln und offene Fragen: [`docs/phasen/PHASE-E.md`](phasen/PHASE-E.md).
+
+- [ ] 🟣 **E.1** Factory: Build bei Bedarf – `release.yml` baut nur Vorlagen + schon bestellte Kombinationen, neuer Workflow `build.yml` für neue Kombinationen (reproduzierbar, signiert), factory-api startet und verfolgt den Lauf, UI-Wartezustand
+  - *Abnahme:* neue Kombination → Build → gültige Signatur; zweiter Build gleiche SHA-256; ungültige Kombination abgelehnt; Token nie im Log
+- [ ] **E.2** Formulare I (Kern): Formular-Definition, Feldtypen, Datenschutz-Checkbox, Editor-Block, Kern-Template, Spamschutz ohne Fremddienst, Mail nach der Antwort, Schnittstelle `FormHandler`
+  - *Abnahme:* Absenden speichert und mailt (auch CGI); Spam-Tests tabellengetrieben
+- [ ] **E.3** Formulare II: Formular-Baukasten im Admin, Einsendungen mit CSV-Export, Löschfristen, Anbindung an Auskunft/Anonymisierung (5.9)
+  - *Abnahme:* Löschfrist per Lazy-Job; Einsendungen im Auskunfts-Export
+- [ ] 🟣 **E.4** Mehrsprachigkeit I: Sprachen in den Settings, Übersetzungsgruppen je Seite, `/{lang}/`-Adressen, Menü je Sprache, Theme-Daten `.Lang`/`.Translations`, Sprachumschalter im Pflicht-Hook
+  - *Abnahme:* Standardsprache und bestehende Adressen unverändert; ohne zweite Sprache byte-gleiche Ausgabe
+- [ ] **E.5** Mehrsprachigkeit II: `hreflang` + `x-default`, Sitemap, JSON-LD, Kern-Textkatalog de/en, SEO-Felder und Alt-Texte je Sprache, Übersicht „Übersetzungen“
+  - *Abnahme:* hreflang auf allen übersetzten Seiten; Filter fehlt/veraltet
+- [ ] **E.6** Mitgliederbereich (`mod_users`): Sichtbarkeit je Seite, Registrierung mit Freischaltung oder Einladung, private Dateien für Mitglieder, geschützte Seiten nicht in Sitemap/Suche
+  - *Abnahme:* Gast → Login, Mitglied → Seite; ohne `mod_users` keine Option
+- [ ] **E.7** Veranstaltungen (`mod_events` I): neues Modul, Liste/Detail, JSON-LD `Event`, ICS-Download und Abo-Feed, Admin mit Monatsraster
+  - *Abnahme:* Isolationstest; Build bei Bedarf mit `mod_events` erfolgreich
+- [ ] **E.8** Anmeldungen (`mod_events` II): Platzvergabe ohne Überbuchung, Warteliste, Bestätigung mit ICS, Storno-Link, Teilnehmerliste
+  - *Abnahme:* parallele Anmeldungen überbuchen nie
+- [ ] **E.9** Termine/Buchungen (`mod_events` III): Leistungen, Öffnungszeiten, Ausnahmen, freie Zeitfenster, Bestätigung/Freigabe, Erinnerung
+  - *Abnahme:* Slot-Berechnung tabellengetrieben inkl. Sommerzeit; keine Doppelbuchung
+- [ ] **E.10** Newsletter (`mod_newsletter`): Anmeldung mit Double-Opt-in im CMS, Übergabe an externen EU-Dienst, Abgleich der Abmeldungen, Datenschutz-Textbaustein
+  - *Abnahme:* erst nach Bestätigung beim Dienst (Fake-Server-Test); API-Schlüssel nie im Log
+- [ ] **E.11** Theme-Spezifikation v1.1, Factory-Texte, Kunden-Doku, Smoke-Test, Release `v0.6.0`
+  - *Abnahme:* v1-Themes weiter gültig; Smoke-Test mit Formular, Sprache, Anmeldung, Buchung
+
+## Phase K – KI-Modul `mod_ai` (4 Sessions, nach Phase E)
 
 Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“ (Erweiterung)** wählbar und standardmäßig nicht ausgewählt; ohne Häkchen enthält das CMS keinen KI-Code (Build-Tag `mod_ai`). Kern der ersten Version: das CMS als **Claude-Connector** (Remote-MCP-Server), mit dem Seiten, SEO-Felder und Alt-Texte aus Claude heraus bearbeitet werden – standardmäßig nur als Entwurf.
 
@@ -397,7 +424,7 @@ Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“
 - [ ] **K.4** *(optional, Entscheidung offen)* KI-Button direkt im Editor („Mit KI überarbeiten“) über die Claude-API per HTTPS mit API-Schlüssel des Betreibers – Vorschlag als Entwurf, Übernahme nur per Klick
   - *Abnahme:* Schlüssel nie im Log, Vorschlag durchläuft den Sanitizer, Fehler/Timeout ohne Datenverlust
 
-*Auswirkung auf die Factory:* ein weiteres frei wählbares Modul verdoppelt die vorgebauten Kombinationen (36 → 72, Pakete 144 → 288) und etwa die Dauer des Release-Laufs.
+*Auswirkung auf die Factory:* ein weiteres frei wählbares Modul verdoppelt die möglichen Kombinationen – seit ADR-015 (E.1) werden sie bei Bedarf gebaut statt alle vorgebaut.
 
 ## Phase 6 – Factory produktreif → M4 (4 Sessions)
 

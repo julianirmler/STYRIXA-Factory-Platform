@@ -162,7 +162,7 @@ Vorhanden – benutzen, nicht neu bauen:
 
 1. Session in `docs/UMSETZUNGSPLAN.md` abhaken, Abweichungen notieren; erfüllte `R-…`-IDs im Katalog mit Test-Namen ergänzen.
 2. Committen (eine Session = ein oder wenige Commits), pushen, CI grün.
-3. Nach Session 5.10: Release `v0.5.0`, in `CLAUDE.md` „Aktuelle Phase“ auf `@docs/phasen/PHASE-6.md` umstellen (Datei existiert ggf. noch nicht – Nutzer informieren).
+3. Nach Session 5.10: Release `v0.5.0`, in `CLAUDE.md` „Aktuelle Phase“ auf `@docs/phasen/PHASE-E.md` umstellen (Reihenfolge seit 08.12.2026: 5 → E → K → 6 → 7).
 
 ## Offene Fragen (vor der jeweiligen Session klären, nicht eigenmächtig entscheiden)
 

@@ -7,7 +7,7 @@ Leitlinie für alle Entscheidungen: **die günstigste Lösung, die das Risiko vo
 | 001 | Bilder ohne CGO | ✅ entschieden |
 | 002 | Admin-Oberfläche | ✅ entschieden |
 | 003 | Block-Editor | ✅ entschieden |
-| 004 | Builds: vorgebaut statt Build-Server | ✅ entschieden, umgesetzt (`release.yml`) |
+| 004 | Builds: vorgebaut statt Build-Server | ✅ umgesetzt (`release.yml`); ab Phase E teilweise ersetzt durch ADR-015 |
 | 005 | Hintergrundaufgaben | ✅ entschieden |
 | 006 | Updates der Kunden-CMS | ✅ entschieden |
 | 007 | Zahlungen und Rechtliches im Shop | ✅ entschieden (ergänzt 25.11.2026: AT/EU, Produktarten, Widerrufsbutton, Labels), Stripe umgesetzt |
@@ -16,6 +16,8 @@ Leitlinie für alle Entscheidungen: **die günstigste Lösung, die das Risiko vo
 | 010 | Tests | ✅ entschieden |
 | 011 | Factory-Konten und Abrechnung | ⚠️ Geschäftsmodell offen (einzige offene Entscheidung) |
 | 012 | PHP-Brücke für Webspaces ohne CGI (z. B. easyname) | ✅ entschieden 26.11.2026, Umsetzung Session 2.4 – vorbehaltlich Hoster-Probe |
+| 015 | Builds bei Bedarf statt aller Kombinationen | ✅ entschieden 08.12.2026, Umsetzung E.1 |
+| 016 | Erweiterungen ohne Code-Plugins | ✅ entschieden 08.12.2026, Umsetzung Phase E |
 
 ---
 
@@ -57,6 +59,7 @@ Leitlinie für alle Entscheidungen: **die günstigste Lösung, die das Risiko vo
 - Quelle der Wahrheit für Module und Abhängigkeiten: `cms-template/modules.json` → `tools/matrix`.
 - Kein Build-Worker, keine Sandbox, keine Warteschlange, kein Build-Cache, keine Build-Server-Kosten. „Build“ dauert für den Kunden < 1 s.
 - Schwelle zum Umdenken: Jedes neue unabhängige optionale Modul verdoppelt die Pakete. Ab ca. 300 Kombinationen pro Plattform auf Build-on-Demand umstellen (der Code aus `release.yml` ist dafür die Basis).
+- **Nachtrag 08.12.2026:** Mit `mod_ai`, `mod_events` und `mod_newsletter` wären es ca. 288 Kombinationen (> 1.100 Pakete) – ersetzt durch **ADR-015**.
 
 **Warum:** Eliminiert Phase-2-Sessions 2.1/2.2 fast vollständig und jede Sicherheitsfrage rund um Code-Ausführung auf dem Server.
 
@@ -156,3 +159,28 @@ Erlaubte Abhängigkeiten: `modernc.org/sqlite`, `golang.org/x/crypto`. Sonst nur
 - **Offen (vor K.1 bzw. K.4 klären):** ob die Freigabe „veröffentlichen“ überhaupt angeboten wird; ob zusätzlich ein Editor-Button über die Claude-API (Schlüssel des Betreibers) kommt (K.4).
 
 **Warum:** Günstigste Lösung, die „jede Seite mit KI bearbeiten“ vollständig löst, ohne SDK und ohne laufende Kosten im CMS; die Build-Tag-Architektur hält das Modul aus allen anderen Paketen heraus.
+
+## 015 – Builds bei Bedarf statt aller Kombinationen
+
+**Anlass:** 08.12.2026 – neue optionale Module (KI, Veranstaltungen/Termine, Newsletter) würden die vorgebauten Pakete auf über 1.000 pro Release treiben.
+
+**Entscheidung:**
+- `release.yml` baut nur noch die **Vorlagen-Kombinationen** und jede Kombination, die schon einmal bestellt wurde (`builds/bestellt.json`). Alle anderen gültigen Kombinationen baut ein eigener Workflow **bei der ersten Bestellung** in GitHub Actions – nicht die Factory selbst. Danach liegt das Paket am Release und ist sofort verfügbar.
+- Builds sind reproduzierbar (`-trimpath`, `-buildvcs=false`, leere Build-ID) und werden mit demselben ed25519-Schlüssel signiert; die Prüfung im CMS und im Selbst-Update (ADR-006) bleibt unverändert.
+- Die factory-api startet den Workflow über die GitHub-API mit einem fein abgestuften Token (nur `actions:write` auf dieses Repo), das ausschließlich aus einer Umgebungsvariable kommt und nie geloggt wird. Gültigkeit der Kombination wird vor dem Start gegen `modules.json` geprüft.
+- Wartezeit für den Kunden bei einer neuen Kombination: einige Minuten, mit Fortschrittsanzeige.
+
+**Warum:** Günstigste Lösung, die die Zahl der Pakete begrenzt, ohne Build-Server und ohne Code-Ausführung auf Factory-Seite; die Sicherheitsargumente von ADR-004 (keine Builds auf eigener Infrastruktur, signierte Pakete) bleiben erhalten.
+
+## 016 – Erweiterungen ohne Code-Plugins
+
+**Anlass:** 08.12.2026 – Wunsch nach Plugins für Mitgliederbereich, Mehrsprachigkeit, Formulare, Termine/Buchungen, Veranstaltungen und Newsletter.
+
+**Entscheidung:**
+- **Keine Code-Plugins.** Go-`plugin` braucht CGO und läuft nicht unter Windows (Regel 1); WebAssembly (z. B. wazero) wäre eine neue Abhängigkeit mit dauerhaft stabiler Schnittstelle und im CGI-Modus langsam. Wieder prüfen erst, wenn Kern-Funktionen und Module nachweislich nicht reichen.
+- **Kern:** Formulare (Grundlage für alle Eingaben von Besuchern) und Mehrsprachigkeit (betrifft alle Seiten, Menüs, Themes und SEO).
+- **Bestehende Module erweitern:** Mitgliederbereich in `mod_users`.
+- **Neue Module mit Build-Tag:** `mod_events` (Veranstaltungen, Anmeldungen, Terminbuchung – dieselbe Logik aus Datum, Plätzen und Bestätigung) und `mod_newsletter`.
+- **Newsletter über externen Dienst:** Das CMS sammelt Anmeldungen mit Double-Opt-in und übergibt bestätigte Kontakte per HTTPS an einen Versanddienst mit Sitz in der EU; Versand, Abmeldung und Statistik macht der Dienst. Eigener Massenversand über das SMTP des Hosters wird gedrosselt und landet oft im Spam.
+
+**Warum:** Deckt alle gewünschten Funktionen mit vorhandenen Bausteinen ab, ohne neue Abhängigkeit und ohne Sicherheitsrisiko durch fremden Code; ADR-015 hält die Factory dabei handhabbar.
