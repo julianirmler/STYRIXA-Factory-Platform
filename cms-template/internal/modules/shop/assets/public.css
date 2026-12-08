@@ -28,6 +28,44 @@
 .stx-garan details[open] img + img, .stx-garan details img + img { margin-top: .5rem; }
 .stx-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: var(--shop-gap) 0; }
 .stx-pagination a, .stx-shop-back a { display: inline-block; min-height: 44px; padding: .65rem 0; }
+/* Warenkorb und Kasse (5.5) */
+.stx-button, .stx-button-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .6rem 1.2rem; border: 2px solid currentColor; border-radius: var(--stx-radius, 6px); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.stx-button { background: var(--stx-color-primary, #0b5f6b); border-color: var(--stx-color-primary, #0b5f6b); color: var(--stx-color-on-primary, #fff); }
+.stx-button-secondary { background: transparent; color: inherit; font-weight: 600; }
+.stx-button:focus-visible, .stx-button-secondary:focus-visible, .stx-check input:focus-visible { outline: 3px solid var(--stx-color-focus, #1a73e8); outline-offset: 2px; }
+.stx-order-button { width: 100%; margin: var(--shop-gap) 0; font-size: 1.125rem; }
+.stx-buy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; margin: var(--shop-gap) 0; }
+.stx-buy label { flex-basis: 100%; font-weight: 600; }
+.stx-buy select, .stx-field input, .stx-field select, .stx-qty { min-height: 44px; max-width: 100%; padding: .5rem; border: 1px solid var(--shop-line); border-radius: var(--stx-radius, 6px); font: inherit; }
+.stx-qty { width: 5rem; }
+.stx-form fieldset { min-width: 0; margin: 0 0 var(--shop-gap); padding: .75rem; border: 1px solid var(--shop-line); border-radius: var(--stx-radius, 6px); }
+.stx-form legend { padding: 0 .25rem; font-weight: 700; }
+.stx-field { display: flex; flex-direction: column; gap: .25rem; margin: .5rem 0; }
+.stx-field input, .stx-field select { width: 100%; }
+.stx-field label { font-weight: 600; }
+.stx-check { display: flex; align-items: flex-start; gap: .6rem; min-height: 44px; padding: .4rem 0; }
+.stx-check input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; }
+.stx-hint, .stx-muted { color: var(--shop-muted); font-size: .875rem; }
+.stx-error { padding: .75rem; border: 2px solid #b3261e; border-radius: var(--stx-radius, 6px); color: #b3261e; font-weight: 600; }
+.stx-notice { padding: .75rem; border: 1px solid var(--shop-line); border-radius: var(--stx-radius, 6px); }
+.stx-table-box { overflow-x: auto; }
+.stx-table-box table { width: 100%; border-collapse: collapse; }
+.stx-table-box th, .stx-table-box td { padding: .5rem; border-bottom: 1px solid var(--shop-line); text-align: left; vertical-align: top; }
+.stx-cart-info { margin: var(--shop-gap) 0; padding: .75rem; border: 1px solid var(--shop-line); border-radius: var(--stx-radius, 6px); }
+.stx-cart-info h2 { margin-top: 0; font-size: 1.125rem; }
+.stx-cart-methods { padding-left: 1.25rem; }
+.stx-steps { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0 0 var(--shop-gap); padding: 0; list-style: none; color: var(--shop-muted); }
+.stx-steps [aria-current] { color: inherit; font-weight: 700; }
+.stx-checkout-addresses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--shop-gap); }
+.stx-checkout-addresses h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.stx-order-summary { margin-top: var(--shop-gap); padding: .75rem; border: 2px solid currentColor; border-radius: var(--stx-radius, 6px); }
+.stx-order-summary h2 { margin-top: 0; }
+.stx-totals { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; margin: .75rem 0 0; }
+.stx-totals dd { margin: 0; text-align: right; }
+.stx-total { font-size: 1.25rem; font-weight: 700; }
+.stx-bank { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; overflow-wrap: anywhere; }
+.stx-bank dd { margin: 0; font-weight: 600; }
+.stx-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (min-width: 768px) {
 	.stx-product-has-media { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 	.stx-product-body, .stx-shop-back { grid-column: 1 / -1; }

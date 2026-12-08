@@ -120,15 +120,18 @@ const publicHooks = `{{define "stx:head"}}<meta charset="utf-8">
 
 // shopHooks sind die Pflicht-Hooks der Shop-Templates (ab Session 5.3):
 // {{template "stx:price" .}} für ein Produkt in catalog.html und product.html,
-// {{template "stx:product" .Product}} in product.html. Die Texte (Preisangabe,
-// Grundpreis, Tiefstpreis, Labels, Hinweise je Produkttyp) erzeugt das
-// Shop-Modul; das Theme bestimmt nur, wo sie stehen.
-const shopHooks = `{{define "stx:price"}}{{.StxPrice}}{{end}}{{define "stx:product"}}{{.StxProduct}}{{end}}`
+// {{template "stx:product" .Product}} in product.html, ab Session 5.5
+// {{template "stx:cart" .Cart}} in cart.html (Liefergebiete und Zahlungsarten
+// zu Beginn des Bestellvorgangs, R-BST-1, und der Weg zur Kasse). Die Texte
+// (Preisangabe, Grundpreis, Tiefstpreis, Labels, Hinweise je Produkttyp)
+// erzeugt das Shop-Modul; das Theme bestimmt nur, wo sie stehen.
+const shopHooks = `{{define "stx:price"}}{{.StxPrice}}{{end}}{{define "stx:product"}}{{.StxProduct}}{{end}}{{define "stx:cart"}}{{.StxCart}}{{end}}`
 
 // ShopHooks nennt je Shop-Template die Pflicht-Hooks (Theme-Prüfung).
 var ShopHooks = map[string][]string{
 	"shop/catalog.html": {"stx:price"},
 	"shop/product.html": {"stx:price", "stx:product"},
+	"shop/cart.html":    {"stx:cart"},
 }
 
 // applyMeta übernimmt die Metadaten der Seite v.Path in v.

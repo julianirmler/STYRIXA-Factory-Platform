@@ -30,6 +30,7 @@ type CSPSources struct {
 	Script  []string
 	Connect []string
 	Img     []string
+	Form    []string // Ziele von Formularen und deren Weiterleitungen (z. B. Stripe Checkout, 5.5)
 }
 
 var cspSourceRE = regexp.MustCompile(`^https://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$`)
@@ -55,7 +56,7 @@ func PublicCSPHeader(extra CSPSources) string {
 		"frame-src https:",
 		"base-uri 'none'",
 		"object-src 'none'",
-		"form-action 'self'",
+		src("form-action 'self'", extra.Form),
 		"frame-ancestors 'self'",
 	}, "; ")
 }
@@ -77,6 +78,7 @@ func (p *Public) csp(ctx context.Context) string {
 		all.Script = append(all.Script, s.Script...)
 		all.Connect = append(all.Connect, s.Connect...)
 		all.Img = append(all.Img, s.Img...)
+		all.Form = append(all.Form, s.Form...)
 	}
 	return PublicCSPHeader(all)
 }

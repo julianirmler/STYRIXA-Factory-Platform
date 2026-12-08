@@ -97,13 +97,16 @@ func TestCheckThemeHooks(t *testing.T) {
 		"Hook fehlt": {func(f fstest.MapFS) {
 			f["layout.html"] = file(strings.Replace(upLayout, `{{ template "stx:foot" . }}`, ``, 1))
 		}, "stx:foot"},
-		"layout fehlt":     {func(f fstest.MapFS) { delete(f, "layout.html") }, "templates/layout.html fehlt"},
-		"page fehlt":       {func(f fstest.MapFS) { delete(f, "page.html") }, "templates/page.html fehlt"},
-		"stx-define":       {func(f fstest.MapFS) { f["partials/x.html"] = file(`{{ define "stx:foot" }}{{ end }}`) }, "reserviert"},
-		"asset unbekannt":  {func(f fstest.MapFS) { f["page.html"] = file(`{{ define "content" }}{{ asset "x.js" }}{{ end }}`) }, "Probelauf"},
-		"money falsch":     {func(f fstest.MapFS) { f["page.html"] = file(`{{ define "content" }}{{ money .Page.Title }}{{ end }}`) }, "Probelauf"},
-		"Shop nur geparst": {func(f fstest.MapFS) { f["shop/cart.html"] = file(`{{ define "content" }}{{ .Cart.Total }}{{ end }}`) }, ""},
-		"Shop Syntax":      {func(f fstest.MapFS) { f["shop/cart.html"] = file(`{{ end }}`) }, "shop/cart.html"},
+		"layout fehlt":    {func(f fstest.MapFS) { delete(f, "layout.html") }, "templates/layout.html fehlt"},
+		"page fehlt":      {func(f fstest.MapFS) { delete(f, "page.html") }, "templates/page.html fehlt"},
+		"stx-define":      {func(f fstest.MapFS) { f["partials/x.html"] = file(`{{ define "stx:foot" }}{{ end }}`) }, "reserviert"},
+		"asset unbekannt": {func(f fstest.MapFS) { f["page.html"] = file(`{{ define "content" }}{{ asset "x.js" }}{{ end }}`) }, "Probelauf"},
+		"money falsch":    {func(f fstest.MapFS) { f["page.html"] = file(`{{ define "content" }}{{ money .Page.Title }}{{ end }}`) }, "Probelauf"},
+		"Shop nur geparst": {func(f fstest.MapFS) {
+			f["shop/cart.html"] = file(`{{ define "content" }}{{ .Cart.Total }}{{ template "stx:cart" .Cart }}{{ end }}`)
+		}, ""},
+		"Warenkorb ohne stx:cart": {func(f fstest.MapFS) { f["shop/cart.html"] = file(`{{ define "content" }}{{ .Cart.Total }}{{ end }}`) }, `Pflicht-Hook {{ template "stx:cart" … }}`},
+		"Shop Syntax":             {func(f fstest.MapFS) { f["shop/cart.html"] = file(`{{ end }}`) }, "shop/cart.html"},
 		// Session 5.3: Preis- und Pflichtangaben nur über die Hooks des CMS.
 		"Katalog ohne stx:price": {func(f fstest.MapFS) {
 			f["shop/catalog.html"] = file(`{{ define "content" }}{{ range .Products }}{{ money .Price }}{{ end }}{{ end }}`)

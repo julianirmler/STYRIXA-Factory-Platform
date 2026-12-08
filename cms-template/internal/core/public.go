@@ -73,7 +73,7 @@ type PublicView struct {
 	Page PageInfo
 	Menu []MenuItem
 	Year int
-	CSRF string // für öffentliche Formulare; bis Phase 5 (Shop) leer
+	CSRF string // für öffentliche Formulare (ab Session 5.5 vom Shop gesetzt, siehe PublicCSRF)
 
 	// Ab Session 5.1: Ziele der Pflicht-Links im Hook stx:foot (setzt der Kern).
 	LegalHook LegalHook
@@ -85,6 +85,11 @@ type PublicView struct {
 	Products   any // Katalog: Liste der Produkte
 	Category   any // Katalog: gewählte Kategorie (nil = alle)
 	Categories any // Katalog: Kategorien für die Navigation
+
+	// Ab Session 5.5: Warenkorb (shop/cart.html); Pflicht-Hook stx:cart.
+	Cart any
+	// NoStore: persönliche Seite (Warenkorb, Kasse) – nie zwischenspeichern.
+	NoStore bool
 }
 
 // LegalHook sind die Pflicht-Links, die stx:foot immer ausgibt.
@@ -575,6 +580,9 @@ func (p *Public) render(w http.ResponseWriter, r *http.Request, status int, name
 func (p *Public) renderCache(w http.ResponseWriter, r *http.Request, status int, name, fallback string, v PublicView, cacheControl string) bool {
 	ctx := r.Context()
 	v.Lang, v.Status = Regions[0], status
+	if v.NoStore {
+		cacheControl = "no-store"
+	}
 	if p.settings != nil {
 		all, err := p.settings.GetAll(ctx)
 		if err != nil {

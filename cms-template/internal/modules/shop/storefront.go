@@ -41,7 +41,7 @@ const (
 )
 
 // reservedProductSlugs belegen eigene Routen unter /shop/.
-var reservedProductSlugs = []string{"kategorie", "warenkorb", "kasse", "gewaehrleistung", "garantielabel", "static", "webhook", "produkt", "konto"}
+var reservedProductSlugs = []string{"kategorie", "warenkorb", "kasse", "gewaehrleistung", "garantielabel", "static", "webhook", "produkt", "konto", "danke"}
 
 func reservedProductSlug(s string) bool {
 	for _, r := range reservedProductSlugs {
@@ -269,7 +269,19 @@ var productTmpl = template.Must(template.New("product").Parse(
 		`{{else}}<li class="stx-note-warranty">{{.Warranty}}</li>{{end}}` +
 		`</ul>{{with .Label}}<div class="stx-garan"><details><summary><img src="{{.Nested}}" width="368" height="57" alt="{{.Alt}}" style="width:min(100%,16rem);height:auto"></summary>` +
 		`<img src="{{.Full}}" width="269" height="283" alt="" style="display:block;width:min(100%,360px);height:auto"></details>` +
-		`<a href="` + urlCommercialGuara + `" rel="noopener">` + textLabelInfo + `</a></div>{{end}}</div>`))
+		`<a href="` + urlCommercialGuara + `" rel="noopener">` + textLabelInfo + `</a></div>{{end}}` +
+		`{{with .Buy}}<form class="stx-buy" method="post" action="` + pathCart + `">` +
+		`{{if gt (len .) 1}}<label for="stx-variant">Variante</label><select id="stx-variant" name="variant">{{range .}}<option value="{{.ID}}"{{if not .Available}} disabled{{end}}>{{.Name}} – {{.Price}}{{if not .Available}} (derzeit nicht lieferbar){{end}}</option>{{end}}</select>` +
+		`{{else}}{{range .}}<input type="hidden" name="variant" value="{{.ID}}">{{end}}{{end}}` +
+		`<label for="stx-qty">Menge</label><input id="stx-qty" name="qty" type="number" min="1" max="99" value="1" inputmode="numeric" class="stx-qty">` +
+		`<button type="submit" class="stx-button">In den Warenkorb</button></form>{{end}}</div>`))
+
+type buyOption struct {
+	ID        int64
+	Name      string
+	Price     string
+	Available bool
+}
 
 type labelData struct{ Nested, Full, Alt string }
 
@@ -282,10 +294,16 @@ type productData struct {
 	Withdrawal          string
 	Warranty            string
 	Label               *labelData
+	Buy                 []buyOption // Formular „In den Warenkorb“; leer = nicht lieferbar
 }
 
-func (e reqEnv) productHTML(p Product, available bool) (template.HTML, error) {
+func (e reqEnv) productHTML(p Product, available bool, variants []VariantView) (template.HTML, error) {
 	d := productData{Physical: p.Type == TypePhysical, Available: available, MinAge: p.MinAge, WithdrawalURL: e.withdrawalURL}
+	if available {
+		for _, v := range variants {
+			d.Buy = append(d.Buy, buyOption{ID: v.ID, Name: v.Name, Price: e.money(v.Price), Available: v.Available})
+		}
+	}
 	if d.Physical {
 		d.Delivery = strconv.Itoa(p.DeliveryDay) + " Tage"
 		if p.DeliveryDay == 1 {
@@ -386,7 +404,7 @@ func (m *module) view(ctx context.Context, e reqEnv, p Product, detail bool) (Pr
 		return pv, err
 	}
 	if detail {
-		if pv.productHTML, err = e.productHTML(p, pv.Available); err != nil {
+		if pv.productHTML, err = e.productHTML(p, pv.Available, pv.Variants); err != nil {
 			return pv, err
 		}
 		pv.jsonLD, err = e.productJSONLD(pv)

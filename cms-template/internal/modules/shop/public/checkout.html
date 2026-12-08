@@ -1,0 +1,114 @@
+{{/* Kasse (Session 5.5). Nicht theme-überschreibbar: Gesetzestexte,
+     Checkboxen und Bestellbutton gibt nur das Shop-Modul aus. Keine Checkbox
+     und kein Radio ist vorausgewählt (R-BST-4). */}}
+
+{{define "info"}}<section class="stx-cart-info" aria-label="Lieferung und Zahlung">
+<h2>Lieferung und Zahlung</h2>
+{{if .Methods}}<p><strong>Wir liefern nach:</strong> {{.Countries}}.</p>
+<ul class="stx-cart-methods">{{range .Methods}}<li>{{.Name}}: {{.Price}}{{with .Free}}, versandkostenfrei ab {{.}}{{end}} <span class="stx-muted">({{.Countries}})</span></li>{{end}}</ul>{{end}}
+<p>Downloads und Dienstleistungen können Sie aus allen Ländern der EU bestellen.</p>
+<p><strong>Zahlungsarten:</strong> {{range $i, $p := .Payments}}{{if $i}}, {{end}}{{$p.Label}}{{end}}. {{.NoFees}}</p>
+{{with .ShipURL}}<p><a href="{{.}}">Versand &amp; Zahlung im Detail</a></p>{{end}}
+{{with .CheckoutURL}}<p><a class="stx-button" href="{{.}}">Zur Kasse</a></p>{{end}}
+</section>{{end}}
+
+{{define "address"}}{{$p := .Prefix}}{{$a := .A}}
+<div class="stx-field"><label for="{{$p}}name">Vor- und Nachname</label><input id="{{$p}}name" name="{{$p}}name" value="{{$a.Name}}" maxlength="100" autocomplete="{{.Section}} name"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}company">Firma (optional)</label><input id="{{$p}}company" name="{{$p}}company" value="{{$a.Company}}" maxlength="100" autocomplete="{{.Section}} organization"></div>
+<div class="stx-field"><label for="{{$p}}street">Straße und Hausnummer</label><input id="{{$p}}street" name="{{$p}}street" value="{{$a.Street}}" maxlength="100" autocomplete="{{.Section}} street-address"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}zip">Postleitzahl</label><input id="{{$p}}zip" name="{{$p}}zip" value="{{$a.Zip}}" maxlength="10" autocomplete="{{.Section}} postal-code"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}city">Ort</label><input id="{{$p}}city" name="{{$p}}city" value="{{$a.City}}" maxlength="60" autocomplete="{{.Section}} address-level2"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}country">Land</label><select id="{{$p}}country" name="{{$p}}country" autocomplete="{{.Section}} country"{{if .Required}} required{{end}}>
+<option value="">Bitte wählen</option>
+{{range .Countries}}<option value="{{.Code}}"{{if eq .Code $a.Country}} selected{{end}}>{{.Name}}</option>{{end}}
+</select></div>{{end}}
+
+{{define "step1"}}<div class="stx-shop stx-checkout">
+<ol class="stx-steps" aria-label="Schritte"><li aria-current="step">Ihre Angaben</li><li>Prüfen und bestellen</li></ol>
+{{.Info}}
+{{with .Error}}<p class="stx-error" role="alert" id="checkout-error">{{.}}</p>{{end}}
+<form method="post" action="/shop/kasse" class="stx-form"{{if .Error}} aria-describedby="checkout-error"{{end}}>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<fieldset><legend>Kontakt</legend>
+<div class="stx-field"><label for="email">E-Mail-Adresse</label><input id="email" name="email" type="email" value="{{.In.Email}}" maxlength="254" autocomplete="email" required aria-describedby="email-hint">
+<p class="stx-hint" id="email-hint">Für die Bestellbestätigung und Fragen zu Ihrer Bestellung.</p></div>
+</fieldset>
+<fieldset><legend>Rechnungsadresse</legend>
+{{template "address" (addr "b_" "billing" .In.Billing .EU true)}}
+</fieldset>
+{{if .HasPhysical}}<fieldset><legend>Lieferadresse</legend>
+<label class="stx-check"><input type="checkbox" name="own_shipping" value="1"{{if .In.OwnShipping}} checked{{end}}> An eine andere Adresse liefern</label>
+<p class="stx-hint">Nur ausfüllen, wenn die Lieferadresse von der Rechnungsadresse abweicht.</p>
+{{template "address" (addr "s_" "shipping" .In.Shipping .DeliverTo false)}}
+</fieldset>
+<fieldset><legend>Versandart</legend>
+{{range .Methods}}<label class="stx-check"><input type="radio" name="ship_method" value="{{.ID}}"{{if .Selected}} checked{{end}} required> {{.Label}}</label>
+{{end}}</fieldset>{{end}}
+<fieldset><legend>Zahlungsart</legend>
+{{range .Payments}}<label class="stx-check"><input type="radio" name="payment" value="{{.ID}}"{{if eq .ID $.In.Payment}} checked{{end}} required> {{.Label}}</label>
+{{end}}</fieldset>
+<p><button type="submit" class="stx-button">Weiter zur Übersicht</button></p>
+</form>
+<p class="stx-shop-back"><a href="/shop/warenkorb">Zurück zum Warenkorb</a></p>
+</div>{{end}}
+
+{{define "addr-show"}}{{.Name}}<br>{{with .Company}}{{.}}<br>{{end}}{{.Street}}<br>{{.Zip}} {{.City}}<br>{{countryName .Country}}{{end}}
+
+{{define "review"}}<div class="stx-shop stx-checkout">
+<ol class="stx-steps" aria-label="Schritte"><li>Ihre Angaben</li><li aria-current="step">Prüfen und bestellen</li></ol>
+{{with .Error}}<p class="stx-error" role="alert" id="checkout-error">{{.}}</p>{{end}}
+<form method="post" action="/shop/kasse/bestellen" class="stx-form">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="total" value="{{.Total}}">
+{{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+{{end}}
+<section class="stx-checkout-data" aria-labelledby="data-h">
+<h2 id="data-h">Ihre Angaben</h2>
+<div class="stx-checkout-addresses">
+<div><h3>Rechnungsadresse</h3><p>{{template "addr-show" .Billing}}<br>{{.Email}}</p></div>
+{{if .Q.HasPhysical}}<div><h3>Lieferadresse</h3><p>{{template "addr-show" .Delivery}}</p><p>Versandart: {{.ShipName}}</p></div>{{end}}
+<div><h3>Zahlungsart</h3><p>{{.Payment}}</p></div>
+</div>
+<p><button type="submit" formaction="/shop/kasse/aendern" class="stx-button-secondary" formnovalidate>Angaben ändern</button></p>
+</section>
+<section class="stx-checkout-legal" aria-labelledby="legal-h">
+<h2 id="legal-h">Widerrufsrecht und Datenschutz</h2>
+<p>{{with .WithdrawalURL}}<a href="{{.}}">Widerrufsbelehrung</a>{{end}}{{with .FormURL}} · <a href="{{.}}">Muster-Widerrufsformular</a>{{end}}{{with .PrivacyURL}} · <a href="{{.}}">Datenschutzerklärung</a>{{end}}{{with .GuaranteeURL}} · <a href="{{.}}">Ihre gesetzlichen Gewährleistungsrechte</a>{{end}}</p>
+<fieldset class="stx-consents"><legend>Ihre Erklärungen</legend>
+{{range .Consents}}<label class="stx-check"><input type="checkbox" name="consent_{{.Kind}}" value="1"{{if .Checked}} checked{{end}}{{if .Required}} required{{end}}> {{.Before}}{{if .Link}}{{if .URL}}<a href="{{.URL}}">{{.Link}}</a>{{else}}{{.Link}}{{end}}{{end}}{{.After}}</label>
+{{end}}{{with .ServiceLater}}<p class="stx-hint">{{.}}</p>{{end}}
+</fieldset>
+</section>
+<section class="stx-order-summary" aria-labelledby="sum-h">
+<h2 id="sum-h">Ihre Bestellung</h2>
+<div class="stx-table-box"><table>
+<thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Einzelpreis</th><th scope="col">Summe</th></tr></thead>
+<tbody>{{range .Rows}}<tr><td><strong>{{.Name}}</strong><br><span class="stx-muted">{{.Kind}}{{with .Delivery}} · {{.}}{{end}}</span>{{with .Label}}<div class="stx-garan"><details><summary><img src="{{.Nested}}" width="368" height="57" alt="{{.Alt}}" style="width:min(100%,16rem);height:auto"></summary><img src="{{.Full}}" width="269" height="283" alt="" style="display:block;width:min(100%,360px);height:auto"></details></div>{{end}}</td><td>{{.Qty}}</td><td>{{.Price}}</td><td>{{.Total}}</td></tr>
+{{end}}</tbody>
+</table></div>
+<dl class="stx-totals">
+<dt>Zwischensumme</dt><dd>{{.Subtotal}}</dd>
+{{if .Q.HasPhysical}}<dt>Versand ({{.ShipName}})</dt><dd>{{.Shipping}}</dd>{{end}}
+<dt class="stx-total">Gesamtbetrag</dt><dd class="stx-total">{{.TotalText}}</dd>
+</dl>
+<p class="stx-muted">{{with .SmallBusiness}}{{.}}{{else}}Im Gesamtbetrag enthalten: {{range $i, $t := .Taxes}}{{if $i}}; {{end}}{{$t}}{{end}}.{{end}} Zahlungsart: {{.Payment}}.</p>
+</section>
+<button type="submit" class="stx-button stx-order-button">{{.Button}}</button>
+</form>
+</div>{{end}}
+
+{{define "thanks"}}<div class="stx-shop stx-checkout">
+<p>Ihre Bestellnummer: <strong>{{.Number}}</strong></p>
+{{if .Cancelled}}<p>Diese Bestellung wurde storniert.</p>
+{{else if .Paid}}<p>Ihre Zahlung über {{.Total}} ist eingegangen.</p>
+{{else if .Bank}}<p>Bitte überweisen Sie <strong>{{.Total}}</strong> auf folgendes Konto. Wir versenden bzw. liefern nach Zahlungseingang.</p>
+<dl class="stx-bank">
+<dt>Kontoinhaber</dt><dd>{{.Bank.Holder}}</dd>
+<dt>IBAN</dt><dd>{{.Bank.IBANText}}</dd>
+{{with .Bank.BIC}}<dt>BIC</dt><dd>{{.}}</dd>{{end}}
+{{with .Bank.Bank}}<dt>Bank</dt><dd>{{.}}</dd>{{end}}
+<dt>Verwendungszweck</dt><dd>{{.Number}}</dd>
+</dl>
+{{else}}<p>Ihre Zahlung wird geprüft. Sobald der Zahlungsanbieter sie bestätigt, bearbeiten wir Ihre Bestellung.</p>{{end}}
+<p class="stx-shop-back"><a href="/shop">Weiter einkaufen</a></p>
+</div>{{end}}

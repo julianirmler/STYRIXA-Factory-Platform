@@ -1,0 +1,27 @@
+{{/* Rückfall-Template Warenkorb (Session 5.5). Themes liefern shop/cart.html;
+     Liefergebiete, Zahlungsarten und der Weg zur Kasse nur über
+     {{template "stx:cart" .Cart}} (Pflicht-Hook, R-BST-1). Mengen ändern:
+     Formular an .Cart.UpdateURL mit csrf = .CSRF, Feldern qty_<VariantID>
+     (0 = entfernen) bzw. remove = VariantID. */}}
+<div class="stx-shop stx-cart">
+<h1>Warenkorb</h1>
+{{with .Cart.Notice}}<p class="stx-notice" role="status">{{.}}</p>{{end}}
+{{if .Cart.Items}}<form method="post" action="{{.Cart.UpdateURL}}">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="stx-table-box"><table>
+<thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Einzelpreis</th><th scope="col">Summe</th></tr></thead>
+<tbody>{{range .Cart.Items}}<tr>
+<td><a href="{{.URL}}">{{.Title}}</a>{{with .VariantName}}<br><span class="stx-muted">{{.}}</span>{{end}}</td>
+<td><label class="stx-visually-hidden" for="qty-{{.VariantID}}">Menge {{.Title}}</label><input id="qty-{{.VariantID}}" name="qty_{{.VariantID}}" type="number" min="0" max="{{.MaxQty}}" value="{{.Qty}}" inputmode="numeric" class="stx-qty"></td>
+<td>{{money .Price}}</td>
+<td>{{money .LineTotal}}</td>
+</tr>{{end}}</tbody>
+</table></div>
+<p class="stx-hint">Menge 0 entfernt den Artikel.</p>
+<p><button type="submit" class="stx-button-secondary">Mengen aktualisieren</button></p>
+<p class="stx-cart-sum">Summe Artikel: <strong>{{money .Cart.Subtotal}}</strong> <span class="stx-muted">– Versandkosten und Gesamtbetrag sehen Sie an der Kasse vor der Bestellung.</span></p>
+</form>
+{{else}}<p>Ihr Warenkorb ist leer.</p>{{end}}
+{{template "stx:cart" .Cart}}
+<p class="stx-shop-back"><a href="/shop">Weiter einkaufen</a></p>
+</div>

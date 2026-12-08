@@ -10,6 +10,7 @@ import (
 
 // OrderPayment ist die Sicht auf eine Bestellung, die zur Zahlungsverarbeitung nötig ist.
 type OrderPayment struct {
+	ID            int64
 	Number        string
 	Status        string // shop_orders.status
 	PaymentStatus string
@@ -133,12 +134,12 @@ func (s SQLPaymentStore) ApplyPayment(ctx context.Context, u PaymentUpdate) (out
 	// 2. Bestellung finden (Nummer, sonst PaymentIntent)
 	var o OrderPayment
 	var ref, intent sql.NullString
-	q := `SELECT number, status, payment_status, payment_ref, payment_intent, total_cents, currency FROM shop_orders `
+	q := `SELECT id, number, status, payment_status, payment_ref, payment_intent, total_cents, currency FROM shop_orders `
 	row := tx.QueryRowContext(ctx, q+`WHERE number = ?`, u.OrderNumber)
 	if u.OrderNumber == "" {
 		row = tx.QueryRowContext(ctx, q+`WHERE payment_intent = ? AND payment_provider = ?`, u.PaymentIntent, u.Provider)
 	}
-	if err = row.Scan(&o.Number, &o.Status, &o.PaymentStatus, &ref, &intent, &o.Total, &o.Currency); err != nil {
+	if err = row.Scan(&o.ID, &o.Number, &o.Status, &o.PaymentStatus, &ref, &intent, &o.Total, &o.Currency); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			err = ErrOrderNotFound
 		}
@@ -166,6 +167,12 @@ func (s SQLPaymentStore) ApplyPayment(ctx context.Context, u PaymentUpdate) (out
 			    paid_at = CASE WHEN ? = 'paid' THEN COALESCE(paid_at, datetime('now')) ELSE paid_at END
 			WHERE number = ?`, d.PaymentStatus, d.OrderStatus, nullIfEmpty(o.PaymentIntent), d.PaymentStatus, o.Number); err != nil {
 			return "", err
+		}
+		// Lager sinkt erst mit der Zahlung (5.5) – genau einmal, beim Wechsel pending → paid.
+		if o.Status == "pending" && d.OrderStatus == "paid" {
+			if err = applyStock(ctx, tx, o.ID); err != nil {
+				return "", err
+			}
 		}
 	}
 	if err = s.logEvent(ctx, tx, o.Number, u, d); err != nil {

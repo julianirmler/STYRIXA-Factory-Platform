@@ -95,13 +95,6 @@ func (m *module) checkoutLocked(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (m *module) checkout(w http.ResponseWriter, r *http.Request) {
-	if m.checkoutLocked(w, r) {
-		return
-	}
-	todo("Checkout")(w, r) // Session 5.5
-}
-
 // withdrawPage ist die vorläufige Seite hinter dem Link „Vertrag widerrufen“:
 // Bis zur Online-Widerrufsfunktion (Session 5.7) nennt sie den Weg per E-Mail.
 func (m *module) withdrawPage(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,8 @@ type module struct {
 	d     core.Deps
 	store PaymentStore
 	cat   *catalogStore // Produkte und Kategorien (5.2); nil ohne DB
+
+	stripeBase string // nur Tests: Adresse eines Stripe-Doubles
 }
 
 // Admin-Skripte und -Styles (Produktbilder, Datei-Upload) – nur mit mod_shop im Binary.
@@ -78,9 +80,8 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	m.mountSettings(mux) // Versandarten, Stripe, Vorkasse (5.5)
 
 	// Öffentlich
-	m.mountStorefront(mux) // Katalog, Kategorien, Produkte, Gewährleistung, Garantielabel (5.3)
-	mux.HandleFunc("POST /shop/warenkorb", todo("Warenkorb"))
-	mux.HandleFunc("POST /shop/kasse", m.checkout)            // gesperrt, solange die Bereitschaftsprüfung nicht grün ist
+	m.mountStorefront(mux)                                    // Katalog, Kategorien, Produkte, Gewährleistung, Garantielabel (5.3)
+	m.mountCheckout(mux)                                      // Warenkorb, Kasse, Danke-Seite (5.5); Kasse gesperrt, solange die Bereitschaftsprüfung nicht grün ist
 	mux.HandleFunc("GET /vertrag-widerrufen", m.withdrawPage) // Link „Vertrag widerrufen“ (Formular ab 5.7)
 	mux.HandleFunc("POST /shop/webhook/{provider}", m.webhook)
 }
@@ -130,6 +131,9 @@ func (m *module) provider(ctx context.Context, id string) (PaymentProvider, bool
 		if st, err := stripeFromSettings(ctx, m.d.Settings); err != nil {
 			log.Printf("shop: Stripe nicht aktiviert: %v", err) // nie den Schlüssel selbst
 		} else if st != nil {
+			if m.stripeBase != "" {
+				st.cfg.BaseURL = m.stripeBase
+			}
 			return st, true
 		}
 	}

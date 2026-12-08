@@ -104,14 +104,14 @@ func TestR_STE_1_UniformGross(t *testing.T) {
 		{TaxKey{"DE", "DE", 1900}, 1900}, // 119,00 / 1,19 → 100,00
 		{TaxKey{"IT", "IT", 2200}, 2146}, // 119,00 / 1,22 → 97,54
 	} {
-		tot := Calculate([]Line{{SKU: "A", Qty: 1, UnitGross: 11900, Tax: c.key}}, 0, c.key, nil)
+		tot := Calculate([]Line{{SKU: "A", Qty: 1, UnitGross: 11900, Tax: c.key}}, 0, nil)
 		if tot.Total != 11900 || tot.Tax != c.want || len(tot.Rates) != 1 || tot.Rates[0].TaxKey != c.key {
 			t.Errorf("%+v: %+v", c.key, tot)
 		}
 	}
 	// Gemischte Bestellung: Ware nach DE (OSS), Dienstleistung am Sitz (AT).
 	de, at := TaxKey{"DE", "DE", 1900}, TaxKey{"AT", "AT", 2000}
-	tot := Calculate([]Line{{SKU: "W", Qty: 1, UnitGross: 11900, Tax: de}, {SKU: "S", Qty: 1, UnitGross: 6000, Tax: at}}, 490, de, nil)
+	tot := Calculate([]Line{{SKU: "W", Qty: 1, UnitGross: 11900, Tax: de, Physical: true}, {SKU: "S", Qty: 1, UnitGross: 6000, Tax: at}}, 490, nil)
 	want := []TaxLine{{at, 6000, 1000}, {de, 12390, 1978}}
 	if len(tot.Rates) != 2 || tot.Rates[0] != want[0] || tot.Rates[1] != want[1] || tot.Tax != 2978 {
 		t.Errorf("gemischt: %+v", tot.Rates)
