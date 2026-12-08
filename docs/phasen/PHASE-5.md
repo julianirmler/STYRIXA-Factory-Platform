@@ -152,7 +152,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 5.3 Preisangaben, Tiefstpreis, Labels, Hinweise je Produkttyp
 - [x] 5.4 Steuern je Land und OSS, CSV-Export
 - [x] 5.5 Checkout nach § 8 FAGG, Zustimmungen mit Zeitstempel, Lager bei Zahlung
-- [ ] 5.6 Bestätigung mit PDF, Downloads per signiertem Link
+- [x] 5.6 Bestätigung mit PDF, Downloads per signiertem Link
 - [ ] 5.7 Widerrufsbutton mit sofortiger Bestätigung, Admin-Posteingang
 - [ ] 5.8 Rechnungen und Gutschriften nach UStG
 - [ ] 5.9 Kundendaten, Auskunft, Anonymisierung, Barrierefreiheit
@@ -174,6 +174,6 @@ Vorhanden – benutzen, nicht neu bauen:
 - ~~5.4: Lieferland-Regel und Länder außerhalb der EU~~ **Entschieden 08.12.2026:** Downloads nach Rechnungsland; Dienstleistungen mit Schalter „elektronisch erbracht“ je Produkt (an → Rechnungsland, aus → Sitz des Shops); **v1 nur EU-27** (CH/LI später); Kleinunternehmer und OSS schließen sich aus.
 - ~~5.5: Altersbeschränkte Waren~~ **Entschieden 03.12.2026:** Altersbestätigung per **Checkbox** reicht im CMS (nicht vorausgewählt, mit Zeitstempel). Eine Zustellung mit Altersprüfung ist **Betreiberpflicht** und wird im Katalog und in der Betreiber-Checkliste als solche markiert; das CMS bietet optional eine Versandart mit dem Hinweis „Zustellung nur an Erwachsene“.
 - ~~5.5: Vorkasse – wie lange wird eine unbezahlte Bestellung reserviert?~~ **Entschieden 08.12.2026:** **nie automatisch stornieren**; nach 14 Tagen meldet „Zu erledigen“ die offene Bestellung, der Admin storniert per Klick. Keine Reservierung – das Lager sinkt erst bei Zahlung. Außerdem entschieden: USt auf Versandkosten nach Entgelten (Aufteilung nach Warenwert), kein Gutscheinfeld in 5.5.
-- 5.6: Download-Links – Gültigkeit (z. B. 7 Tage) und Anzahl erlaubter Abrufe (z. B. 5)?
+- ~~5.6: Download-Links – Gültigkeit und Anzahl~~ **Entschieden 08.12.2026:** **30 Tage, 10 Abrufe**; Bestätigung bei Vorkasse sofort, bei Stripe nach Zahlungseingang; Gewährleistungshinweis im PDF als offizielles JPG der Kommission.
 - 5.8: Zahlung auf stornierte Bestellung (offen aus 1.1) – automatisch erstatten oder als Admin-Aufgabe?
 - ~~5.9: Kundenkonto~~ **Entschieden 03.12.2026:** **Kundenkonto in v1** (mit `mod_users`, Rolle `customer`, Login unter `/konto`: Bestellungen, Rechnungen, Downloads, Daten ändern, Konto löschen). Gastbestellung bleibt Standard; das Konto ist ein Angebot, keine Pflicht.

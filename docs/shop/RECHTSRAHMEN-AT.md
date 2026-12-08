@@ -12,7 +12,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 |---|---|---|
 | R-IMP-1 | Pflichtangaben nach § 5 ECG, § 14 UGB, § 63 GewO und Offenlegung nach § 25 MedienG | Settings „Betreiberangaben“ (Firma, Rechtsform, Anschrift der Niederlassung, Telefon, E-Mail, Firmenbuchnummer/-gericht, UID, GISA-Zahl, Kammer/Berufsverband, Aufsichtsbehörde, Medieninhaber, Unternehmensgegenstand); daraus erzeugte Seite „Impressum“, direkt auf der eigenen Website (nicht nur verlinkt) · ✅ 5.1: `TestR_IMP_1_CheckOperator`, `TestR_IMP_1_ImprintPage`, `TestR_IMP_1_LegalFormOnce` |
 | R-IMP-2 | Impressum von jeder Seite erreichbar | fester Footer-Link in jedem Theme (Pflicht-Hook) · ✅ 5.1: `TestR_IMP_2_FooterHook`, `TestR_IMP_2_SiteLegalLinks` |
-| R-IMP-3 | Firmenangaben auch in geschäftlichen E-Mails (UGB) | Footer aller Shop-Mails aus R-IMP-1 · 5.1: Textblock `core.OperatorFooter` (`TestR_IMP_3_OperatorFooter`); Einbau in die Mails mit 5.6 |
+| R-IMP-3 | Firmenangaben auch in geschäftlichen E-Mails (UGB) | Footer aller Shop-Mails aus R-IMP-1 · 5.1: Textblock `core.OperatorFooter` (`TestR_IMP_3_OperatorFooter`); 5.6: in Bestell- und Download-Mails und im PDF (`TestR_IMP_3_OperatorFooterInMail`) |
 | R-IMP-4 | **Kein** Hinweis/Link auf die EU-OS-Plattform (seit 20.07.2025 abgeschafft) | Test: kein `ec.europa.eu/consumers/odr` in Templates, Mails, Mustertexten · ✅ 5.1: `TestR_IMP_4_NoODRLink` |
 | R-IMP-5 | Alternative Streitbeilegung (AStG): Angabe, ob der Betreiber an AS-Verfahren teilnimmt, plus E-Mail für Beschwerden | Settings-Feld; Ausgabe in Impressum und AGB-Hinweis · ✅ 5.1: `TestR_IMP_5_ADR` (Impressum); Hinweis in den AGB = **Betreiberpflicht** (AGB-Inhalt vom Betreiber) |
 
@@ -58,9 +58,9 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-BEST-1 | Vertragsbestätigung mit **allen vorvertraglichen Informationen**, spätestens bei Lieferung | Bestellmail mit PDF „Vertragsunterlagen“ (Bestellung, AGB, Widerrufsbelehrung, Muster-Widerrufsformular, Labels) |
-| R-BEST-2 | bei Downloads/Dienstleistungen die abgegebenen Zustimmungen in der Bestätigung | Abschnitt in Mail + PDF |
-| R-BEST-3 | Gewährleistungs- (und ggf. Garantie-)Label auch in der Bestellmail | eingebettet gemäß EU-Leitlinien |
+| R-BEST-1 | Vertragsbestätigung mit **allen vorvertraglichen Informationen**, spätestens bei Lieferung | Bestellmail mit PDF „Vertragsunterlagen“ (Bestellung, AGB, Widerrufsbelehrung, Muster-Widerrufsformular, Labels) · 5.6: Rechtstexte in der Fassung der Bestellung, Vorkasse sofort, Stripe nach Zahlung (`TestR_BEST_1_ConfirmationDocuments`, `TestOutboxStripeAfterPayment`) |
+| R-BEST-2 | bei Downloads/Dienstleistungen die abgegebenen Zustimmungen in der Bestätigung | Abschnitt im PDF mit Wortlaut und Zeitstempel (`TestR_BEST_2_ConsentsInConfirmation`) |
+| R-BEST-3 | Gewährleistungs- (und ggf. Garantie-)Label auch in der Bestellmail | 5.6: farbig im PDF-Anhang (offizielles JPG bzw. Browser-JPEG des Labels, QR ≥ 2 cm) mit Links (`TestR_BEST_3_LabelsInConfirmation`) |
 
 ## 6. Widerrufsrecht und Widerrufsbutton (§§ 11, 13a FAGG; gilt seit 01.10.2026, bei Ausrichtung auf andere EU-Länder seit 19.06.2026)
 
@@ -80,7 +80,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 |---|---|---|
 | R-LBL-1 | Gewährleistungslabel: unveränderte **farbige** EU-Grafik mit QR-Code, in allen Shop-Sprachen, an zentraler gut sichtbarer Stelle | offizielle deutsche Fassung vendort (Quelle: EU-Kommission), Ausgabe auf Produkt- und Infoseite; Variante für Gebrauchtwaren · ✅ 5.3: offizielle farbige deutsche Fassung vendort (`internal/modules/shop/assets/eu-label/VENDOR.md`), unverändert unter `/shop/gewaehrleistung` mit Link auf `europa.eu/youreurope/garantien`; zentral im Pflicht-Hook `stx:foot` („Ihre gesetzlichen Gewährleistungsrechte“) und auf jeder Warenseite (`TestR_LBL_1_GuaranteeNotice`). Ein Hinweis deckt neue und gebrauchte Waren ab; Shop-Sprache nur Deutsch |
 | R-LBL-2 | Garantielabel nur bei kostenloser Herstellergarantie > 2 Jahre (vom Hersteller mitgeteilt); anpassbar nur Dauer, Marke, Modell | Produktfelder; Ausgabe auf Produktseite **und** unmittelbar vor der Bestellung · 5.2: Felder mit Prüfung (Halbjahresschritte, Marke + Modell ab 25 Monaten, nur Waren; `TestR_LBL_2_WarrantyLabelOnlyAbove24Months`); Ausgabe mit 5.3/5.5; dass die Garantie kostenlos ist, bestätigt der **Betreiber** · ✅ 5.3 Produktseite: verschachtelte Anzeige, volle Grafik beim ersten Klick (`<details>`, ohne JS), nur „XX“/Marke/Modell ausgefüllt, Inter eingebettet, Pflicht-Link zur Haltbarkeitsgarantie (`TestR_LBL_2_WarrantyLabel`, `TestLabelTemplates`); Kasse mit 5.5 |
-| R-LBL-3 | beide Labels in der Bestellmail | siehe R-BEST-3 |
+| R-LBL-3 | beide Labels in der Bestellmail | siehe R-BEST-3; Mailtext mit beiden Pflicht-Links (`TestR_LBL_3_LabelsInMail`) |
 | R-LBL-4 | Downloads/Dienstleistungen: Gewährleistungsinformation ohne Label | Textbaustein · ✅ 5.3: Textbaustein VGG (Download) bzw. gesetzliche Gewährleistung (Dienstleistung), kein Label (`TestR_LBL_4_DigitalServiceNoLabel`) |
 
 ## 8. Lieferung, Steuern, Rechnung
