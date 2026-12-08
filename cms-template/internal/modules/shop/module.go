@@ -56,6 +56,7 @@ func (*module) AdminNav() []core.NavItem {
 		{Label: "Shop · Bestellungen", Path: "/admin/shop/orders", Icon: "shopping-cart", Order: 40},
 		{Label: "Shop · Produkte", Path: pathProducts, Icon: "package", Role: core.RoleEditor, Order: 41},
 		{Label: "Shop · Kategorien", Path: pathCategories, Icon: "folder", Role: core.RoleEditor, Order: 41},
+		{Label: "Shop · Steuern", Path: pathTaxes, Icon: "globe", Order: 42},
 		{Label: "Shop · Gutscheine", Path: "/admin/shop/coupons", Icon: "ticket", Order: 42},
 		{Label: "Shop · Einstellungen", Path: "/admin/shop/settings", Icon: "settings", Order: 43},
 	}
@@ -72,6 +73,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("GET /admin/shop/orders/{number}", m.adminTodo("Bestelldetail"))
 	mux.HandleFunc("POST /admin/shop/orders/{number}/status", m.adminTodo("Status ändern"))
 	m.mountCatalog(mux)
+	m.mountTaxes(mux) // Steuern, OSS, Export (5.4)
 	mux.HandleFunc("GET /admin/shop/coupons", m.adminTodo("Gutscheine"))
 	mux.HandleFunc("GET /admin/shop/settings", m.adminTodo("Einstellungen"))
 

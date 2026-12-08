@@ -27,6 +27,10 @@ const (
 	KeyStripeSecretKey     = "shop.stripe.secret_key"     // Geheimnis: nie loggen, im Admin maskieren
 	KeyStripeWebhookSecret = "shop.stripe.webhook_secret" // Geheimnis
 	KeyStripeAPIVersion    = "shop.stripe.api_version"    // optional
+
+	// KeyShopOSS: "1" = Besteuerung im Bestimmungsland (OSS). Im Kern, weil
+	// sich OSS und Kleinunternehmer (Betreiberangaben) ausschließen.
+	KeyShopOSS = "shop.oss"
 )
 
 // Regionen, die das CMS kennt. Die erste ist der Standard.

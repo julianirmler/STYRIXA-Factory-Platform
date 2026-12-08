@@ -162,8 +162,9 @@ func (s SQLPaymentStore) ApplyPayment(ctx context.Context, u PaymentUpdate) (out
 			o.PaymentIntent = u.PaymentIntent
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE shop_orders
-			SET payment_status = ?, status = ?, payment_intent = ?, updated_at = datetime('now')
-			WHERE number = ?`, d.PaymentStatus, d.OrderStatus, nullIfEmpty(o.PaymentIntent), o.Number); err != nil {
+			SET payment_status = ?, status = ?, payment_intent = ?, updated_at = datetime('now'),
+			    paid_at = CASE WHEN ? = 'paid' THEN COALESCE(paid_at, datetime('now')) ELSE paid_at END
+			WHERE number = ?`, d.PaymentStatus, d.OrderStatus, nullIfEmpty(o.PaymentIntent), d.PaymentStatus, o.Number); err != nil {
 			return "", err
 		}
 	}

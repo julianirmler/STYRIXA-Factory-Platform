@@ -566,6 +566,20 @@ func TestR_SYS_3_AdminLegal(t *testing.T) {
 	if err != nil || op.Name != "Huber GmbH" || op.Phone != "+43 316 1234" {
 		t.Errorf("gespeichert: %+v %v", op, err)
 	}
+	// Kleinunternehmer und OSS schließen sich aus (Session 5.4).
+	_ = SettingsStore{DB: e.db}.Set(context.Background(), KeyShopOSS, "1")
+	form.Set("small_business", "1")
+	if w := e.req("POST", "/admin/rechtliches/betreiber", form, reqOpt{cookie: tok}); w.Code != 400 || !strings.Contains(w.Body.String(), "schließen sich aus") {
+		t.Errorf("Kleinunternehmer trotz OSS: %d", w.Code)
+	}
+	_ = SettingsStore{DB: e.db}.Set(context.Background(), KeyShopOSS, "")
+	if w := e.req("POST", "/admin/rechtliches/betreiber", form, reqOpt{cookie: tok}); w.Code != 303 {
+		t.Errorf("Kleinunternehmer ohne OSS: %d", w.Code)
+	}
+	form.Del("small_business")
+	if w := e.req("POST", "/admin/rechtliches/betreiber", form, reqOpt{cookie: tok}); w.Code != 303 {
+		t.Errorf("zurücksetzen: %d", w.Code)
+	}
 
 	// Vorlage: Widerrufsbelehrung nur mit Produktart und Rücksendekosten.
 	tpl := url.Values{"csrf": {csrf}, "kind": {"widerrufsbelehrung"}}

@@ -127,6 +127,20 @@ func (a *Admin) saveOperator(w http.ResponseWriter, r *http.Request) {
 		bad("gisa", "Die GISA-Zahl besteht nur aus Ziffern.")
 		return
 	}
+	// Kleinunternehmer und OSS schließen sich aus (entschieden 08.12.2026):
+	// Über der EU-Lieferschwelle gilt die Befreiung im Bestimmungsland nicht.
+	if in.SmallBusiness {
+		oss, err := a.settings.Get(r.Context(), KeyShopOSS)
+		if err != nil {
+			slog.Error("admin: OSS", "err", err)
+			bad("", msgInternal)
+			return
+		}
+		if oss == "1" {
+			bad("small_business", "Kleinunternehmerregelung und OSS schließen sich aus. Bitte zuerst unter Shop · Steuern OSS ausschalten und mit der Steuerberatung klären.")
+			return
+		}
+	}
 	if _, err := CheckOperator(in); err != nil {
 		var oe *OperatorError
 		if errors.As(err, &oe) {

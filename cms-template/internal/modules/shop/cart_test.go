@@ -22,20 +22,27 @@ func TestTaxFromGross(t *testing.T) {
 }
 
 func TestCalculateMixedRatesWithCoupon(t *testing.T) {
+	at20, at49 := TaxKey{"AT", "AT", 2000}, TaxKey{"AT", "AT", 490}
 	lines := []Line{
-		{SKU: "WEIN-075", Qty: 2, UnitGross: 1490, RateBP: 2000}, // 29,80 € @20 %
-		{SKU: "BROT-01", Qty: 1, UnitGross: 520, RateBP: 490},    //  5,20 € @4,9 %
+		{SKU: "WEIN-075", Qty: 2, UnitGross: 1490, Tax: at20}, // 29,80 € @20 %
+		{SKU: "BROT-01", Qty: 1, UnitGross: 520, Tax: at49},   //  5,20 € @4,9 %
 	}
-	tot := Calculate(lines, 590, 2000, &Coupon{Kind: "percent", Value: 1000}) // 10 %
+	tot := Calculate(lines, 590, at20, &Coupon{Kind: "percent", Value: 1000}) // 10 %
 	if tot.Subtotal != 3500 || tot.Discount != 350 || tot.Total != 3740 {
 		t.Fatalf("unexpected totals %+v", tot)
 	}
-	var sum Cents
-	for _, v := range tot.TaxByBP {
-		sum += v
+	var sum, gross Cents
+	for _, r := range tot.Rates {
+		sum += r.Tax
+		gross += r.Gross
 	}
-	if sum != tot.Tax {
-		t.Fatalf("tax split %v != %d", tot.TaxByBP, tot.Tax)
+	if sum != tot.Tax || gross != tot.Total {
+		t.Fatalf("tax split %+v != %d / %d", tot.Rates, tot.Tax, tot.Total)
+	}
+	// 29,80 − 2,98 + 5,90 = 32,72 @20 %; 5,20 − 0,52 = 4,68 @4,9 %
+	want := []TaxLine{{at20, 3272, 545}, {at49, 468, 22}}
+	if len(tot.Rates) != 2 || tot.Rates[0] != want[0] || tot.Rates[1] != want[1] {
+		t.Fatalf("Töpfe %+v, want %+v", tot.Rates, want)
 	}
 }
 

@@ -56,8 +56,8 @@ var productStatuses = []option{
 	{StatusArchived, "Archiviert"},
 }
 
-// taxClasses: Steuerklassen der Produkte (Sätze je Land in shop_tax_rates;
-// Ausbau auf alle EU-Länder in Session 5.4).
+// taxClasses: Steuerklassen der Produkte (Sätze je Land in shop_tax_rates,
+// gepflegt unter Shop · Steuern; „zero“ ist überall 0 %).
 var taxClasses = []option{
 	{"standard", "Normalsatz (AT 20 %)"},
 	{"reduced", "Ermäßigt (AT 10 %)"},
@@ -150,6 +150,7 @@ type Product struct {
 	Freight     bool
 	ReturnCost  *Cents // nur bei Speditionsware
 	Exclusion   string
+	Electronic  bool // nur Dienstleistungen: elektronisch erbracht → Steuer nach Wohnsitz des Kunden (5.4)
 	Categories  []int64
 	Media       []int64
 	UpdatedAt   string
@@ -191,6 +192,11 @@ func (p *Product) validate() error {
 		if reservedProductSlug(p.Slug) {
 			return badf("Die Adresse „%s“ ist für den Shop reserviert – bitte eine andere wählen.", p.Slug)
 		}
+	}
+
+	// Ort der Leistung (5.4): „elektronisch erbracht“ gibt es nur bei Dienstleistungen.
+	if p.Electronic && p.Type != TypeService {
+		return badf("„Elektronisch erbracht“ gilt nur für Dienstleistungen – Downloads werden ohnehin nach dem Wohnsitz des Kunden besteuert.")
 	}
 
 	// Lieferzeit (R-LIE-1): nur für Waren, ohne Vereinbarung höchstens 30 Tage.

@@ -216,7 +216,9 @@
 		<select id="p-tax" name="tax_class" form="product-form"{{if not $d.IsAdmin}} disabled aria-describedby="p-tax-hint"{{end}}>
 			{{range $d.TaxClasses}}<option value="{{.Value}}"{{if eq .Value $p.TaxClass}} selected{{end}}>{{.Label}}</option>{{end}}
 		</select>
-		{{if not $d.IsAdmin}}<p class="hint" id="p-tax-hint">Die Steuerklasse ändern Administratoren.</p>{{end}}
+		{{if not $d.IsAdmin}}<p class="hint" id="p-tax-hint">Steuerklasse und Leistungsort ändern Administratoren.</p>{{end}}
+		{{if eq $p.Type "service"}}<label class="check"><input type="checkbox" name="electronic" value="1" form="product-form"{{if $p.Electronic}} checked{{end}}{{if not $d.IsAdmin}} disabled{{end}} aria-describedby="p-electronic-hint">Elektronisch erbracht</label>
+		<p class="hint" id="p-electronic-hint">Z. B. Online-Kurs oder Web-Abo ohne persönliche Leistung: Mit OSS gilt dann der Steuersatz im Land des Kunden. Sonst gilt der Satz am Sitz des Shops.</p>{{end}}
 		<div class="form-actions"><button type="submit" form="product-form">Produkt speichern</button></div>
 		<p class="hint">Zuletzt geändert: {{$p.UpdatedAt}}</p>
 	</section>

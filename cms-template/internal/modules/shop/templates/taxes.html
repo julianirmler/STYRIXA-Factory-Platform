@@ -1,0 +1,125 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Steuern</h1>
+		<p class="page-sub">Umsatzsteuer je Land, One-Stop-Shop (OSS) und Export für die Quartalsmeldung.</p>
+	</div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-taxes" class="shop-product">
+<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{$d.Disclaimer}}</p>
+{{with $d.Ready}}{{if .Error}}<p class="err" role="alert">Die Shop-Bereitschaft ist gerade nicht prüfbar – die Kasse bleibt gesperrt.</p>
+{{else if .Issues}}<div class="notice notice-warn" role="alert" data-styrixa-readiness>
+	<p><strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:</p>
+	<ul>{{range .Issues}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
+</div>
+{{end}}{{end}}
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "geloescht"}}Steuersatz gelöscht.{{else}}Gespeichert.{{end}}</p>{{end}}
+{{with $d.Error}}<p class="err" role="alert" id="tax-error">{{.}}</p>{{end}}
+
+<section class="card" id="oss" aria-labelledby="oss-h">
+	<h2 id="oss-h">One-Stop-Shop (OSS)</h2>
+	{{if $d.Rule.SmallBusiness}}
+	<p>Unter „Rechtliches“ ist die <strong>Kleinunternehmerregelung</strong> gewählt: Der Shop weist keine Umsatzsteuer aus. OSS ist damit nicht verfügbar.</p>
+	<p class="hint">Liegen die Verkäufe ins EU-Ausland über der Schwelle, gilt die Befreiung dort nicht. Bitte mit der Steuerberatung klären.</p>
+	{{else}}
+	<p>Ohne OSS gilt für alle Bestellungen der Steuersatz von {{$d.ShopName}}. Mit OSS gilt der Satz des Lieferlands (Waren) bzw. des Wohnsitzes laut Rechnungsadresse (Downloads und elektronisch erbrachte Dienstleistungen); andere Dienstleistungen bleiben beim Satz von {{$d.ShopName}}. Die Bruttopreise sind in allen Ländern gleich.</p>
+	<form method="post" action="/admin/shop/taxes/oss">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label class="check"><input type="checkbox" name="oss" value="1"{{if $d.Rule.OSS}} checked{{end}} aria-describedby="oss-hint">Im Bestimmungsland versteuern (OSS)</label>
+		<p class="hint" id="oss-hint">Nur einschalten, wenn der Shop beim Finanzamt für OSS registriert ist. Der Shop schaltet nie selbst um.</p>
+		<div class="form-actions"><button type="submit">Speichern</button></div>
+	</form>
+	{{end}}
+	<h3>Lieferschwelle {{$d.Threshold.Format "EUR" "de-AT"}}</h3>
+	<p>Nettoumsatz mit Kunden in anderen EU-Ländern (Waren und elektronische Leistungen, nach Zahlungseingang):</p>
+	<ul>
+		<li>{{$d.Year}}: <strong>{{$d.CurNet.Format "EUR" "de-AT"}}</strong></li>
+		<li>{{$d.PrevYear}}: <strong>{{$d.PrevNet.Format "EUR" "de-AT"}}</strong></li>
+	</ul>
+	{{if and $d.OverThreshold (not $d.Rule.OSS)}}<p class="notice notice-warn" role="alert" data-oss-threshold>Die Schwelle ist überschritten. Ab dem Umsatz, mit dem sie überschritten wurde, gilt die Umsatzsteuer des Bestimmungslands: Bitte für OSS registrieren und den Schalter setzen.</p>
+	{{else if not $d.OverThreshold}}<p class="hint">Unter der Schwelle darf {{$d.ShopName}} als Steuerland bleiben; freiwillig OSS zu nutzen ist möglich.</p>{{end}}
+</section>
+
+<section class="card" id="saetze" aria-labelledby="saetze-h">
+	<h2 id="saetze-h">Heute gültige Sätze</h2>
+	<p class="hint">Startwerte vom 08.12.2026, vom Betreiber zu prüfen. Klassen sind eine Vereinfachung: Welche Waren in einem Land ermäßigt sind, regelt jedes Land selbst. Steuerfrei (0 %) gilt überall. Fehlt ein benötigter Satz, bleibt die Kasse gesperrt.</p>
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Land</th>{{range $d.Classes}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead>
+		<tbody>
+		{{- range $d.Matrix}}
+			<tr>
+				<th scope="row"><a href="/admin/shop/taxes?land={{.Country}}#verlauf">{{.Name}}</a> <code class="muted">{{.Country}}</code></th>
+				{{- range .Cells}}<td>{{if .Rate}}{{.Rate}} %{{else}}<span class="muted">–</span>{{end}}</td>{{end}}
+			</tr>
+		{{- end}}
+		</tbody>
+	</table>
+	</div>
+</section>
+
+<section class="card" id="verlauf" aria-labelledby="verlauf-h">
+	<h2 id="verlauf-h">Verlauf: {{$d.CountryName}}</h2>
+	<form method="get" action="/admin/shop/taxes#verlauf" class="toolbar">
+		<label for="t-land">Land</label>
+		<select id="t-land" name="land">{{range $d.Countries}}<option value="{{.Code}}"{{if eq .Code $d.Country}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+		<button type="submit" class="btn-secondary">Anzeigen</button>
+	</form>
+	{{if $d.History}}
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Klasse</th><th scope="col">Satz</th><th scope="col">Gültig ab</th><th scope="col">Gültig bis</th><th scope="col"><span class="visually-hidden">Aktion</span></th></tr></thead>
+		<tbody>
+		{{- range $d.History}}
+			<tr>
+				<td>{{.ClassLabel}}</td>
+				<td>{{.Rate}} %{{if .Current}} <span class="badge badge-ok">aktuell</span>{{else if .Future}} <span class="badge badge-warn">geplant</span>{{end}}</td>
+				<td>{{.From}}</td>
+				<td>{{with .To}}{{.}}{{else}}<span class="muted">offen</span>{{end}}</td>
+				<td class="actions">{{if .Future}}<form method="post" action="/admin/shop/taxes/rates/delete" data-confirm="Geplanten Satz {{.Rate}} % ab {{.From}} löschen?">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<input type="hidden" name="country" value="{{$d.Country}}">
+					<input type="hidden" name="tax_class" value="{{.Class}}">
+					<input type="hidden" name="valid_from" value="{{.From}}">
+					<button type="submit" class="btn-danger">Löschen<span class="visually-hidden">: {{.ClassLabel}} ab {{.From}}</span></button>
+				</form>{{end}}</td>
+			</tr>
+		{{- end}}
+		</tbody>
+	</table>
+	</div>
+	{{else}}<p class="notice">Für dieses Land sind keine Sätze hinterlegt.</p>{{end}}
+
+	<h3 id="neu-h">Neuen Satz anlegen</h3>
+	<p class="hint">Ändert ein Land seinen Satz, wird ein neuer Eintrag mit Beginn angelegt; der bisherige endet am Vortag. Bestehende Sätze werden nie überschrieben, alte Bestellungen behalten ihren Satz.</p>
+	<form method="post" action="/admin/shop/taxes/rates" aria-labelledby="neu-h"{{if $d.Error}} aria-describedby="tax-error"{{end}}>
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<input type="hidden" name="country" value="{{$d.Country}}">
+		<div class="grid-auto">
+			<div><label for="n-class">Steuerklasse</label>
+			<select id="n-class" name="tax_class">{{range $d.Classes}}<option value="{{.Value}}"{{if eq .Value $d.NewRate.Class}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+			<div><label for="n-rate">Satz in %</label>
+			<input id="n-rate" name="rate" value="{{$d.NewRate.Rate}}" inputmode="decimal" maxlength="6" required placeholder="z. B. 20 oder 5,5"></div>
+			<div><label for="n-from">Gültig ab</label>
+			<input id="n-from" name="valid_from" type="date" value="{{$d.NewRate.From}}" required></div>
+		</div>
+		<div class="form-actions"><button type="submit">Satz für {{$d.CountryName}} anlegen</button></div>
+	</form>
+</section>
+
+<section class="card" id="export" aria-labelledby="export-h">
+	<h2 id="export-h">OSS-Export</h2>
+	<p>CSV je Quartal mit Mitgliedstaat, Steuersatz, Netto und Umsatzsteuer (Dezimalkomma, Semikolon) – Grundlage für die OSS-Meldung in FinanzOnline. Enthalten sind bezahlte Bestellungen, die in einem anderen EU-Land besteuert wurden. Erstattungen folgen mit den Gutschriften.</p>
+	<form method="get" action="/admin/shop/taxes/oss.csv">
+		<div class="grid-auto">
+			<div><label for="e-year">Jahr</label>
+			<select id="e-year" name="jahr">{{range $d.Years}}<option value="{{.}}">{{.}}</option>{{end}}</select></div>
+			<div><label for="e-q">Quartal</label>
+			<select id="e-q" name="quartal">{{range $q := $d.Quarters}}<option value="{{$q}}"{{if eq $q $d.Quarter}} selected{{end}}>{{$q}}. Quartal</option>{{end}}</select></div>
+		</div>
+		<div class="form-actions"><button type="submit" class="btn-secondary">CSV herunterladen</button></div>
+	</form>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "shop/shop.css"}}">
+<script src="{{asset "shop/shop-admin.js"}}" defer></script>

@@ -96,14 +96,14 @@ func (s catalogStore) statusCounts(ctx context.Context) (map[string]int, error) 
 }
 
 const productCols = `id, slug, title, summary, body, brand, status, tax_class, product_type, delivery_days,
-	min_age, warranty_months, warranty_brand, warranty_model, freight, return_cost_cents, withdrawal_exclusion, updated_at`
+	min_age, warranty_months, warranty_brand, warranty_model, freight, return_cost_cents, withdrawal_exclusion, updated_at, electronic`
 
 func (s catalogStore) product(ctx context.Context, id int64) (Product, error) {
 	var p Product
 	var rc sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT `+productCols+` FROM shop_products WHERE id = ?`, id).Scan(
 		&p.ID, &p.Slug, &p.Title, &p.Summary, &p.Body, &p.Brand, &p.Status, &p.TaxClass, &p.Type, &p.DeliveryDay,
-		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt)
+		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt, &p.Electronic)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, errNotFound
 	}
@@ -188,13 +188,14 @@ func (s catalogStore) saveProduct(ctx context.Context, p Product, admin bool) er
 	}
 	defer tx.Rollback()
 	var oldTax string
-	if err := tx.QueryRowContext(ctx, `SELECT tax_class FROM shop_products WHERE id = ?`, p.ID).Scan(&oldTax); errors.Is(err, sql.ErrNoRows) {
+	var oldElectronic bool
+	if err := tx.QueryRowContext(ctx, `SELECT tax_class, electronic FROM shop_products WHERE id = ?`, p.ID).Scan(&oldTax, &oldElectronic); errors.Is(err, sql.ErrNoRows) {
 		return errNotFound
 	} else if err != nil {
 		return err
 	}
-	if !admin {
-		p.TaxClass = oldTax
+	if !admin { // steuerlich relevant: nur Admins
+		p.TaxClass, p.Electronic = oldTax, oldElectronic
 	}
 	if err := p.validate(); err != nil {
 		return err
@@ -215,9 +216,9 @@ func (s catalogStore) saveProduct(ctx context.Context, p Product, admin bool) er
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE shop_products SET slug = ?, title = ?, summary = ?, body = ?, brand = ?, status = ?,
 		tax_class = ?, product_type = ?, delivery_days = ?, min_age = ?, warranty_months = ?, warranty_brand = ?,
-		warranty_model = ?, freight = ?, return_cost_cents = ?, withdrawal_exclusion = ?, updated_at = datetime('now')
+		warranty_model = ?, freight = ?, return_cost_cents = ?, withdrawal_exclusion = ?, electronic = ?, updated_at = datetime('now')
 		WHERE id = ?`, p.Slug, p.Title, p.Summary, p.Body, p.Brand, p.Status, p.TaxClass, p.Type, p.DeliveryDay, p.MinAge,
-		p.Warranty, p.WarrantyBr, p.WarrantyMod, p.Freight, rc, p.Exclusion, p.ID)
+		p.Warranty, p.WarrantyBr, p.WarrantyMod, p.Freight, rc, p.Exclusion, p.Electronic, p.ID)
 	if err = uniqueErr(err, "shop_products.slug", "Diese Adresse hat schon ein anderes Produkt."); err != nil {
 		return err
 	}
@@ -779,7 +780,7 @@ func scanProduct(sc interface{ Scan(...any) error }) (Product, error) {
 	var p Product
 	var rc sql.NullInt64
 	err := sc.Scan(&p.ID, &p.Slug, &p.Title, &p.Summary, &p.Body, &p.Brand, &p.Status, &p.TaxClass, &p.Type, &p.DeliveryDay,
-		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt)
+		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt, &p.Electronic)
 	if rc.Valid {
 		c := Cents(rc.Int64)
 		p.ReturnCost = &c

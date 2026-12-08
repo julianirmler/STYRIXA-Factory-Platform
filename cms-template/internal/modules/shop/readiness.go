@@ -31,13 +31,11 @@ func (m *module) ShopReadiness(ctx context.Context) ([]core.ReadinessIssue, erro
 	if n == 0 {
 		out = append(out, core.ReadinessIssue{Text: "Shop: keine aktive Versandart (Liefergebiete).", Link: pathShopSettings})
 	}
-	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_tax_rates WHERE country = 'AT' AND tax_class = 'standard'
-		AND valid_from <= date('now') AND (valid_to IS NULL OR valid_to >= date('now'))`).Scan(&n); err != nil {
+	taxIssues, err := m.taxReadiness(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if n == 0 {
-		out = append(out, core.ReadinessIssue{Text: "Shop: kein gültiger Normalsteuersatz für Österreich.", Link: pathShopSettings})
-	}
+	out = append(out, taxIssues...)
 	pay := false
 	if m.d.Settings != nil {
 		sk, err := m.d.Settings.Get(ctx, core.KeyStripeSecretKey)

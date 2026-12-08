@@ -88,8 +88,8 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | ID | Anforderung | Umsetzung |
 |---|---|---|
 | R-LIE-1 | Lieferung ohne Vereinbarung binnen **30 Tagen** (§ 7a KSchG); Gefahr geht erst mit Übergabe an den Verbraucher über (§ 7b KSchG) | Lieferzeit je Produkt (max. 30 Tage ohne Vereinbarung), AGB-Hinweis vom Betreiber · ✅ 5.2: Produktfeld 1–30 Tage, im Admin und per DB-CHECK erzwungen (`TestR_LIE_1_DeliveryDaysMax30`); Gefahrübergang/AGB-Hinweis = **Betreiberpflicht** |
-| R-STE-1 | EU-Fernverkauf: über **10.000 €** EU-weit Besteuerung im Bestimmungsland (OSS) | Setting „OSS aktiv“; Steuersätze je EU-Land mit Gültigkeit; Satz nach Lieferland |
-| R-STE-2 | OSS-Meldung | Export je Quartal (Land × Steuersatz × Netto/USt) als CSV |
+| R-STE-1 | EU-Fernverkauf: über **10.000 €** EU-weit Besteuerung im Bestimmungsland (OSS) | Setting „OSS aktiv“; Steuersätze je EU-Land mit Gültigkeit; Satz nach Lieferland · ✅ 5.4: Sätze aller 27 Länder mit Gültigkeit, pflegbar ohne Überschreiben (`TestR_STE_1_RatesAllEU`, `TestR_STE_1_RateMaintenance`); Satz nach Leistungsort mit OSS, sonst Sitz; Downloads/elektronische Dienstleistungen nach Rechnungsland (`TestR_STE_1_TaxMatrix`, `TestR_STE_1_SupplyCountry`, `TestR_STE_1_ElectronicOnlyServices`); einheitliche Bruttopreise (`TestR_STE_1_UniformGross`); Schwellen-Anzeige, Kleinunternehmer ⊕ OSS, nur EU, fehlende Sätze sperren die Kasse (`TestR_STE_1_AdminAndReadiness`). **Betreiberpflicht:** Startwerte und Zuordnung der Klassen je Land prüfen, OSS-Registrierung und Schalter, Nachweis des Kundenwohnsitzes bei elektronischen Leistungen, Leistungsort-Sonderfälle bei Dienstleistungen |
+| R-STE-2 | OSS-Meldung | Export je Quartal (Land × Steuersatz × Netto/USt) als CSV · ✅ 5.4: `/admin/shop/taxes/oss.csv` nach Zahlungseingang, Quartal in Wiener Zeit, Dezimalkomma, `EL` für Griechenland (`TestR_STE_2_OSSExport`); Erstattungen ab 5.8. **Betreiberpflicht:** Meldung in FinanzOnline abgeben |
 | R-RE-1 | Rechnung mit Pflichtangaben nach UStG, fortlaufende Nummer | Session 5.8 |
 | R-RE-2 | Aufbewahrung 7 Jahre (BAO) | Kundendaten anonymisieren, Rechnungen behalten (R-DSG-3) |
 
@@ -115,7 +115,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 - Gewerbeberechtigung, GISA-Zahl, Firmenbuch, UID
 - AGB und Datenschutzerklärung erstellen bzw. prüfen lassen (z. B. WKO-Muster)
 - Verpackungen lizenzieren (Verpackungsverordnung; ab 12.08.2026 zusätzlich EU-Verpackungsverordnung PPWR); ggf. Elektro-/Batterie-Pflichten
-- Steuern mit Steuerberatung klären: OSS-Registrierung, Kleinunternehmerregelung, Registrierkassen-/Belegpflicht
+- Steuern mit Steuerberatung klären: OSS-Registrierung, Kleinunternehmerregelung, Registrierkassen-/Belegpflicht; Startwerte der Steuersätze je Land und die Steuerklasse jedes Produkts prüfen; vierteljährliche OSS-Meldung aus dem CSV-Export abgeben
 - Jugendschutz: Altersgrenzen je Produkt prüfen, Versand mit Altersprüfung beim Zusteller beauftragen
 - Impressum-Angaben, AStG-Hinweis in den AGB, AGB, Datenschutzerklärung, Versand & Zahlung und Barrierefreiheitserklärung inhaltlich prüfen; die vorbefüllte Widerrufsbelehrung an das eigene Angebot anpassen und veröffentlichen
 - BaFG: Kleinstunternehmen ja/nein prüfen

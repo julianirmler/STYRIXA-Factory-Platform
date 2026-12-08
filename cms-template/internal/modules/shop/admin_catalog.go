@@ -365,6 +365,7 @@ func productFromForm(r *http.Request) (Product, string) {
 		DeliveryDay: formInt(r, "delivery_days"), MinAge: formInt(r, "min_age"), Warranty: formInt(r, "warranty_months"),
 		WarrantyBr: r.PostFormValue("warranty_brand"), WarrantyMod: r.PostFormValue("warranty_model"),
 		Freight: r.PostFormValue("freight") == "1", Exclusion: r.PostFormValue("withdrawal_exclusion"),
+		Electronic: r.PostFormValue("electronic") == "1",
 	}
 	if strings.TrimSpace(r.PostFormValue("warranty_months")) == "" {
 		p.Warranty = 0
@@ -417,7 +418,7 @@ func (m *module) productSave(w http.ResponseWriter, r *http.Request) {
 	case msg != "":
 		if !admin { // Steuerklasse zeigt weiter den gespeicherten Wert
 			if old, err := m.cat.product(ctx, id); err == nil {
-				p.TaxClass = old.TaxClass
+				p.TaxClass, p.Electronic = old.TaxClass, old.Electronic
 			}
 		}
 		m.renderProduct(w, r, http.StatusBadRequest, id, &p, productEditView{Error: msg, ErrorAt: "product", NewVariant: variantForm{TrackStock: true}})
