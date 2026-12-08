@@ -160,7 +160,8 @@ func newHandler(db *sql.DB, dataDir string, mods []core.Module) (http.Handler, *
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", core.Health(db, mods))
 	installer.Mount(mux)
-	auth := &core.Auth{DB: db, Settings: settings, Mail: core.SMTPMailer{Settings: settings}, Mods: mods}
+	mailer := core.SMTPMailer{Settings: settings}
+	auth := &core.Auth{DB: db, Settings: settings, Mail: mailer, Mods: mods}
 	auth.Mount(mux)
 	admin, err := core.NewAdmin(db, settings, mods)
 	if err != nil {
@@ -172,7 +173,7 @@ func newHandler(db *sql.DB, dataDir string, mods []core.Module) (http.Handler, *
 		return nil, nil, err
 	}
 	public.Mount(mux) // Startseite + 404 für alles, was keine andere Route trifft
-	deps := core.Deps{DB: db, Settings: settings, Admin: admin, Public: public, Site: public, DataDir: dataDir, Modules: mods}
+	deps := core.Deps{DB: db, Settings: settings, Admin: admin, Public: public, Site: public, DataDir: dataDir, Modules: mods, Mail: mailer}
 	for _, m := range mods {
 		m.Mount(mux, deps)
 	}

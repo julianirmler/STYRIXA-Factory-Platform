@@ -30,6 +30,10 @@ func (f *fakeMail) Send(_ context.Context, to, _, body string) error {
 	return nil
 }
 
+func (f *fakeMail) SendMessage(ctx context.Context, m core.Message) error {
+	return f.Send(ctx, m.To, m.Subject, m.Text)
+}
+
 type env struct {
 	t     *testing.T
 	m     *module

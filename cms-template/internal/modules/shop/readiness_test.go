@@ -3,9 +3,11 @@ package shop
 import (
 	"context"
 	"encoding/json"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,7 +18,12 @@ import (
 // Hinweis im Shop-Admin (R-SYS-3).
 
 // legalPages: alle Pflichtseiten veröffentlicht (Content ist hier nicht im Test).
-type legalPages struct{ published bool }
+// rev ist die aktuelle Fassung (0 = 1); Revision liefert zu jeder ID einen
+// Text, der Art und Fassung nennt.
+type legalPages struct {
+	published bool
+	rev       int64
+}
 
 func (legalPages) ID() string                      { return "content" }
 func (legalPages) Requires() []string              { return nil }
@@ -26,9 +33,12 @@ func (legalPages) AdminNav() []core.NavItem        { return nil }
 func (l legalPages) LegalPage(_ context.Context, k core.LegalKind) (core.LegalText, bool, error) {
 	t := core.LegalText{Kind: k, PageID: 1, Title: string(k), Path: "/" + string(k)}
 	if l.published {
-		t.RevisionID = 1
+		t.RevisionID = max(l.rev, 1)
 	}
 	return t, true, nil
+}
+func (l legalPages) Revision(_ context.Context, id int64) (core.LegalText, bool, error) {
+	return core.LegalText{RevisionID: id, Title: "Rechtstext", Body: template.HTML("<h2>Fassung " + strconv.FormatInt(id, 10) + "</h2><p>Text der Fassung " + strconv.FormatInt(id, 10) + " &amp; Gültigkeit</p>")}, true, nil
 }
 func (l legalPages) Current(ctx context.Context, k core.LegalKind) (core.LegalText, bool, error) {
 	return l.LegalPage(ctx, k)

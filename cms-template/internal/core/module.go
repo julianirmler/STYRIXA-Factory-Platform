@@ -29,6 +29,7 @@ type Deps struct {
 	DataDir  string          // Datenordner (STYRIXA_DATA) für Dateien der Module, z. B. Medien (ab 4.1)
 	Modules  []Module        // alle Module im Binary – für Typ-Assertions auf Kern-Schnittstellen (ab 4.1)
 	Site     PublicRenderer  // öffentliche Seiten im Theme-Layout (ab 5.1); nil nur in Tests
+	Mail     Mailer          // Mailversand (SMTP aus den Settings, ab 5.6); nil nur in Tests
 }
 
 // MediaReferrer implementiert ein Modul, das Medien-URLs in eigenen Inhalten

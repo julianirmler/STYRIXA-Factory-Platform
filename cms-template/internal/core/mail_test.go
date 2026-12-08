@@ -2,6 +2,7 @@ package core
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -12,8 +13,11 @@ import (
 	"encoding/base64"
 	"io"
 	"math/big"
+	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
+	"net/mail"
 	"net/url"
 	"strconv"
 	"strings"
@@ -262,5 +266,59 @@ func TestPasswordResetViaSMTP(t *testing.T) {
 	pw := "ganz-neues-passwort"
 	if w := e.req("POST", PathReset, url.Values{"token": {tok}, "password": {pw}, "password2": {pw}}, reqOpt{}); w.Code != 200 {
 		t.Fatalf("Reset: %d", w.Code)
+	}
+}
+
+// Session 5.6: Text + PDF-Anhang als multipart/mixed.
+func TestSMTPMailerAttachment(t *testing.T) {
+	srv, pool := startSMTP(t, false)
+	m := SMTPMailer{Settings: smtpSettings(t, srv.port()), TLSConfig: &tls.Config{RootCAs: pool}}
+	pdf := append([]byte("%PDF-1.4\n"), bytes.Repeat([]byte{0, 0xff, '.', '\n'}, 200)...)
+	err := m.SendMessage(context.Background(), Message{To: "kunde@example.at", Subject: "Bestellung STX-2026-000001",
+		Text: "Vielen Dank – Grüße\n.\n", Attachments: []Attachment{{Name: "Vertragsunterlagen-ü/\"x.pdf", ContentType: "application/pdf", Data: pdf}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.mu.Lock()
+	raw := srv.data[0]
+	srv.mu.Unlock()
+	// Punkt-Stopfen der SMTP-Übertragung rückgängig machen
+	raw = strings.ReplaceAll(raw, "\r\n..", "\r\n.")
+	msg, err := mail.ReadMessage(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mt, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil || mt != "multipart/mixed" {
+		t.Fatalf("Content-Type %q", msg.Header.Get("Content-Type"))
+	}
+	mr := multipart.NewReader(msg.Body, params["boundary"])
+	p, err := mr.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, _ := io.ReadAll(p)                            // NextPart dekodiert quoted-printable
+	if string(text) != "Vielen Dank – Grüße\r\n.\r\n" { // MIME-Text mit CRLF
+		t.Errorf("Text %q", text)
+	}
+	p, err = mr.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.FileName() != "Vertragsunterlagen-üx.pdf" || p.Header.Get("Content-Type") == "" || !strings.HasPrefix(p.Header.Get("Content-Type"), "application/pdf") {
+		t.Errorf("Anhang-Header %v (%q)", p.Header, p.FileName())
+	}
+	enc, _ := io.ReadAll(p)
+	got, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(string(enc), "\r\n", ""))
+	if err != nil || !bytes.Equal(got, pdf) {
+		t.Errorf("Anhang beschädigt: %v", err)
+	}
+	for _, l := range strings.Split(string(enc), "\r\n") {
+		if len(l) > 76 {
+			t.Fatalf("Zeile zu lang: %d", len(l))
+		}
+	}
+	if _, err := mr.NextPart(); err != io.EOF {
+		t.Errorf("weitere Teile: %v", err)
 	}
 }

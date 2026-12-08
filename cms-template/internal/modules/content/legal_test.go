@@ -71,6 +71,17 @@ func TestR_SYS_2_LegalVersions(t *testing.T) {
 	if err := e.db.QueryRow(`SELECT body FROM content_revisions WHERE id = ?`, v1.RevisionID).Scan(&body); err != nil || !strings.Contains(body, "Huber") {
 		t.Fatalf("Fassung 1 verändert: %v", err)
 	}
+	// Revision liefert die alte Fassung samt Text (Vertragsunterlagen, 5.6),
+	// aber nie eine Revision, die nicht als Rechtstext veröffentlicht war.
+	if old, ok, err := e.m.Revision(ctx, v1.RevisionID); err != nil || !ok || old.Kind != core.LegalWithdrawal ||
+		!strings.Contains(string(old.Body), "Huber &lt;GmbH&gt;") || strings.Contains(string(old.Body), "geändert") {
+		t.Errorf("Revision(Fassung 1): %+v %v %v", old.Kind, ok, err)
+	}
+	if draft := e.save(id, "Entwurf", 0, false); draft.RevisionID == 0 {
+		t.Fatal("Entwurf nicht gespeichert")
+	} else if _, ok, _ := e.m.Revision(ctx, draft.RevisionID); ok {
+		t.Error("unveröffentlichter Entwurf gilt als Rechtstext-Fassung")
+	}
 
 	// Aufräumen schont beide Fassungen, auch weit jenseits von 50 Revisionen.
 	for i := 0; i < keepRevisions+5; i++ {

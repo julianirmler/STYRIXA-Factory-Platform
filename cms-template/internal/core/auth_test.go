@@ -34,6 +34,10 @@ func (f *fakeMailer) Send(_ context.Context, to, subject, body string) error {
 	return nil
 }
 
+func (f *fakeMailer) SendMessage(ctx context.Context, m Message) error {
+	return f.Send(ctx, m.To, m.Subject, m.Text)
+}
+
 type authEnv struct {
 	a     *Auth
 	h     http.Handler
@@ -73,6 +77,7 @@ func newAuthEnv(t *testing.T, mods ...Module) *authEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	admin.Mail = e.mail
 	admin.Mount(mux)
 	for _, m := range mods {
 		m.Mount(mux, Deps{DB: db, Settings: st, Admin: admin})

@@ -237,17 +237,16 @@ func (m *module) mailConfigured(ctx context.Context) bool {
 	if m.mail != nil {
 		return true
 	}
-	if m.d.Settings == nil {
-		return false
-	}
-	host, _ := m.d.Settings.Get(ctx, core.KeySMTPHost)
-	from, _ := m.d.Settings.Get(ctx, core.KeyMailFrom)
-	return host != "" && from != ""
+	ok, _ := core.MailConfigured(ctx, m.d.Settings)
+	return ok
 }
 
 func (m *module) mailer() core.Mailer {
 	if m.mail != nil {
 		return m.mail
+	}
+	if m.d.Mail != nil {
+		return m.d.Mail
 	}
 	return core.SMTPMailer{Settings: m.d.Settings}
 }

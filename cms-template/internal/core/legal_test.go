@@ -47,6 +47,14 @@ func (m *legalModule) Current(_ context.Context, k LegalKind) (LegalText, bool, 
 	t, ok := m.pages[k]
 	return t, ok && t.RevisionID != 0, m.err
 }
+func (m *legalModule) Revision(_ context.Context, id int64) (LegalText, bool, error) {
+	for _, t := range m.pages {
+		if t.RevisionID == id && id != 0 {
+			return t, true, m.err
+		}
+	}
+	return LegalText{}, false, m.err
+}
 func (m *legalModule) AssignLegal(_ context.Context, k LegalKind, id int64) error {
 	if id == 0 {
 		delete(m.pages, k)

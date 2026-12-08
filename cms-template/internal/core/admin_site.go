@@ -64,6 +64,7 @@ type siteView struct {
 	Saved   bool
 	Request string // Adresse dieser Anfrage, wenn sie von der hinterlegten abweicht
 	HTTP    bool   // hinterlegt ohne Verschlüsselung
+	Mail    mailView
 }
 
 // siteAdmin umschließt die Handler: nur Admins, nur mit Settings.
@@ -82,7 +83,14 @@ func (a *Admin) siteAdmin(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (a *Admin) site(w http.ResponseWriter, r *http.Request) {
-	a.renderSite(w, r, http.StatusOK, siteView{Saved: r.URL.Query().Get("gespeichert") == "1"}, true)
+	v := siteView{Saved: r.URL.Query().Get("gespeichert") == "1"}
+	switch r.URL.Query().Get("mail") {
+	case "gespeichert":
+		v.Mail.Notice = "Der E-Mail-Versand ist gespeichert."
+	case "test":
+		v.Mail.Notice = "Die Testmail wurde an deine Adresse gesendet."
+	}
+	a.renderSite(w, r, http.StatusOK, v, true)
 }
 
 // renderSite ergänzt v; load = gespeicherte Adresse ins Feld übernehmen.
@@ -96,6 +104,15 @@ func (a *Admin) renderSite(w http.ResponseWriter, r *http.Request, status int, v
 		v.URL = stored
 	}
 	v.HTTP = strings.HasPrefix(stored, "http://")
+	mv, err := a.loadMailView(r.Context())
+	if err != nil {
+		slog.Error("admin: mail settings", "err", err)
+		status, v.Mail.Error = http.StatusInternalServerError, msgInternal
+	}
+	if v.Mail.Host == "" && v.Mail.From == "" && v.Mail.Port == "" && v.Mail.User == "" { // keine Formulareingaben
+		v.Mail.Host, v.Mail.Port, v.Mail.User, v.Mail.From = mv.Host, mv.Port, mv.User, mv.From
+	}
+	v.Mail.HasPassword, v.Mail.Ready = mv.HasPassword, mv.Ready
 	// Vorschlag nur, wenn er auch gespeichert werden dürfte (Host kommt vom Client).
 	if cur, err := NormalizeSiteURL(requestScheme(r) + "://" + r.Host); err == nil && cur != strings.TrimRight(stored, "/") {
 		v.Request = cur

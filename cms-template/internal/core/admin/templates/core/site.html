@@ -9,3 +9,28 @@
 	{{if .Data.HTTP}}<p class="notice notice-warn">Die hinterlegte Adresse beginnt mit „http://“. Sobald ein Zertifikat eingerichtet ist, bitte auf „https://“ umstellen.</p>{{end}}
 	<button type="submit">Adresse speichern</button>
 </form>
+
+<section class="card" id="mail" aria-labelledby="mail-h">
+	<h2 id="mail-h">E-Mail-Versand</h2>
+	<p class="hint">Für Passwort-Mails, Einladungen und – mit Shop – die Bestellbestätigung mit den Vertragsunterlagen. Die Verbindung wird immer mit STARTTLS verschlüsselt; ohne Verschlüsselung wird nichts gesendet.</p>
+	{{with .Data.Mail.Error}}<p class="err" role="alert" id="mail-error">{{.}}</p>{{end}}
+	{{with .Data.Mail.Notice}}<p class="notice notice-ok" role="status">{{.}}</p>{{end}}
+	{{if not .Data.Mail.Ready}}<p class="notice notice-warn">Der E-Mail-Versand ist noch nicht eingerichtet.</p>{{end}}
+	<form method="post" action="/admin/website/mail">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<div class="grid-auto">
+			<div><label for="mail-host">SMTP-Server</label><input id="mail-host" name="host" value="{{.Data.Mail.Host}}" maxlength="253" placeholder="smtp.example.at" spellcheck="false" autocapitalize="off" autocomplete="off"{{if .Data.Mail.Error}} aria-describedby="mail-error"{{end}}></div>
+			<div><label for="mail-port">Port</label><input id="mail-port" name="port" value="{{.Data.Mail.Port}}" inputmode="numeric" maxlength="5" placeholder="587"></div>
+			<div><label for="mail-user">Benutzername</label><input id="mail-user" name="user" value="{{.Data.Mail.User}}" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+			<div><label for="mail-pass">Passwort</label><input id="mail-pass" name="password" type="password" autocomplete="new-password" aria-describedby="mail-pass-hint"><p class="hint" id="mail-pass-hint">{{if .Data.Mail.HasPassword}}Ein Passwort ist gespeichert. Leer lassen = unverändert.{{else}}Noch kein Passwort gespeichert.{{end}}</p></div>
+			<div><label for="mail-from">Absender</label><input id="mail-from" name="from" value="{{.Data.Mail.From}}" maxlength="200" placeholder="Huber GmbH &lt;office@huber.at&gt;" spellcheck="false" autocapitalize="off"></div>
+		</div>
+		{{if .Data.Mail.HasPassword}}<label class="check"><input type="checkbox" name="remove_password" value="1">Gespeichertes Passwort löschen</label>{{end}}
+		<p class="hint">SMTP-Server leer lassen und speichern schaltet den Versand ab.</p>
+		<button type="submit">E-Mail-Versand speichern</button>
+	</form>
+	{{if .Data.Mail.Ready}}<form method="post" action="/admin/website/mail/test">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<button type="submit" class="btn-secondary">Testmail an mich senden</button>
+	</form>{{end}}
+</section>

@@ -153,6 +153,8 @@ type Admin struct {
 	assets   map[string]*adminAsset // Dateiname ohne Hash („content-editor.js“) → Datei
 	exts     map[string][]string    // Erweiterungspunkt → Dateien „<id>/<datei>“ (AdminExtensions)
 	home     string                 // ID des Moduls mit AdminHome, "" = Kern-Startseite
+
+	Mail Mailer // Testmail auf „Website“; nil = SMTPMailer aus den Settings
 }
 
 // adminAsset verweist auf eine eingebettete Datei. Der Inhalt bleibt im
@@ -384,6 +386,8 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET "+PathSite, a.siteAdmin(a.site))
 	mux.HandleFunc("POST "+PathSite, a.siteAdmin(a.saveSite))
+	mux.HandleFunc("POST "+PathSite+"/mail", a.siteAdmin(a.saveMail))
+	mux.HandleFunc("POST "+PathSite+"/mail/test", a.siteAdmin(a.testMail))
 	mux.HandleFunc("GET /admin/rechtliches", a.siteAdmin(a.legal))
 	mux.HandleFunc("POST /admin/rechtliches/betreiber", a.siteAdmin(a.saveOperator))
 	mux.HandleFunc("POST /admin/rechtliches/register", a.siteAdmin(a.assignLegal))

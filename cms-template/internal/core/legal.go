@@ -527,6 +527,9 @@ type LegalPages interface {
 	// Current: veröffentlichte Fassung samt Text; ok = false ohne Zuordnung
 	// oder wenn die Seite nicht veröffentlicht ist.
 	Current(ctx context.Context, kind LegalKind) (LegalText, bool, error)
+	// Revision: eine bestimmte, als Rechtstext veröffentlichte Fassung samt
+	// Text (Snapshot-ID einer Bestellung); ok = false, wenn es sie nicht gibt.
+	Revision(ctx context.Context, revisionID int64) (LegalText, bool, error)
 	// AssignLegal ordnet pageID der Art zu (0 = Zuordnung lösen).
 	AssignLegal(ctx context.Context, kind LegalKind, pageID int64) error
 	// CreateLegal legt eine Seite mit Editor.js-Blöcken als Entwurf an und

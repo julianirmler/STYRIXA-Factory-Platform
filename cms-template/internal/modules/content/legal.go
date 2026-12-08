@@ -89,6 +89,35 @@ func (m *module) Current(ctx context.Context, kind core.LegalKind) (core.LegalTe
 	return t, true, nil
 }
 
+// Revision liefert eine bestimmte veröffentlichte Fassung eines Rechtstexts
+// (aus content_legal_versions) samt gerendertem Text – für die
+// Vertragsunterlagen einer Bestellung in der Fassung, die der Kunde gesehen
+// hat (Session 5.6). Fassungen, die nie als Rechtstext veröffentlicht waren,
+// gibt es hier nicht.
+func (m *module) Revision(ctx context.Context, revisionID int64) (core.LegalText, bool, error) {
+	var t core.LegalText
+	if m.st == nil || revisionID <= 0 {
+		return t, false, nil
+	}
+	var kind, path, format, body string
+	var home bool
+	err := m.st.db.QueryRowContext(ctx, `SELECT v.kind, p.id, r.id, r.title, p.path, p.is_home, r.format, r.body
+		FROM content_legal_versions v JOIN content_revisions r ON r.id = v.revision_id
+		JOIN content_pages p ON p.id = v.page_id WHERE v.revision_id = ? ORDER BY v.kind LIMIT 1`, revisionID).
+		Scan(&kind, &t.PageID, &t.RevisionID, &t.Title, &path, &home, &format, &body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return t, false, nil
+	}
+	if err != nil {
+		return t, false, err
+	}
+	t.Kind, t.Path = core.LegalKind(kind), publicPath(path, home)
+	if t.Body, err = Render(body, format); err != nil {
+		return t, false, err
+	}
+	return t, true, nil
+}
+
 func (m *module) LegalLinks(ctx context.Context) ([]core.LegalText, error) {
 	if m.st == nil {
 		return nil, nil
