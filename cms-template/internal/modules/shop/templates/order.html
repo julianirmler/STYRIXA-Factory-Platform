@@ -8,7 +8,7 @@
 {{$d := .Data}}
 <div data-styrixa-template="shop-order" class="shop-product">
 {{with $d.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
-{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "bezahlt"}}Zahlungseingang bestätigt, Lager aktualisiert.{{else if eq . "storniert"}}Bestellung storniert.{{else}}Gespeichert.{{end}}</p>{{end}}
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "bezahlt"}}Zahlungseingang bestätigt, Lager aktualisiert.{{else if eq . "storniert"}}Bestellung storniert.{{else if eq . "mail"}}Die Mail wird erneut gesendet.{{else if eq . "downloads"}}Neue Download-Links erstellt; die Mail an den Kunden wird gesendet.{{else}}Gespeichert.{{end}}</p>{{end}}
 {{if $d.Oversold}}<p class="notice notice-warn" role="alert"><strong>Überverkauf:</strong> Bei Zahlungseingang reichte der Lagerbestand nicht für alle Positionen. Bitte Lieferbarkeit klären und den Kunden informieren.</p>{{end}}
 {{if $d.MinAge}}<p class="notice notice-warn" role="note"><strong>Altersbeschränkt (ab {{$d.MinAge}} Jahren):</strong> Zustellung nur mit Altersprüfung.</p>{{end}}
 {{if and $d.HasService (not $d.ServiceEarly)}}<p class="notice" role="note">Der Kunde hat <strong>keinen</strong> Beginn der Dienstleistung vor Ablauf der Widerrufsfrist verlangt.</p>{{end}}
@@ -77,6 +77,33 @@
 	{{if $d.Consents}}<ul>{{range $d.Consents}}<li><strong>{{.Label}}</strong> – {{.At}}<br><span class="muted">„{{.Text}}“</span></li>{{end}}</ul>{{else}}<p class="muted">keine</p>{{end}}
 	<h3>Rechtstexte zum Bestellzeitpunkt</h3>
 	{{if $d.Legal}}<ul>{{range $d.Legal}}<li>{{.Label}}: Fassung {{.Revision}}</li>{{end}}</ul>{{else}}<p class="muted">keine Fassung gespeichert</p>{{end}}
+</section>
+
+<section class="card" aria-labelledby="mail-h">
+	<h2 id="mail-h">Mails an den Kunden</h2>
+	<p><a href="/admin/shop/orders/{{$d.Number}}/vertragsunterlagen.pdf">Vertragsunterlagen (PDF) ansehen</a></p>
+	{{if $d.Mails}}<ul>{{range $d.Mails}}<li>
+		<strong>{{.Kind}}</strong> – {{.Status}}{{if eq .StatusKey "sent"}} am {{.SentAt}}{{else if eq .Attempts 1}} (1 Versuch){{else if .Attempts}} ({{.Attempts}} Versuche){{end}}
+		{{with .Error}}<br><span class="muted">Letzter Fehler: {{.}}</span>{{end}}
+		{{if .CanResend}}<form method="post" action="/admin/shop/orders/{{$d.Number}}/mail/{{.ID}}">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-secondary">Erneut senden</button>
+		</form>{{end}}
+	</li>{{end}}</ul>{{else}}<p class="muted">Keine Mails – bei Online-Zahlung geht die Bestätigung erst nach Zahlungseingang hinaus.</p>{{end}}
+	{{if $d.Grants}}
+	<h3>Downloads</h3>
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Datei</th><th scope="col">Abrufe</th><th scope="col">Gültig bis</th></tr></thead>
+		<tbody>{{range $d.Grants}}<tr><td>{{.Name}}</td><td>{{.Uses}} von {{.Max}}</td><td>{{.Until}}{{if .Expired}} <span class="badge">abgelaufen</span>{{end}}</td></tr>{{end}}</tbody>
+	</table>
+	</div>
+	{{if $d.CanRenew}}<form method="post" action="/admin/shop/orders/{{$d.Number}}/downloads" data-confirm="Neue Download-Links senden? Die bisherigen Links werden ungültig.">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<p class="hint">Neue Links gelten 30 Tage für 10 Abrufe; die bisherigen Links werden ungültig.</p>
+		<button type="submit" class="btn-secondary">Download-Links erneuern</button>
+	</form>{{end}}
+	{{end}}
 </section>
 
 <section class="card" aria-labelledby="ev-h">

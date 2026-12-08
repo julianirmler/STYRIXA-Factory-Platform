@@ -591,6 +591,7 @@ func (m *module) checkoutOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeCart(w, r, nil)
+	m.kickMail(r) // Vorkasse: Bestätigung sofort, gesendet nach der Antwort
 	http.Redirect(w, r, thanks, http.StatusSeeOther)
 }
 

@@ -34,6 +34,8 @@ func (m *module) mountCatalog(mux *http.ServeMux) {
 	mux.Handle("POST /admin/shop/variants/{id}", editor(m.variantSave))        // Preis nur Admin (im Store)
 	mux.HandleFunc("POST /admin/shop/variants/{id}/delete", m.variantDelete)   // nur Admin
 	mux.Handle("POST /admin/shop/products/{id}/downloads", editor(m.uploadDownload))
+	mux.Handle("GET /admin/shop/products/{id}/garantielabel.svg", editor(m.adminLabelSVG)) // Vorlage für das Browser-JPEG (5.6)
+	mux.Handle("POST /admin/shop/products/{id}/garantielabel", editor(m.uploadLabelJPEG))
 	mux.HandleFunc("POST /admin/shop/downloads/{id}/delete", m.downloadDelete) // nur Admin
 	mux.Handle("GET /admin/shop/categories", editor(m.categoryList))
 	mux.Handle("POST /admin/shop/categories", editor(m.categorySave))
@@ -245,6 +247,7 @@ type productEditView struct {
 	Blocks       bool // Editor.js-Feld verfügbar
 	LabelMinimum int
 	DeliveryMax  int
+	LabelSource  string // Soll-Wert des Garantielabel-Bilds ("" = kein Label)
 }
 
 // variantForm: Eingaben einer Variante (Strings, damit Fehleingaben stehen bleiben).
@@ -352,6 +355,7 @@ func (m *module) renderProduct(w http.ResponseWriter, r *http.Request, status in
 	v.Picker = core.FindMediaSource(m.d.Modules) != nil
 	v.Blocks = core.FindBlockContent(m.d.Modules) != nil
 	v.LabelMinimum, v.DeliveryMax = labelWarrantyMin, maxDeliveryDays
+	v.LabelSource = labelSource(v.Product)
 	m.d.Admin.Render(w, r, status, core.AdminPage{Title: p.Title + " · Produkte", Template: "shop/product.html", Data: v, StyleNonce: v.Blocks})
 }
 

@@ -292,7 +292,7 @@ func TestR_IMP_2_SiteLegalLinks(t *testing.T) {
 
 func TestR_IMP_3_OperatorFooter(t *testing.T) {
 	got := OperatorFooter(completeOperator, "33445566")
-	for _, want := range []string{"Weingut <Huber> GmbH (GmbH)", "Weinstraße 1, 8462 Gamlitz, Österreich", "Telefon: +43 3453 1234",
+	for _, want := range []string{"-- \nWeingut <Huber> GmbH\n", "Weinstraße 1, 8462 Gamlitz, Österreich", "Telefon: +43 3453 1234",
 		"E-Mail: office@weingut.example", "Firmenbuch: FN 123456a, Landesgericht Graz", "UID: ATU12345678", "GISA-Zahl: 33445566"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("Mail-Footer ohne %q:\n%s", want, got)
@@ -300,6 +300,12 @@ func TestR_IMP_3_OperatorFooter(t *testing.T) {
 	}
 	if OperatorFooter(Operator{}, "") != "" {
 		t.Error("Footer ohne Angaben")
+	}
+	// Rechtsform wird ergänzt, wenn sie nicht schon im Namen steht.
+	op := completeOperator
+	op.Name = "Weingut Huber"
+	if got := OperatorFooter(op, ""); !strings.Contains(got, "-- \nWeingut Huber (GmbH)\n") {
+		t.Errorf("Rechtsform fehlt:\n%s", got)
 	}
 }
 

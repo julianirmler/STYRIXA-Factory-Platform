@@ -433,7 +433,8 @@ func OperatorFooter(op Operator, gisa string) string {
 		return ""
 	}
 	lines := []string{"-- ", op.Name}
-	if l := LegalFormLabel(op.LegalForm); l != "" && op.LegalForm != "sonstige" {
+	// Rechtsform nur ergänzen, wenn sie nicht schon im Namen steht („Huber GmbH“).
+	if l := LegalFormLabel(op.LegalForm); l != "" && op.LegalForm != "sonstige" && !strings.Contains(strings.ToLower(op.Name), strings.ToLower(l)) {
 		lines[1] += " (" + l + ")"
 	}
 	add := func(label, v string) {

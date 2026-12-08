@@ -91,6 +91,22 @@ func (m *module) orderTasks(ctx context.Context, now time.Time) ([]core.Task, er
 		out = append(out, core.Task{Title: "Vorkasse offen seit über 14 Tagen", Link: pathOrders + "?status=pending", Level: core.TaskInfo, Icon: "shopping-cart",
 			Text: plural(stale, "Bestellung wartet", "Bestellungen warten") + " auf Zahlung – Zahlungseingang prüfen oder stornieren."})
 	}
+	var failed int
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT order_id) FROM shop_mail_outbox WHERE status = 'failed'`).Scan(&failed); err != nil {
+		return nil, err
+	}
+	if failed > 0 {
+		out = append(out, core.Task{Title: "Bestellmail nicht gesendet", Link: pathOrders, Level: core.TaskWarn, Icon: "alert",
+			Text: plural(failed, "Bestellung hat", "Bestellungen haben") + " eine Mail, die nicht zugestellt werden konnte – Mail-Einstellungen prüfen und in der Bestellung „Erneut senden“ wählen."})
+	}
+	missing, err := m.missingLabelImages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if missing > 0 {
+		out = append(out, core.Task{Title: "Garantielabel-Bild fehlt", Link: pathProducts, Level: core.TaskInfo, Icon: "package",
+			Text: plural(missing, "aktives Produkt braucht", "aktive Produkte brauchen") + " ein aktuelles Garantielabel-Bild für die Bestellbestätigung – Produkt im Admin öffnen, das Bild entsteht dabei automatisch."})
+	}
 	return out, nil
 }
 

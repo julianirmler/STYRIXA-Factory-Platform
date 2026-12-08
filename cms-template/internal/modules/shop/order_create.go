@@ -99,10 +99,12 @@ func (m *module) createOrder(ctx context.Context, q quote, given []consent, serv
 	for _, l := range q.Lines {
 		_, err = tx.ExecContext(ctx, `INSERT INTO shop_order_items (order_id, variant_id, sku, title, qty, unit_price_cents,
 			tax_rate_bp, line_total_cents, line_tax_cents, product_id, product_type, variant_name, delivery_days,
-			supply_country, tax_country, track_stock) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			supply_country, tax_country, track_stock, warranty_months, warranty_brand, warranty_model, label_jpeg)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			out.ID, l.Variant.ID, l.Variant.SKU, l.Product.Title, l.Qty, int64(l.Variant.Price), l.Key.RateBP,
 			int64(l.LineTotal), int64(TaxFromGross(l.LineTotal, l.Key.RateBP)), l.Product.ID, l.Product.Type, l.Variant.Name,
-			deliveryDays(l.Product), l.Key.Supply, l.Key.Country, l.Product.Type == TypePhysical && l.Variant.TrackStock)
+			deliveryDays(l.Product), l.Key.Supply, l.Key.Country, l.Product.Type == TypePhysical && l.Variant.TrackStock,
+			l.Product.Warranty, l.Product.WarrantyBr, l.Product.WarrantyMod, l.Product.labelImage())
 		if err != nil {
 			return out, err
 		}
@@ -129,6 +131,12 @@ func (m *module) createOrder(ctx context.Context, q quote, given []consent, serv
 	if _, err = tx.ExecContext(ctx, `INSERT INTO shop_order_events (order_id, kind, data) VALUES (?, 'created', ?)`,
 		out.ID, "Bestellung über die Kasse ("+q.Payment.Label+")"); err != nil {
 		return out, err
+	}
+	// Vorkasse: Bestätigung sofort; Stripe erst mit der Zahlung (Entscheidung 08.12.2026).
+	if q.Payment.ID == "prepayment" {
+		if err = enqueueMail(ctx, tx, out.ID, mailConfirmation, now); err != nil {
+			return out, err
+		}
 	}
 	return out, tx.Commit()
 }
@@ -197,4 +205,43 @@ func applyStock(ctx context.Context, tx *sql.Tx, orderID int64) error {
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO shop_order_events (order_id, kind, data) VALUES (?, 'stock', ?)`, orderID, note)
 	return err
+}
+
+// Download-Freigaben: 30 Tage, 10 Abrufe (Entscheidung 08.12.2026).
+const (
+	grantValidity = 30 * 24 * time.Hour
+	grantMaxUses  = 10
+)
+
+// onPaid läuft in der Transaktion des Wechsels pending → paid (genau einmal):
+// Lager, Download-Freigaben und Mail. Stripe: jetzt erst die Bestätigung (mit
+// Links); Vorkasse: Bestätigung kam schon beim Bestellen, jetzt nur die Links.
+func onPaid(ctx context.Context, tx *sql.Tx, orderID int64, provider string, now time.Time) error {
+	if err := applyStock(ctx, tx, orderID); err != nil {
+		return err
+	}
+	n, err := createGrants(ctx, tx, orderID, now)
+	if err != nil {
+		return err
+	}
+	switch {
+	case provider != "prepayment":
+		return enqueueMail(ctx, tx, orderID, mailConfirmation, now)
+	case n > 0:
+		return enqueueMail(ctx, tx, orderID, mailDownloads, now)
+	}
+	return nil
+}
+
+// createGrants legt je Download-Position und passender Datei eine Freigabe an
+// (vorhandene bleiben unverändert) und liefert die Anzahl neuer Freigaben.
+func createGrants(ctx context.Context, tx *sql.Tx, orderID int64, now time.Time) (int64, error) {
+	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO shop_download_grants (order_id, order_item_id, download_id, expires_at, max_uses)
+		SELECT i.order_id, i.id, d.id, ?, ? FROM shop_order_items i
+		JOIN shop_downloads d ON d.product_id = i.product_id AND (d.variant_id IS NULL OR d.variant_id = i.variant_id)
+		WHERE i.order_id = ? AND i.product_type = ?`, now.Add(grantValidity).Unix(), grantMaxUses, orderID, TypeDigital)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }

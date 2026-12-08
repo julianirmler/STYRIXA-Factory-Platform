@@ -142,6 +142,24 @@ func embedFont(s string, font []byte) []byte {
 	return []byte(s)
 }
 
+// labelSource sind die Werte, aus denen ein Garantielabel-Bild entsteht.
+// Stimmt der gespeicherte Wert nicht mehr, ist das Bild veraltet.
+func labelSource(p Product) string {
+	years, ok := labelYears(p.Warranty)
+	if !ok || p.Type != TypePhysical {
+		return ""
+	}
+	return years + "|" + p.WarrantyBr + "|" + p.WarrantyMod
+}
+
+// labelImage ist das passende Garantielabel-JPEG (SHA-256) oder "".
+func (p Product) labelImage() string {
+	if src := labelSource(p); src != "" && p.LabelSrc == src {
+		return p.LabelJPEG
+	}
+	return ""
+}
+
 // labelAlt ist der Text für Screenreader und ohne Bilder.
 func labelAlt(years, brand, model string) string {
 	return fmt.Sprintf("EU-Garantielabel: Herstellergarantie %s Jahre (kostenlose Haltbarkeitsgarantie), Marke %s, Modell %s",

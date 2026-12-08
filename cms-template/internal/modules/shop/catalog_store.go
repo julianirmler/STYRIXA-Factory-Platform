@@ -96,14 +96,14 @@ func (s catalogStore) statusCounts(ctx context.Context) (map[string]int, error) 
 }
 
 const productCols = `id, slug, title, summary, body, brand, status, tax_class, product_type, delivery_days,
-	min_age, warranty_months, warranty_brand, warranty_model, freight, return_cost_cents, withdrawal_exclusion, updated_at, electronic`
+	min_age, warranty_months, warranty_brand, warranty_model, freight, return_cost_cents, withdrawal_exclusion, updated_at, electronic, label_jpeg, label_src`
 
 func (s catalogStore) product(ctx context.Context, id int64) (Product, error) {
 	var p Product
 	var rc sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT `+productCols+` FROM shop_products WHERE id = ?`, id).Scan(
 		&p.ID, &p.Slug, &p.Title, &p.Summary, &p.Body, &p.Brand, &p.Status, &p.TaxClass, &p.Type, &p.DeliveryDay,
-		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt, &p.Electronic)
+		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt, &p.Electronic, &p.LabelJPEG, &p.LabelSrc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, errNotFound
 	}
@@ -780,7 +780,7 @@ func scanProduct(sc interface{ Scan(...any) error }) (Product, error) {
 	var p Product
 	var rc sql.NullInt64
 	err := sc.Scan(&p.ID, &p.Slug, &p.Title, &p.Summary, &p.Body, &p.Brand, &p.Status, &p.TaxClass, &p.Type, &p.DeliveryDay,
-		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt, &p.Electronic)
+		&p.MinAge, &p.Warranty, &p.WarrantyBr, &p.WarrantyMod, &p.Freight, &rc, &p.Exclusion, &p.UpdatedAt, &p.Electronic, &p.LabelJPEG, &p.LabelSrc)
 	if rc.Valid {
 		c := Cents(rc.Int64)
 		p.ReturnCost = &c

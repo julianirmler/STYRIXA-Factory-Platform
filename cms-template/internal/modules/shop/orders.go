@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // OrderPayment ist die Sicht auf eine Bestellung, die zur Zahlungsverarbeitung nötig ist.
@@ -168,9 +169,9 @@ func (s SQLPaymentStore) ApplyPayment(ctx context.Context, u PaymentUpdate) (out
 			WHERE number = ?`, d.PaymentStatus, d.OrderStatus, nullIfEmpty(o.PaymentIntent), d.PaymentStatus, o.Number); err != nil {
 			return "", err
 		}
-		// Lager sinkt erst mit der Zahlung (5.5) – genau einmal, beim Wechsel pending → paid.
+		// Lager, Download-Freigaben und Bestätigung (5.5/5.6) – genau einmal, beim Wechsel pending → paid.
 		if o.Status == "pending" && d.OrderStatus == "paid" {
-			if err = applyStock(ctx, tx, o.ID); err != nil {
+			if err = onPaid(ctx, tx, o.ID, u.Provider, time.Now()); err != nil {
 				return "", err
 			}
 		}

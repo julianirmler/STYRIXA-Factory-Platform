@@ -82,6 +82,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	m.mountCheckout(mux)                                      // Warenkorb, Kasse, Danke-Seite (5.5); Kasse gesperrt, solange die Bereitschaftsprüfung nicht grün ist
 	mux.HandleFunc("GET /vertrag-widerrufen", m.withdrawPage) // Link „Vertrag widerrufen“ (Formular ab 5.7)
 	mux.HandleFunc("POST /shop/webhook/{provider}", m.webhook)
+	m.mountDownloads(mux) // Downloads per signiertem Link (5.6)
 }
 
 func (m *module) webhook(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +117,8 @@ func (m *module) webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	case out == OutcomeFlagged:
 		log.Printf("shop: webhook %s %s für %s zur Prüfung markiert", p.ID(), u.EventType, u.OrderNumber)
+	case out == OutcomeApplied:
+		m.kickMail(r) // Bestätigung nach Zahlungseingang – nach der Antwort
 	}
 	w.WriteHeader(http.StatusOK)
 }

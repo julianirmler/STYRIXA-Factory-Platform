@@ -91,7 +91,8 @@ func TestR_SYS_1_CheckoutLocked(t *testing.T) {
 	}
 	// Admin: Banner mit offenen Punkten und Rechtshinweis.
 	b = do("GET", "/admin/shop/orders").Body.String()
-	for _, want := range []string{core.LegalDisclaimer, "Die Kasse ist gesperrt", "keine aktive Versandart", "keine Zahlungsart", "Betreiberangaben: Name"} {
+	for _, want := range []string{core.LegalDisclaimer, "Die Kasse ist gesperrt", "keine aktive Versandart", "keine Zahlungsart", "Betreiberangaben: Name",
+		"E-Mail-Versand einrichten", "Website-Adresse fehlt"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("Shop-Admin ohne %q", want)
 		}
@@ -111,6 +112,13 @@ func TestR_SYS_1_CheckoutLocked(t *testing.T) {
 		t.Errorf("Pflichtseiten nur Entwurf: %d", w.Code)
 	}
 	lp.published = true
+	// Ohne Mailversand keine Bestätigung (5.6) → weiter gesperrt.
+	_ = st.Set(ctx, core.KeySiteURL, "https://huber.example")
+	if w := do("POST", "/shop/kasse"); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("ohne Mailversand: %d", w.Code)
+	}
+	_ = st.Set(ctx, core.KeySMTPHost, "smtp.example")
+	_ = st.Set(ctx, core.KeyMailFrom, "shop@huber.example")
 	if w := do("POST", "/shop/kasse"); w.Code == http.StatusServiceUnavailable {
 		t.Errorf("vollständig, aber gesperrt: %s", w.Body)
 	}

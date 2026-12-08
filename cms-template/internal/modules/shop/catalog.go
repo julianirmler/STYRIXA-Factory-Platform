@@ -154,6 +154,8 @@ type Product struct {
 	Categories  []int64
 	Media       []int64
 	UpdatedAt   string
+	LabelJPEG   string // SHA-256 des Garantielabel-JPEGs aus dem Browser (5.6), "" = keins
+	LabelSrc    string // Werte, aus denen das JPEG entstand (labelSource)
 }
 
 // WarrantyLabel: Garantielabel nur bei kostenloser Herstellergarantie > 2 Jahre (R-LBL-2).

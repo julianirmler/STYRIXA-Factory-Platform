@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
 )
@@ -24,6 +26,9 @@ func (m *module) mountOrders(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/shop/orders/{number}", m.orderDetail)
 	mux.HandleFunc("POST /admin/shop/orders/{number}/paid", m.orderMarkPaid)
 	mux.HandleFunc("POST /admin/shop/orders/{number}/cancel", m.orderCancel)
+	mux.HandleFunc("POST /admin/shop/orders/{number}/mail/{id}", m.orderResendMail)
+	mux.HandleFunc("POST /admin/shop/orders/{number}/downloads", m.orderRenewDownloads)
+	mux.HandleFunc("GET /admin/shop/orders/{number}/vertragsunterlagen.pdf", m.orderContractPDF)
 }
 
 var orderStatusLabels = map[string]string{
@@ -180,7 +185,26 @@ type orderDetailView struct {
 	MinAge                             int
 	CanMarkPaid, CanCancel             bool
 	Error, Saved                       string
+	Mails                              []orderMailView
+	Grants                             []orderGrantView
+	CanRenew                           bool
 }
+
+type orderMailView struct {
+	ID                             int64
+	Kind, Status, StatusKey, Error string
+	Attempts                       int
+	SentAt                         string
+	CanResend                      bool
+}
+
+type orderGrantView struct {
+	Name, Until string
+	Uses, Max   int64
+	Expired     bool
+}
+
+var mailStatusLabels = map[string]string{"pending": "wartet", "sending": "wird gesendet", "sent": "gesendet", "failed": "fehlgeschlagen"}
 
 var errOrderState = inputError("Die Bestellung ist nicht mehr in diesem Zustand – bitte die Seite neu laden.")
 
@@ -299,16 +323,64 @@ func (m *module) loadOrder(ctx context.Context, e reqEnv, number string) (orderD
 	if err != nil {
 		return v, id, err
 	}
-	defer erows.Close()
 	for erows.Next() {
 		var ev struct{ At, Kind, Data string }
 		if err := erows.Scan(&ev.At, &ev.Kind, &ev.Data); err != nil {
+			erows.Close()
 			return v, id, err
 		}
 		ev.At = adminTime(ev.At)
 		v.Events = append(v.Events, ev)
 	}
-	return v, id, erows.Err()
+	erows.Close()
+	if err := erows.Err(); err != nil {
+		return v, id, err
+	}
+	if err := m.loadOrderMails(ctx, id, &v); err != nil {
+		return v, id, err
+	}
+	return v, id, nil
+}
+
+// loadOrderMails: Mail-Warteschlange und Download-Freigaben (5.6).
+func (m *module) loadOrderMails(ctx context.Context, id int64, v *orderDetailView) error {
+	rows, err := m.d.DB.QueryContext(ctx, `SELECT id, kind, status, attempts, last_error, COALESCE(sent_at, '')
+		FROM shop_mail_outbox WHERE order_id = ? ORDER BY id`, id)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var mv orderMailView
+		if err := rows.Scan(&mv.ID, &mv.Kind, &mv.StatusKey, &mv.Attempts, &mv.Error, &mv.SentAt); err != nil {
+			rows.Close()
+			return err
+		}
+		mv.Kind, mv.Status, mv.SentAt = mailKindLabels[mv.Kind], mailStatusLabels[mv.StatusKey], adminTime(mv.SentAt)
+		mv.CanResend = mv.StatusKey == "sent" || mv.StatusKey == "failed"
+		v.Mails = append(v.Mails, mv)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	grows, err := m.d.DB.QueryContext(ctx, `SELECT d.name, g.expires_at, g.uses, g.max_uses FROM shop_download_grants g
+		JOIN shop_downloads d ON d.id = g.download_id WHERE g.order_id = ? ORDER BY g.id`, id)
+	if err != nil {
+		return err
+	}
+	defer grows.Close()
+	now := time.Now().Unix()
+	for grows.Next() {
+		var g orderGrantView
+		var exp int64
+		if err := grows.Scan(&g.Name, &exp, &g.Uses, &g.Max); err != nil {
+			return err
+		}
+		g.Until, g.Expired = time.Unix(exp, 0).UTC().Format("02.01.2006 15:04")+" UTC", exp <= now || g.Uses >= g.Max
+		v.Grants = append(v.Grants, g)
+	}
+	v.CanRenew = v.PayStatusKey == PayPaid && v.StatusKey != "cancelled" && v.StatusKey != "refunded" && len(v.Grants) > 0
+	return grows.Err()
 }
 
 func typeLabel(t string) string {
@@ -373,7 +445,7 @@ func markPaid(ctx context.Context, db *sql.DB, number string) error {
 		id, "Zahlungseingang (Vorkasse) im Admin bestätigt"); err != nil {
 		return err
 	}
-	if err = applyStock(ctx, tx, id); err != nil {
+	if err = onPaid(ctx, tx, id, "prepayment", time.Now()); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -415,6 +487,64 @@ func (m *module) orderAction(w http.ResponseWriter, r *http.Request, do func(ctx
 
 func (m *module) orderMarkPaid(w http.ResponseWriter, r *http.Request) {
 	m.orderAction(w, r, func(ctx context.Context, n string) error { return markPaid(ctx, m.d.DB, n) }, "bezahlt")
+	m.kickMail(r)
+}
+
+// orderResendMail: „Erneut senden“ für einen Eintrag der Mail-Warteschlange.
+func (m *module) orderResendMail(w http.ResponseWriter, r *http.Request) {
+	outboxID, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	m.orderAction(w, r, func(ctx context.Context, n string) error {
+		var orderID int64
+		if err := m.d.DB.QueryRowContext(ctx, `SELECT id FROM shop_orders WHERE number = ?`, n).Scan(&orderID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return errOrderState
+			}
+			return err
+		}
+		return resendMail(ctx, m.d.DB, orderID, outboxID, time.Now())
+	}, "mail")
+	m.kickMail(r)
+}
+
+// orderRenewDownloads: neue Download-Links (30 Tage, 10 Abrufe) per Mail.
+func (m *module) orderRenewDownloads(w http.ResponseWriter, r *http.Request) {
+	m.orderAction(w, r, func(ctx context.Context, n string) error { return renewGrants(ctx, m.d.DB, n, time.Now()) }, "downloads")
+	m.kickMail(r)
+}
+
+// orderContractPDF zeigt die Vertragsunterlagen so, wie der Kunde sie bekommt.
+func (m *module) orderContractPDF(w http.ResponseWriter, r *http.Request) {
+	if m.d.DB == nil {
+		http.Error(w, msgUnavailable, http.StatusServiceUnavailable)
+		return
+	}
+	ctx := r.Context()
+	var id int64
+	err := m.d.DB.QueryRowContext(ctx, `SELECT id FROM shop_orders WHERE number = ?`, r.PathValue("number")).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	var b []byte
+	if err == nil {
+		var o orderDoc
+		var me mailEnv
+		if o, err = m.loadOrderDoc(ctx, id); err == nil {
+			if me, err = m.mailEnv(ctx); err == nil {
+				b, err = m.contractPDF(ctx, o, me)
+			}
+		}
+	}
+	if err != nil {
+		slog.Error("shop: Vertragsunterlagen", "err", err)
+		http.Error(w, msgInternal, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `inline; filename="Vertragsunterlagen.pdf"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(b)
 }
 
 func (m *module) orderCancel(w http.ResponseWriter, r *http.Request) {

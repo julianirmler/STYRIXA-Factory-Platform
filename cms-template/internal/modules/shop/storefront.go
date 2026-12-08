@@ -25,7 +25,7 @@ import (
 //go:embed public/*.html
 var publicTmpl embed.FS
 
-//go:embed assets/eu-label/*.svg assets/public.css
+//go:embed assets/eu-label/*.svg assets/eu-label/*.jpg assets/public.css
 var publicAssets embed.FS
 
 // Öffentliche Pfade.
@@ -41,7 +41,7 @@ const (
 )
 
 // reservedProductSlugs belegen eigene Routen unter /shop/.
-var reservedProductSlugs = []string{"kategorie", "warenkorb", "kasse", "gewaehrleistung", "garantielabel", "static", "webhook", "produkt", "konto", "danke"}
+var reservedProductSlugs = []string{"kategorie", "warenkorb", "kasse", "gewaehrleistung", "garantielabel", "static", "webhook", "produkt", "konto", "danke", "download"}
 
 func reservedProductSlug(s string) bool {
 	for _, r := range reservedProductSlugs {
@@ -284,6 +284,10 @@ type buyOption struct {
 }
 
 type labelData struct{ Nested, Full, Alt string }
+
+// InfoURL/InfoText: Pflicht-Link neben dem Garantielabel (Kasse, 5.6).
+func (labelData) InfoURL() string  { return urlCommercialGuara }
+func (labelData) InfoText() string { return textLabelInfo }
 
 type productData struct {
 	Physical, Available bool
@@ -581,14 +585,7 @@ func (m *module) labelSVG(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Interner Fehler", http.StatusInternalServerError)
 		return
 	}
-	var out []byte
-	if nested {
-		tpl, _ := publicAssets.ReadFile("assets/eu-label/garantielabel-kurz.svg")
-		out, err = fillNested(tpl, years, interFont())
-	} else {
-		tpl, _ := publicAssets.ReadFile("assets/eu-label/garantielabel.svg")
-		out, err = fillLabel(tpl, years, p.WarrantyBr, p.WarrantyMod, interFont())
-	}
+	out, err := labelBytes(p, years, nested)
 	if err != nil {
 		slog.Error("shop: Garantielabel", "err", err)
 		http.Error(w, "Interner Fehler", http.StatusInternalServerError)
@@ -596,6 +593,16 @@ func (m *module) labelSVG(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Security-Policy", svgCSP)
 	core.ServeGenerated(w, r, "image/svg+xml", out)
+}
+
+// labelBytes füllt die Vorlage (voll oder verschachtelt) für p aus.
+func labelBytes(p Product, years string, nested bool) ([]byte, error) {
+	if nested {
+		tpl, _ := publicAssets.ReadFile("assets/eu-label/garantielabel-kurz.svg")
+		return fillNested(tpl, years, interFont())
+	}
+	tpl, _ := publicAssets.ReadFile("assets/eu-label/garantielabel.svg")
+	return fillLabel(tpl, years, p.WarrantyBr, p.WarrantyMod, interFont())
 }
 
 // svgCSP: SVG-Dateien direkt aufgerufen – keine Skripte, nur eigene Styles und

@@ -34,6 +34,10 @@ const (
 
 	// KeyShopPrepayment: Vorkasse (JSON: aktiv, Kontoinhaber, IBAN, BIC, Bank).
 	KeyShopPrepayment = "shop.prepayment"
+
+	// KeyShopDownloadKey: HMAC-Schlüssel der Download-Links (hex, 32 Byte,
+	// beim ersten Gebrauch erzeugt). Geheimnis: nie anzeigen, nie loggen.
+	KeyShopDownloadKey = "shop.download_key"
 )
 
 // Regionen, die das CMS kennt. Die erste ist der Standard.

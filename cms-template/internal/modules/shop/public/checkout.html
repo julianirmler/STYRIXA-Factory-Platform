@@ -83,7 +83,7 @@
 <h2 id="sum-h">Ihre Bestellung</h2>
 <div class="stx-table-box"><table>
 <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Einzelpreis</th><th scope="col">Summe</th></tr></thead>
-<tbody>{{range .Rows}}<tr><td><strong>{{.Name}}</strong><br><span class="stx-muted">{{.Kind}}{{with .Delivery}} · {{.}}{{end}}</span>{{with .Label}}<div class="stx-garan"><details><summary><img src="{{.Nested}}" width="368" height="57" alt="{{.Alt}}" style="width:min(100%,16rem);height:auto"></summary><img src="{{.Full}}" width="269" height="283" alt="" style="display:block;width:min(100%,360px);height:auto"></details></div>{{end}}</td><td>{{.Qty}}</td><td>{{.Price}}</td><td>{{.Total}}</td></tr>
+<tbody>{{range .Rows}}<tr><td><strong>{{.Name}}</strong><br><span class="stx-muted">{{.Kind}}{{with .Delivery}} · {{.}}{{end}}</span>{{with .Label}}<div class="stx-garan"><details><summary><img src="{{.Nested}}" width="368" height="57" alt="{{.Alt}}" style="width:min(100%,16rem);height:auto"></summary><img src="{{.Full}}" width="269" height="283" alt="" style="display:block;width:min(100%,360px);height:auto"></details><a href="{{.InfoURL}}" rel="noopener">{{.InfoText}}</a></div>{{end}}</td><td>{{.Qty}}</td><td>{{.Price}}</td><td>{{.Total}}</td></tr>
 {{end}}</tbody>
 </table></div>
 <dl class="stx-totals">
@@ -110,5 +110,6 @@
 <dt>Verwendungszweck</dt><dd>{{.Number}}</dd>
 </dl>
 {{else}}<p>Ihre Zahlung wird geprüft. Sobald der Zahlungsanbieter sie bestätigt, bearbeiten wir Ihre Bestellung.</p>{{end}}
+{{if not .Cancelled}}<p>{{if or .Paid (eq .Provider "prepayment")}}Die Bestätigung mit den Vertragsunterlagen (PDF) senden wir Ihnen per E-Mail.{{else}}Sobald die Zahlung bestätigt ist, senden wir Ihnen die Bestätigung mit den Vertragsunterlagen (PDF) per E-Mail.{{end}}</p>{{end}}
 <p class="stx-shop-back"><a href="/shop">Weiter einkaufen</a></p>
 </div>{{end}}

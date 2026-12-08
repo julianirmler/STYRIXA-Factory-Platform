@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -22,8 +23,9 @@ import (
 
 type coEnv struct {
 	*storeEnv
-	m  *module
-	lp *legalPages
+	m    *module
+	lp   *legalPages
+	mail *fakeMailer
 	// Produkte
 	wine, bread, ebook, course int64 // Varianten-IDs
 }
@@ -41,9 +43,13 @@ func newCheckoutEnv(t *testing.T) *coEnv {
 	}
 	mux := http.NewServeMux()
 	public.Mount(mux)
-	m.Mount(mux, core.Deps{DB: db, Settings: st, Site: public, Modules: mods})
-	e := &coEnv{storeEnv: &storeEnv{t: t, db: db, st: st, mux: mux}, m: m, lp: lp}
+	fm := &fakeMailer{}
+	m.Mount(mux, core.Deps{DB: db, Settings: st, Site: public, Modules: mods, Mail: fm, DataDir: t.TempDir()})
+	e := &coEnv{storeEnv: &storeEnv{t: t, db: db, st: st, mux: mux}, m: m, lp: lp, mail: fm}
 	ctx := context.Background()
+	_ = st.Set(ctx, core.KeySMTPHost, "smtp.example")
+	_ = st.Set(ctx, core.KeyMailFrom, "shop@huber.example")
+	_ = st.Set(ctx, core.KeySiteURL, "https://huber.example")
 	op, _ := json.Marshal(core.Operator{Name: "Huber GmbH", LegalForm: "gmbh", Street: "Hauptplatz 1", Zip: "8010", City: "Graz",
 		Country: "AT", Phone: "+43 316 1234", Email: "office@huber.example", RegisterNo: "FN 1a", RegisterCourt: "LG Graz",
 		VATID: "ATU12345678", Chamber: "WKO", Authority: "Magistrat Graz", Purpose: "Handel", ADR: "no"})
@@ -56,6 +62,25 @@ func newCheckoutEnv(t *testing.T) *coEnv {
 	e.ebook = e.variant(e.prod("ebook", TypeDigital, nil), "E1", 990, nil)
 	e.course = e.variant(e.prod("kurs", TypeService, nil), "K1", 5000, nil)
 	return e
+}
+
+// fakeMailer merkt sich gesendete Mails; fail > 0 lässt so viele Versuche scheitern.
+type fakeMailer struct {
+	sent []core.Message
+	fail int
+}
+
+func (f *fakeMailer) Send(ctx context.Context, to, subject, body string) error {
+	return f.SendMessage(ctx, core.Message{To: to, Subject: subject, Text: body})
+}
+
+func (f *fakeMailer) SendMessage(_ context.Context, msg core.Message) error {
+	if f.fail > 0 {
+		f.fail--
+		return errors.New("550 mailbox kunde@example.at unavailable")
+	}
+	f.sent = append(f.sent, msg)
+	return nil
 }
 
 // shopper ist ein Browser mit Cookies.

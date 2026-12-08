@@ -82,6 +82,10 @@
 			<input id="p-wbrand" name="warranty_brand" value="{{$p.WarrantyBr}}" maxlength="100">
 			<label for="p-wmodel">Modell laut Hersteller</label>
 			<input id="p-wmodel" name="warranty_model" value="{{$p.WarrantyMod}}" maxlength="100">
+			{{if and $p.ID $d.LabelSource}}<div class="shop-label-image" data-shop-label data-svg="/admin/shop/products/{{$p.ID}}/garantielabel.svg" data-upload="/admin/shop/products/{{$p.ID}}/garantielabel" data-values="{{$d.LabelSource}}" data-current="{{$p.LabelSrc}}" data-csrf="{{$.CSRF}}">
+				<img src="/admin/shop/products/{{$p.ID}}/garantielabel.svg" width="190" height="200" alt="Vorschau des EU-Garantielabels">
+				<p class="hint" role="status" data-shop-label-status>{{if eq $p.LabelSrc $d.LabelSource}}Das Garantielabel-Bild für die Bestellbestätigung ist aktuell.{{else}}Das Garantielabel-Bild für die Bestellbestätigung fehlt – es wird beim Öffnen dieser Seite automatisch erzeugt (dafür ist JavaScript nötig).{{end}}</p>
+			</div>{{end}}
 		</fieldset>
 
 		<fieldset class="shop-group">

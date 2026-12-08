@@ -43,6 +43,19 @@ func (m *module) ShopReadiness(ctx context.Context) ([]core.ReadinessIssue, erro
 	if len(pay) == 0 {
 		out = append(out, core.ReadinessIssue{Text: "Shop: keine Zahlungsart eingerichtet (Stripe oder Vorkasse).", Link: pathShopSettings + "#stripe"})
 	}
+	// Ohne Mailversand keine Bestätigung auf dauerhaftem Datenträger (5.6, R-BEST-1).
+	if ok, err := core.MailConfigured(ctx, m.d.Settings); err != nil {
+		return nil, err
+	} else if !ok {
+		out = append(out, core.ReadinessIssue{Text: "Shop: E-Mail-Versand einrichten (für Bestellbestätigungen).", Link: core.PathSite + "#mail"})
+	}
+	if m.d.Settings != nil {
+		if u, err := m.d.Settings.Get(ctx, core.KeySiteURL); err != nil {
+			return nil, err
+		} else if u == "" {
+			out = append(out, core.ReadinessIssue{Text: "Shop: Website-Adresse fehlt (für Links in Bestellmails).", Link: core.PathSite})
+		}
+	}
 	return out, nil
 }
 

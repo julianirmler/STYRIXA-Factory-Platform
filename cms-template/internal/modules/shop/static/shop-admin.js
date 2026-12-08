@@ -80,6 +80,71 @@
 		}
 	}
 
+	/* ---------- Garantielabel als JPEG (5.6, ADR-001) ----------
+	 * Das ausgefüllte SVG wird im Browser auf ein Canvas gezeichnet und als
+	 * JPEG hochgeladen – die Bestellbestätigung (PDF) braucht ein Rasterbild,
+	 * der Server verarbeitet keine Bilder. */
+
+	var label = document.querySelector("[data-shop-label]");
+	if (label && label.dataset.current !== label.dataset.values && window.HTMLCanvasElement) {
+		var lstatus = label.querySelector("[data-shop-label-status]");
+		var lsay = function (text) {
+			lstatus.textContent = text;
+		};
+		var lfail = function (text) {
+			lsay(text || "Das Garantielabel-Bild konnte nicht erzeugt werden. Bitte die Seite neu laden.");
+		};
+		var limg = new Image();
+		limg.addEventListener("error", function () {
+			lfail();
+		});
+		limg.addEventListener("load", function () {
+			// kurz warten, bis die eingebettete Schrift im SVG gesetzt ist
+			window.setTimeout(function () {
+				var w = limg.naturalWidth || 1400;
+				var h = limg.naturalHeight || Math.round(w * 283.46 / 269.29);
+				var c = document.createElement("canvas");
+				c.width = w;
+				c.height = h;
+				var g = c.getContext("2d");
+				g.fillStyle = "#ffffff";
+				g.fillRect(0, 0, w, h);
+				try {
+					g.drawImage(limg, 0, 0, w, h);
+				} catch (e) {
+					lfail();
+					return;
+				}
+				c.toBlob(function (blob) {
+					if (!blob) {
+						lfail();
+						return;
+					}
+					var x = new XMLHttpRequest();
+					x.open("POST", label.dataset.upload + "?src=" + encodeURIComponent(label.dataset.values));
+					x.setRequestHeader("X-CSRF-Token", label.dataset.csrf);
+					x.setRequestHeader("Content-Type", "image/jpeg");
+					x.responseType = "json";
+					x.addEventListener("load", function () {
+						var res = x.response || {};
+						if (x.status === 200) {
+							label.dataset.current = label.dataset.values;
+							lsay("Das Garantielabel-Bild für die Bestellbestätigung ist aktuell.");
+							return;
+						}
+						lfail(res.error);
+					});
+					x.addEventListener("error", function () {
+						lfail();
+					});
+					x.send(blob);
+				}, "image/jpeg", 0.92);
+			}, 300);
+		});
+		lsay("Garantielabel-Bild wird erzeugt …");
+		limg.src = label.dataset.svg;
+	}
+
 	/* ---------- Download-Dateien ---------- */
 
 	var form = document.querySelector("[data-shop-upload]");
