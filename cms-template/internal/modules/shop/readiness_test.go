@@ -93,6 +93,7 @@ func TestR_SYS_1_CheckoutLocked(t *testing.T) {
 		VATID: "ATU12345678", Chamber: "WKO", Authority: "Magistrat Graz", Purpose: "Handel", ADR: "no"})
 	_ = st.Set(ctx, core.KeyLegalOperator, string(op))
 	_ = st.Set(ctx, core.KeyStripeSecretKey, "sk_test_x")
+	_ = st.Set(ctx, core.KeyStripeWebhookSecret, "whsec_x")
 	if _, err := db.Exec(`INSERT INTO shop_shipping_methods (name, countries, price_cents) VALUES ('Post', 'AT', 590)`); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,10 @@ func TestR_SYS_1_CheckoutLocked(t *testing.T) {
 	if b := do("GET", "/admin/shop/orders").Body.String(); strings.Contains(b, "Die Kasse ist gesperrt") || !strings.Contains(b, core.LegalDisclaimer) {
 		t.Error("Banner trotz Bereitschaft oder ohne Rechtshinweis")
 	}
-	// Ohne Steuersatz wieder gesperrt.
+	// Ohne Steuersatz für ein aktives Produkt wieder gesperrt.
+	if _, err := db.Exec(`INSERT INTO shop_products (slug, title, status) VALUES ('p', 'P', 'active')`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Exec(`DELETE FROM shop_tax_rates WHERE country = 'AT' AND tax_class = 'standard'`); err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,116 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Shop-Einstellungen</h1>
+		<p class="page-sub">Liefergebiete, Versandkosten und Zahlungsarten.</p>
+	</div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-settings" class="shop-product">
+<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{$d.Disclaimer}}</p>
+{{with $d.Ready}}{{if .Error}}<p class="err" role="alert">Die Shop-Bereitschaft ist gerade nicht prüfbar – die Kasse bleibt gesperrt.</p>
+{{else if .Issues}}<div class="notice notice-warn" role="alert" data-styrixa-readiness>
+	<p><strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:</p>
+	<ul>{{range .Issues}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
+</div>
+{{end}}{{end}}
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "versand-geloescht"}}Versandart gelöscht.{{else if eq . "stripe-entfernt"}}Stripe-Schlüssel entfernt.{{else}}Gespeichert.{{end}}</p>{{end}}
+
+<section class="card" id="versand" aria-labelledby="versand-h">
+	<h2 id="versand-h">Versandarten und Liefergebiete</h2>
+	<p class="hint">Kunden aus allen EU-Ländern dürfen bestellen; beschränkt wird nur, wohin geliefert wird (Geoblocking-Verordnung). Die Umsatzsteuer auf Versandkosten folgt den Waren und wird nach deren Wert aufgeteilt. Zahlungsgebühren gibt es nicht.</p>
+	{{if $d.Methods}}
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Versandart</th><th scope="col">Lieferländer</th><th scope="col">Kosten</th><th scope="col">Frei ab</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Aktion</span></th></tr></thead>
+		<tbody>
+		{{- range $d.Methods}}
+			<tr>
+				<td><a class="row-title" href="/admin/shop/settings?versand={{.ID}}#versand-form">{{.Name}}</a>{{with .Carrier}} <span class="muted">({{.}})</span>{{end}}{{if .AdultOnly}}<br><span class="badge badge-warn">Zustellung nur an Erwachsene</span>{{end}}</td>
+				<td>{{.CountryText}}</td>
+				<td>{{.PriceText}}</td>
+				<td>{{if .FreeText}}{{.FreeText}}{{else}}<span class="muted">–</span>{{end}}</td>
+				<td><span class="badge{{if .Active}} badge-ok{{end}}">{{if .Active}}aktiv{{else}}inaktiv{{end}}</span></td>
+				<td class="actions"><form method="post" action="/admin/shop/settings/shipping/{{.ID}}/delete" data-confirm="Versandart {{.Name}} löschen? Bestehende Bestellungen bleiben unverändert.">
+					<input type="hidden" name="csrf" value="{{$.CSRF}}">
+					<button type="submit" class="btn-danger">Löschen<span class="visually-hidden">: {{.Name}}</span></button>
+				</form></td>
+			</tr>
+		{{- end}}
+		</tbody>
+	</table>
+	</div>
+	{{else}}
+	<p class="notice">Noch keine Versandart – ohne aktive Versandart bleibt die Kasse gesperrt.</p>
+	{{end}}
+
+	{{$f := $d.Ship}}
+	<h3 id="versand-form">{{if $f.ID}}Versandart bearbeiten{{else}}Neue Versandart{{end}}</h3>
+	{{if eq $d.ErrorFor "shipping"}}<p class="err" role="alert" id="ship-error">{{$d.Error}}</p>{{end}}
+	<form method="post" action="/admin/shop/settings/shipping{{if $f.ID}}/{{$f.ID}}{{end}}">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<div class="grid-auto">
+			<div><label for="s-name">Name</label><input id="s-name" name="name" value="{{$f.Name}}" maxlength="100" required placeholder="z. B. Standardversand"{{if eq $d.ErrorFor "shipping"}} aria-describedby="ship-error"{{end}}></div>
+			<div><label for="s-carrier">Versanddienstleister</label><input id="s-carrier" name="carrier" value="{{$f.Carrier}}" maxlength="100" placeholder="z. B. Österreichische Post"></div>
+			<div><label for="s-price">Versandkosten in € (brutto)</label><input id="s-price" name="price" value="{{$f.Price}}" inputmode="decimal" required placeholder="5,90"></div>
+			<div><label for="s-free">Versandkostenfrei ab € (Warenwert)</label><input id="s-free" name="free_from" value="{{$f.FreeFrom}}" inputmode="decimal" placeholder="leer = nie"></div>
+		</div>
+		<fieldset>
+			<legend>Lieferländer</legend>
+			<div class="grid-auto">
+			{{- range $d.EU}}
+				<label class="check"><input type="checkbox" name="countries" value="{{.Code}}"{{if index $f.Countries .Code}} checked{{end}}>{{.Name}}</label>
+			{{- end}}
+			</div>
+		</fieldset>
+		<label class="check"><input type="checkbox" name="adult_only" value="1"{{if $f.AdultOnly}} checked{{end}} aria-describedby="s-adult-hint">Zustellung nur an Erwachsene</label>
+		<p class="hint" id="s-adult-hint">Für altersbeschränkte Waren. Die Altersprüfung bei der Zustellung organisiert der Betreiber mit dem Versanddienstleister.</p>
+		<label class="check"><input type="checkbox" name="active" value="1"{{if $f.Active}} checked{{end}}>Aktiv</label>
+		<div class="form-actions"><button type="submit">{{if $f.ID}}Versandart speichern{{else}}Versandart anlegen{{end}}</button>{{if $f.ID}} <a class="btn btn-secondary" href="/admin/shop/settings#versand">Abbrechen</a>{{end}}</div>
+	</form>
+</section>
+
+<section class="card" id="stripe" aria-labelledby="stripe-h">
+	<h2 id="stripe-h">Online-Zahlung mit Stripe</h2>
+	<p>Kunden zahlen auf der Seite von Stripe (Karte, EPS, Klarna, Apple Pay, Google Pay – welche Methoden erscheinen, steuert das Stripe-Dashboard). Eine Bestellung gilt erst als bezahlt, wenn Stripe den Zahlungseingang meldet.</p>
+	{{with $d.Stripe}}
+	{{if .Valid}}<p class="notice {{if .TestMode}}notice-warn{{else}}notice-ok{{end}}" role="status">Stripe ist eingerichtet{{if .TestMode}} – im <strong>Testmodus</strong>: es wird kein echtes Geld bewegt{{end}}.</p>
+	{{else if or .HasKey .HasWebhook}}<p class="notice notice-warn" role="status">Stripe ist unvollständig eingerichtet – es fehlen Secret Key oder Webhook-Secret.</p>{{end}}
+	<p>Webhook-Endpunkt für das Stripe-Dashboard (Ereignisse <code>checkout.session.*</code> und <code>charge.refunded</code>):<br><code>{{.WebhookURL}}</code></p>
+	{{end}}
+	{{if eq $d.ErrorFor "stripe"}}<p class="err" role="alert" id="stripe-error">{{$d.Error}}</p>{{end}}
+	<form method="post" action="/admin/shop/settings/stripe" autocomplete="off">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<div class="grid-auto">
+			<div><label for="st-key">Secret Key</label><input id="st-key" name="secret_key" type="password" maxlength="255" autocomplete="off" placeholder="{{if $d.Stripe.HasKey}}gespeichert – leer lassen, um ihn zu behalten{{else}}sk_live_… oder sk_test_…{{end}}"></div>
+			<div><label for="st-wh">Webhook-Secret</label><input id="st-wh" name="webhook_secret" type="password" maxlength="255" autocomplete="off" placeholder="{{if $d.Stripe.HasWebhook}}gespeichert – leer lassen, um es zu behalten{{else}}whsec_…{{end}}"></div>
+		</div>
+		<p class="hint">Die Schlüssel werden nicht angezeigt und nie protokolliert.</p>
+		<div class="form-actions"><button type="submit">Stripe speichern</button></div>
+	</form>
+	{{if or $d.Stripe.HasKey $d.Stripe.HasWebhook}}<form method="post" action="/admin/shop/settings/stripe" data-confirm="Stripe-Schlüssel entfernen? Online-Zahlung ist danach nicht mehr möglich.">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<input type="hidden" name="remove" value="1">
+		<button type="submit" class="btn-danger">Schlüssel entfernen</button>
+	</form>{{end}}
+</section>
+
+<section class="card" id="vorkasse" aria-labelledby="vorkasse-h">
+	<h2 id="vorkasse-h">Vorkasse (Überweisung)</h2>
+	<p>Kunden überweisen nach der Bestellung mit der Bestellnummer als Verwendungszweck. Den Zahlungseingang bestätigst du unter <a href="/admin/shop/orders">Bestellungen</a>; erst dann gilt die Bestellung als bezahlt. Unbezahlte Bestellungen werden nicht automatisch storniert.</p>
+	{{if eq $d.ErrorFor "prepayment"}}<p class="err" role="alert" id="pp-error">{{$d.Error}}</p>{{end}}
+	{{$p := $d.Prepay}}
+	<form method="post" action="/admin/shop/settings/prepayment">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label class="check"><input type="checkbox" name="active" value="1"{{if $p.Active}} checked{{end}}>Vorkasse anbieten</label>
+		<div class="grid-auto">
+			<div><label for="pp-holder">Kontoinhaber</label><input id="pp-holder" name="holder" value="{{$p.Holder}}" maxlength="140" autocomplete="off"></div>
+			<div><label for="pp-iban">IBAN</label><input id="pp-iban" name="iban" value="{{$p.IBANText}}" maxlength="42" autocomplete="off" spellcheck="false"{{if eq $d.ErrorFor "prepayment"}} aria-describedby="pp-error"{{end}}></div>
+			<div><label for="pp-bic">BIC (optional)</label><input id="pp-bic" name="bic" value="{{$p.BIC}}" maxlength="11" autocomplete="off" spellcheck="false"></div>
+			<div><label for="pp-bank">Bank (optional)</label><input id="pp-bank" name="bank" value="{{$p.Bank}}" maxlength="100"></div>
+		</div>
+		<div class="form-actions"><button type="submit">Vorkasse speichern</button></div>
+	</form>
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "shop/shop.css"}}">
+<script src="{{asset "shop/shop-admin.js"}}" defer></script>

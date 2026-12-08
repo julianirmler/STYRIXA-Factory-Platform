@@ -89,12 +89,10 @@ func (m *module) taxReadiness(ctx context.Context) ([]core.ReadinessIssue, error
 }
 
 // missingRates listet „Land Klasse“ ohne gültigen Satz am Stichtag. Benötigt
-// werden „standard“ (Versand) und alle Klassen aktiver Produkte und
-// Versandarten außer „zero“.
+// werden alle Klassen aktiver Produkte außer „zero“ – Versandkosten folgen
+// den Waren (Aufteilung nach Entgelten, Entscheidung 08.12.2026).
 func missingRates(ctx context.Context, db *sql.DB, rule TaxRule, at time.Time) ([]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT tax_class FROM shop_products WHERE status = 'active'
-		UNION SELECT tax_class FROM shop_shipping_methods WHERE active = 1
-		UNION SELECT 'standard'`)
+	rows, err := db.QueryContext(ctx, `SELECT DISTINCT tax_class FROM shop_products WHERE status = 'active'`)
 	if err != nil {
 		return nil, err
 	}

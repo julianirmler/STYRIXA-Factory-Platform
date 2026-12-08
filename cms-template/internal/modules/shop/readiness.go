@@ -36,16 +36,12 @@ func (m *module) ShopReadiness(ctx context.Context) ([]core.ReadinessIssue, erro
 		return nil, err
 	}
 	out = append(out, taxIssues...)
-	pay := false
-	if m.d.Settings != nil {
-		sk, err := m.d.Settings.Get(ctx, core.KeyStripeSecretKey)
-		if err != nil {
-			return nil, err
-		}
-		pay = sk != "" // Vorkasse folgt in Session 5.5
+	pay, err := m.paymentOptions(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if !pay {
-		out = append(out, core.ReadinessIssue{Text: "Shop: keine Zahlungsart eingerichtet.", Link: pathShopSettings})
+	if len(pay) == 0 {
+		out = append(out, core.ReadinessIssue{Text: "Shop: keine Zahlungsart eingerichtet (Stripe oder Vorkasse).", Link: pathShopSettings + "#stripe"})
 	}
 	return out, nil
 }

@@ -75,7 +75,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	m.mountCatalog(mux)
 	m.mountTaxes(mux) // Steuern, OSS, Export (5.4)
 	mux.HandleFunc("GET /admin/shop/coupons", m.adminTodo("Gutscheine"))
-	mux.HandleFunc("GET /admin/shop/settings", m.adminTodo("Einstellungen"))
+	m.mountSettings(mux) // Versandarten, Stripe, Vorkasse (5.5)
 
 	// Öffentlich
 	m.mountStorefront(mux) // Katalog, Kategorien, Produkte, Gewährleistung, Garantielabel (5.3)

@@ -31,6 +31,9 @@ const (
 	// KeyShopOSS: "1" = Besteuerung im Bestimmungsland (OSS). Im Kern, weil
 	// sich OSS und Kleinunternehmer (Betreiberangaben) ausschließen.
 	KeyShopOSS = "shop.oss"
+
+	// KeyShopPrepayment: Vorkasse (JSON: aktiv, Kontoinhaber, IBAN, BIC, Bank).
+	KeyShopPrepayment = "shop.prepayment"
 )
 
 // Regionen, die das CMS kennt. Die erste ist der Standard.
