@@ -652,3 +652,19 @@ func TestR_IMP_1_LegalFormOnce(t *testing.T) {
 		}
 	}
 }
+
+// R-BST-9: Kundenkontakt nicht über Mehrwertnummern (§ 6b KSchG).
+func TestR_BST_9_NoPremiumPhone(t *testing.T) {
+	for _, tc := range []struct {
+		phone   string
+		premium bool
+	}{
+		{"0900 123456", true}, {"0930 1234", true}, {"0939 1234", true},
+		{"+43 900 123456", true}, {"0043 939 1", true},
+		{"+43 316 1234", false}, {"0664 1234567", false}, {"+43 316 0900 12", false}, {"+49 900 1234", false},
+	} {
+		if got := IsPremiumPhone(tc.phone); got != tc.premium {
+			t.Errorf("IsPremiumPhone(%q) = %v", tc.phone, got)
+		}
+	}
+}

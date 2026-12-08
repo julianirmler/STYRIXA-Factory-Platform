@@ -19,7 +19,6 @@ func TestAdminPlaceholderInLayout(t *testing.T) {
 	mux := http.NewServeMux()
 	m.Mount(mux, core.Deps{Admin: admin})
 	for _, tc := range []struct{ method, path, want string }{
-		{"GET", "/admin/shop/orders", "<h1>Shop · Bestellungen</h1>"},
 		{"GET", "/admin/shop/coupons", `<a href="/admin/shop/coupons" aria-current="page">`},
 	} {
 		w := httptest.NewRecorder()

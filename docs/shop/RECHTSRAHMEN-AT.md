@@ -27,7 +27,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | R-INF-5 | ggf. Rücksendekosten; Hinweis, wenn Ware nicht per Post rücksendbar ist (Höhe angeben) | Setting „Rücksendekosten trägt“; Produktfeld „Speditionsware“ mit Kostenangabe · 5.2: Produktfeld mit Pflicht-Kostenangabe (`TestR_INF_5_FreightNeedsReturnCost`); Ausgabe auf der Produktseite mit 5.3 · ✅ 5.3: Hinweis „Speditionsware … Kosten der Rücksendung betragen höchstens …“ mit Link auf die Widerrufsbelehrung (`TestR_INF_5_FreightNotice`) |
 | R-INF-6 | ggf. Hinweis auf Verlust des Widerrufsrechts (Downloads, Dienstleistungen, ausgenommene Waren) | Produkttyp-abhängiger Hinweis · 5.2: Produktfeld „Ausschluss des Widerrufsrechts“ nach § 18 FAGG je Produkttyp (`TestProductValidate`); Hinweis auf der Produktseite mit 5.3; ob ein Ausschlussgrund zutrifft, ist **Betreiberpflicht** · ✅ 5.3: Hinweise je Produkttyp und Ausschlussgrund (Download Z 11, Dienstleistung Z 1/§ 16, § 18-Gründe; `TestR_INF_6_WithdrawalNotes`) |
 | R-INF-7 | Gewährleistung/Garantien mit **EU-Gewährleistungslabel** (seit 27.09.2026, DVO (EU) 2025/1960; § 4 Abs 1 Z 12, 12a FAGG) | siehe R-LBL |
-| R-INF-8 | AGB vor der Bestellung abrufbar und akzeptiert | Pflichtseite „AGB“ (Inhalt vom Betreiber), Checkbox im Checkout |
+| R-INF-8 | AGB vor der Bestellung abrufbar und akzeptiert | Pflichtseite „AGB“ (Inhalt vom Betreiber), Checkbox im Checkout · ✅ 5.5: `TestR_INF_8_TermsRequired` |
 
 ## 3. Preisangaben
 
@@ -37,22 +37,22 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | R-PRE-2 | Grundpreis (Preis je Mengeneinheit) wo vorgeschrieben | Produktfelder Inhalt/Einheit (vorhanden), Anzeige · ✅ 5.3: Grundpreis je 1 kg / 1 l / 1 m / 1 m² / 1 m³ / 1 Stück, kaufmännisch gerundet, ohne float (`TestR_PRE_2_BasePrice`) |
 | R-PRE-3 | Preisermäßigung mit niedrigstem Preis der letzten **30 Tage** (§ 9a PrAG) | Preisverlauf (vorhanden), Anzeige neben Streichpreis · ✅ 5.3: nur bei Streichpreis; Referenz = niedrigster Preis in den 30 Tagen vor Beginn des aktuellen Preises, ohne früheren Preis bzw. nach ≥ 30 Tagen unverändert = aktueller Preis (`TestR_PRE_3_Lowest30`). **Betreiberpflicht:** Streichpreis zusammen mit der Preissenkung setzen (ein später ergänzter Streichpreis ohne Preisänderung ist keine Ermäßigung) |
 | R-PRE-4 | Kleinunternehmerregelung: keine USt ausweisen, Hinweis auf Steuerbefreiung | Setting; Preis- und Rechnungstexte passen sich an · Wortlaut (Konstante): „Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.“ · ✅ 5.3: Konstante statt „inkl. USt.“ auf Produkt- und Katalogseite (`TestR_PRE_4_SmallBusiness`); Rechnung mit 5.8 |
-| R-PRE-5 | keine Zuschläge für Zahlungsmittel über den Kosten (ZaDiG 2018) | Shop bietet **keine** Zahlungsgebühren an |
+| R-PRE-5 | keine Zuschläge für Zahlungsmittel über den Kosten (ZaDiG 2018) | Shop bietet **keine** Zahlungsgebühren an · ✅ 5.5: `TestR_PRE_5_NoPaymentSurcharge` |
 | R-PRE-6 | Bewertungen: Angabe, ob echte Käufer sichergestellt sind (UWG) | v1 ohne Bewertungsfunktion; bei späterem Ausbau Pflicht |
 
 ## 4. Bestellvorgang (§ 8 FAGG, KSchG)
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-BST-1 | Lieferbeschränkungen und akzeptierte Zahlungsmittel **spätestens zu Beginn** des Bestellvorgangs | Hinweisblock im Warenkorb (Liefergebiete, Zahlungsarten) |
-| R-BST-2 | **unmittelbar vor** dem Bestellbutton: Merkmale, Gesamtpreis inkl. Steuern und Versand, ggf. Laufzeit – hervorgehoben, **nicht nur per Link** | Zusammenfassung direkt über dem Button |
-| R-BST-3 | Button gut lesbar **„zahlungspflichtig bestellen“** – sonst ist der Verbraucher nicht gebunden | fester Text, Test |
-| R-BST-4 | **keine vorausgewählten** Zusatzleistungen; Extrazahlungen nur per ausdrücklicher Zustimmung (§ 6c KSchG) | alle Checkboxen leer; Test |
-| R-BST-5 | Geoblocking-VO: Kunden aus allen EU-Ländern dürfen zu gleichen Bedingungen bestellen; Einschränkung nur der **Lieferadresse** zulässig | Rechnungsadresse EU-weit; Liefergebiete konfigurierbar; keine Texte „nur für Kunden aus Österreich“ |
-| R-BST-6 | Downloads: ausdrückliche Zustimmung zur sofortigen Bereitstellung **und** Bestätigung der Kenntnis vom Verlust des Widerrufsrechts | zwei aktive Checkboxen nur bei Downloads, Zeitstempel speichern |
-| R-BST-7 | Dienstleistungen mit Beginn in der Widerrufsfrist: ausdrückliches Verlangen **und** Kenntnisbestätigung (anteilige Zahlung bei Widerruf) | zwei aktive Checkboxen, Zeitstempel |
-| R-BST-8 | Altersbeschränkte Waren: Altersbestätigung des Käufers | Checkbox „mindestens 16/18 Jahre“ je höchster Altersgrenze im Warenkorb, Vermerk auf Lieferschein |
-| R-BST-9 | Kontakt zu bestehenden Verträgen nicht über Mehrwertnummer (§ 6b KSchG) | Hinweis in den Settings, Validierung der Telefonnummer (keine 0900/0930/0939) |
+| R-BST-1 | Lieferbeschränkungen und akzeptierte Zahlungsmittel **spätestens zu Beginn** des Bestellvorgangs | Hinweisblock im Warenkorb (Liefergebiete, Zahlungsarten) · ✅ 5.5: `TestR_BST_1_CartShowsAreasAndPayments` |
+| R-BST-2 | **unmittelbar vor** dem Bestellbutton: Merkmale, Gesamtpreis inkl. Steuern und Versand, ggf. Laufzeit – hervorgehoben, **nicht nur per Link** | Zusammenfassung direkt über dem Button · ✅ 5.5: `TestR_BST_2_SummaryDirectlyAboveButton` (keine Laufzeiten/Abos im Shop) |
+| R-BST-3 | Button gut lesbar **„zahlungspflichtig bestellen“** – sonst ist der Verbraucher nicht gebunden | fester Text, Test · ✅ 5.5: `TestR_BST_3_ButtonText` |
+| R-BST-4 | **keine vorausgewählten** Zusatzleistungen; Extrazahlungen nur per ausdrücklicher Zustimmung (§ 6c KSchG) | alle Checkboxen leer; Test · ✅ 5.5: `TestR_BST_4_NoPreselectedCheckbox` |
+| R-BST-5 | Geoblocking-VO: Kunden aus allen EU-Ländern dürfen zu gleichen Bedingungen bestellen; Einschränkung nur der **Lieferadresse** zulässig | Rechnungsadresse EU-weit; Liefergebiete konfigurierbar; keine Texte „nur für Kunden aus Österreich“ · ✅ 5.5: `TestR_BST_5_BillingAllEU` |
+| R-BST-6 | Downloads: ausdrückliche Zustimmung zur sofortigen Bereitstellung **und** Bestätigung der Kenntnis vom Verlust des Widerrufsrechts | zwei aktive Checkboxen nur bei Downloads, Zeitstempel speichern · ✅ 5.5: `TestR_BST_6_DownloadConsents` |
+| R-BST-7 | Dienstleistungen mit Beginn in der Widerrufsfrist: ausdrückliches Verlangen **und** Kenntnisbestätigung (anteilige Zahlung bei Widerruf) | zwei aktive Checkboxen, Zeitstempel · ✅ 5.5: `TestR_BST_7_ServiceConsents` |
+| R-BST-8 | Altersbeschränkte Waren: Altersbestätigung des Käufers | Checkbox „mindestens 16/18 Jahre“ je höchster Altersgrenze im Warenkorb, Vermerk auf Lieferschein · ✅ 5.5: `TestR_BST_8_AgeConfirmation`; Zustellung mit Altersprüfung = **Betreiberpflicht** (Versandart „Zustellung nur an Erwachsene“) |
+| R-BST-9 | Kontakt zu bestehenden Verträgen nicht über Mehrwertnummer (§ 6b KSchG) | Hinweis in den Settings, Validierung der Telefonnummer (keine 0900/0930/0939) · ✅ 5.5: `TestR_BST_9_NoPremiumPhone` (seit 5.1) |
 
 ## 5. Bestätigung auf dauerhaftem Datenträger (§ 7 Abs 3 FAGG)
 
@@ -97,7 +97,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-DSG-1 | DSGVO/TKG: keine nicht notwendigen Cookies ohne Einwilligung | Shop nutzt nur ein technisch notwendiges Warenkorb-Cookie, kein Tracking → kein Banner |
+| R-DSG-1 | DSGVO/TKG: keine nicht notwendigen Cookies ohne Einwilligung | Shop nutzt nur ein technisch notwendiges Warenkorb-Cookie, kein Tracking → kein Banner · ✅ 5.5: `TestR_DSG_1_OnlyNecessaryCookies` (Warenkorb- und CSRF-Cookie erst mit dem Warenkorb) |
 | R-DSG-2 | Datenschutzerklärung | Pflichtseite (Inhalt Betreiber), Textbausteine zu Stripe und Versand |
 | R-DSG-3 | Auskunft und Löschung | Admin: Kundendaten exportieren (JSON), anonymisieren unter Wahrung der 7-Jahres-Aufbewahrung |
 | R-BAR-1 | BaFG: Webshops müssen barrierefrei sein, **außer** der Betreiber ist ein Kleinstunternehmen (< 10 Mitarbeiter, ≤ 2 Mio. € Umsatz oder Bilanzsumme) | Checkout/Shop-Seiten immer WCAG 2.1 AA (Standard für alle); Setting „Kleinstunternehmen: nein“ → Pflichtseite „Barrierefreiheit“ |
@@ -107,7 +107,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | ID | Anforderung | Umsetzung |
 |---|---|---|
 | R-SYS-1 | Kein Verkauf, solange Pflichtangaben fehlen | **Shop-Bereitschaftsprüfung**: Checkout gesperrt (Hinweis im Admin), bis Betreiberangaben, Pflichtseiten (Impressum, AGB, Widerrufsbelehrung, Datenschutz, Versand & Zahlung, ggf. Barrierefreiheit), Liefergebiete, Steuer-Setup und mindestens eine Zahlungsart vollständig sind · ✅ 5.1: `TestR_SYS_1_Readiness`, `TestR_SYS_1_CheckoutLocked` (Vorkasse als Zahlungsart ab 5.5) |
-| R-SYS-2 | Änderungen an Rechtstexten nachvollziehbar | Versionen der Pflichtseiten; jede Bestellung speichert die Versions-IDs, die der Kunde gesehen hat · ✅ 5.1 (Versionen): `TestR_SYS_2_LegalVersions`; Snapshot in der Bestellung mit 5.5 |
+| R-SYS-2 | Änderungen an Rechtstexten nachvollziehbar | Versionen der Pflichtseiten; jede Bestellung speichert die Versions-IDs, die der Kunde gesehen hat · ✅ 5.1 (Versionen): `TestR_SYS_2_LegalVersions`; ✅ 5.5 (Snapshot): `TestR_SYS_2_OrderSnapshot` |
 | R-SYS-3 | Hinweis im Admin | „Rechts- und Steuerwerte sind vom Betreiber zu prüfen; keine Rechtsberatung“ · ✅ 5.1: `TestR_SYS_3_AdminLegal`, `TestR_SYS_1_CheckoutLocked` (Shop-Admin) |
 
 ## Betreiber-Checkliste (nicht Software – vor dem Livegang vom Shop-Betreiber zu erledigen)

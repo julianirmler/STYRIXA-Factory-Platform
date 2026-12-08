@@ -1,0 +1,54 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Bestellungen</h1>
+		<p class="page-sub">Eingegangene Bestellungen mit Zahlungsstand, Zustimmungen und Rechtstext-Fassungen.</p>
+	</div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-orders">
+<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{$d.Disclaimer}}</p>
+{{with $d.Ready}}{{if .Error}}<p class="err" role="alert">Die Shop-Bereitschaft ist gerade nicht prüfbar – die Kasse bleibt gesperrt.</p>
+{{else if .Issues}}<div class="notice notice-warn" role="alert" data-styrixa-readiness>
+	<p><strong>Die Kasse ist gesperrt</strong>, bis diese Punkte erledigt sind:</p>
+	<ul>{{range .Issues}}<li><a href="{{.Link}}">{{.Text}}</a></li>{{end}}</ul>
+</div>
+{{end}}{{end}}
+
+<div class="toolbar">
+	<nav class="tabs" aria-label="Filter">
+	{{- range $d.Tabs}}
+		<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} · {{.Count}}</a>
+	{{- end}}
+	</nav>
+	<form method="get" action="/admin/shop/orders" class="search" role="search">
+		{{with $d.Status}}<input type="hidden" name="status" value="{{.}}">{{end}}
+		<label for="order-q" class="visually-hidden">Bestellungen durchsuchen</label>
+		<input id="order-q" name="q" type="search" value="{{$d.Query}}" maxlength="100" placeholder="Bestellnummer oder E-Mail">
+		<button type="submit" class="btn-secondary" aria-label="Suchen">{{icon "search"}}</button>
+	</form>
+</div>
+
+{{if $d.Rows}}
+<div class="table-box">
+<table>
+	<thead><tr><th scope="col">Bestellung</th><th scope="col">Datum</th><th scope="col">Kunde</th><th scope="col">Betrag</th><th scope="col">Zahlung</th><th scope="col">Status</th></tr></thead>
+	<tbody>
+	{{- range $d.Rows}}
+		<tr>
+			<td><a class="row-title" href="/admin/shop/orders/{{.Number}}">{{.Number}}</a>{{if .Oversold}}<br><span class="badge badge-warn">Überverkauf</span>{{end}}{{if .MinAge}} <span class="badge">ab {{.MinAge}}</span>{{end}}</td>
+			<td>{{.Created}}</td>
+			<td>{{.Email}}</td>
+			<td>{{.Total}}</td>
+			<td>{{.Provider}} · {{.PayStatus}}</td>
+			<td><span class="badge{{if eq .StatusKey "paid"}} badge-ok{{else if eq .StatusKey "pending"}} badge-warn{{end}}">{{.Status}}</span></td>
+		</tr>
+	{{- end}}
+	</tbody>
+</table>
+</div>
+{{else if $d.Query}}
+<p class="notice">Keine Bestellung passt zur Suche. <a href="/admin/shop/orders">Suche aufheben</a></p>
+{{else}}
+<p class="notice">Keine Bestellungen in diesem Filter.</p>
+{{end}}
+</div>

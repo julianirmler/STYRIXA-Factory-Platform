@@ -3,6 +3,7 @@ package shop
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
 )
@@ -47,17 +48,55 @@ func (m *module) Tasks(ctx context.Context, role string) ([]core.Task, error) {
 	if role != core.RoleAdmin {
 		return nil, nil
 	}
+	var out []core.Task
 	issues, err := m.readiness(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(issues) == 0 {
+	if len(issues) > 0 {
+		text := "1 Pflichtangabe fehlt"
+		if len(issues) > 1 {
+			text = strconv.Itoa(len(issues)) + " Pflichtangaben fehlen"
+		}
+		out = append(out, core.Task{Title: "Shop noch nicht bereit", Text: text + " – die Kasse bleibt bis dahin gesperrt.",
+			Link: core.PathLegal, Level: core.TaskWarn})
+	}
+	orders, err := m.orderTasks(ctx, time.Now())
+	return append(out, orders...), err
+}
+
+// prepaymentStale: Vorkasse-Bestellungen ohne Zahlung werden nie automatisch
+// storniert (Entscheidung 08.12.2026); nach dieser Zeit erinnert eine Aufgabe.
+const prepaymentStale = 14 * 24 * time.Hour
+
+// orderTasks: Überverkauf und lange offene Vorkasse-Bestellungen.
+func (m *module) orderTasks(ctx context.Context, now time.Time) ([]core.Task, error) {
+	if m.d.DB == nil {
 		return nil, nil
 	}
-	text := "1 Pflichtangabe fehlt"
-	if len(issues) > 1 {
-		text = strconv.Itoa(len(issues)) + " Pflichtangaben fehlen"
+	var out []core.Task
+	var oversold, stale int
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_orders WHERE oversold = 1 AND status IN ('paid', 'processing')`).Scan(&oversold); err != nil {
+		return nil, err
 	}
-	return []core.Task{{Title: "Shop noch nicht bereit", Text: text + " – die Kasse bleibt bis dahin gesperrt.",
-		Link: core.PathLegal, Level: core.TaskWarn}}, nil
+	if oversold > 0 {
+		out = append(out, core.Task{Title: "Überverkauf prüfen", Link: pathOrders + "?status=ueberverkauf", Level: core.TaskWarn, Icon: "package",
+			Text: plural(oversold, "bezahlte Bestellung braucht", "bezahlte Bestellungen brauchen") + " mehr Ware, als auf Lager war – bitte nachbestellen oder mit dem Kunden klären."})
+	}
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_orders WHERE payment_provider = 'prepayment'
+		AND status = 'pending' AND payment_status = 'open' AND created_at < ?`, now.UTC().Add(-prepaymentStale).Format(historyLayout)).Scan(&stale); err != nil {
+		return nil, err
+	}
+	if stale > 0 {
+		out = append(out, core.Task{Title: "Vorkasse offen seit über 14 Tagen", Link: pathOrders + "?status=pending", Level: core.TaskInfo, Icon: "shopping-cart",
+			Text: plural(stale, "Bestellung wartet", "Bestellungen warten") + " auf Zahlung – Zahlungseingang prüfen oder stornieren."})
+	}
+	return out, nil
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
 }

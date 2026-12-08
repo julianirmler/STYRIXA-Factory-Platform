@@ -71,9 +71,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 		m.cat = &catalogStore{db: d.DB}
 	}
 	// Admin (Auth-Middleware des Kerns umschließt /admin/*)
-	mux.HandleFunc("GET /admin/shop/orders", m.adminTodo("Bestellungen"))
-	mux.HandleFunc("GET /admin/shop/orders/{number}", m.adminTodo("Bestelldetail"))
-	mux.HandleFunc("POST /admin/shop/orders/{number}/status", m.adminTodo("Status ändern"))
+	m.mountOrders(mux)
 	m.mountCatalog(mux)
 	m.mountTaxes(mux) // Steuern, OSS, Export (5.4)
 	mux.HandleFunc("GET /admin/shop/coupons", m.adminTodo("Gutscheine"))

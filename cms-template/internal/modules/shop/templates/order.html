@@ -1,0 +1,87 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Bestellung {{.Data.Number}}</h1>
+		<p class="page-sub">{{.Data.Created}} · {{.Data.Status}} · {{.Data.Provider}}: {{.Data.PayStatus}}</p>
+	</div>
+	<div class="page-actions"><a class="btn btn-secondary" href="/admin/shop/orders">Alle Bestellungen</a></div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-order" class="shop-product">
+{{with $d.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "bezahlt"}}Zahlungseingang bestätigt, Lager aktualisiert.{{else if eq . "storniert"}}Bestellung storniert.{{else}}Gespeichert.{{end}}</p>{{end}}
+{{if $d.Oversold}}<p class="notice notice-warn" role="alert"><strong>Überverkauf:</strong> Bei Zahlungseingang reichte der Lagerbestand nicht für alle Positionen. Bitte Lieferbarkeit klären und den Kunden informieren.</p>{{end}}
+{{if $d.MinAge}}<p class="notice notice-warn" role="note"><strong>Altersbeschränkt (ab {{$d.MinAge}} Jahren):</strong> Zustellung nur mit Altersprüfung.</p>{{end}}
+{{if and $d.HasService (not $d.ServiceEarly)}}<p class="notice" role="note">Der Kunde hat <strong>keinen</strong> Beginn der Dienstleistung vor Ablauf der Widerrufsfrist verlangt.</p>{{end}}
+
+{{if or $d.CanMarkPaid $d.CanCancel}}
+<section class="card" aria-labelledby="act-h">
+	<h2 id="act-h">Aktionen</h2>
+	{{if $d.CanMarkPaid}}
+	<form method="post" action="/admin/shop/orders/{{$d.Number}}/paid">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<p class="hint">Erst bestätigen, wenn der Betrag von {{$d.Total}} mit Verwendungszweck {{$d.Number}} am Konto eingegangen ist. Der Lagerbestand sinkt dabei.</p>
+		<button type="submit">Zahlung eingegangen</button>
+	</form>
+	{{end}}
+	{{if $d.CanCancel}}
+	<form method="post" action="/admin/shop/orders/{{$d.Number}}/cancel" data-confirm="Bestellung {{$d.Number}} stornieren?">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label for="cancel-reason">Grund (optional, nur intern)</label>
+		<input id="cancel-reason" name="reason" maxlength="200">
+		<button type="submit" class="btn-danger">Stornieren</button>
+	</form>
+	{{end}}
+</section>
+{{end}}
+
+<section class="card" aria-labelledby="items-h">
+	<h2 id="items-h">Positionen</h2>
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Artikel</th><th scope="col">Typ</th><th scope="col">Menge</th><th scope="col">Einzelpreis</th><th scope="col">Summe</th><th scope="col">USt.</th></tr></thead>
+		<tbody>
+		{{- range $d.Items}}
+			<tr>
+				<td>{{.Title}}{{with .Variant}} – {{.}}{{end}}<br><span class="muted">{{.SKU}}{{if .DeliveryDays}} · Lieferzeit {{.DeliveryDays}} Tage{{end}}</span></td>
+				<td>{{.Type}}</td>
+				<td>{{.Qty}}</td>
+				<td>{{.Price}}</td>
+				<td>{{.Total}}</td>
+				<td>{{.Rate}}</td>
+			</tr>
+		{{- end}}
+		</tbody>
+	</table>
+	</div>
+	<dl class="summary-list">
+		<dt>Zwischensumme</dt><dd>{{$d.Subtotal}}</dd>
+		<dt>Versand{{with $d.ShipMethod}} ({{.}}){{end}}</dt><dd>{{$d.Shipping2}}</dd>
+		<dt>Gesamt</dt><dd><strong>{{$d.Total}}</strong></dd>
+		<dt>darin USt.</dt><dd>{{$d.Tax}}</dd>
+	</dl>
+	{{if $d.Taxes}}<h3>Umsatzsteuer je Satz</h3><ul>{{range $d.Taxes}}<li>{{.}}</li>{{end}}</ul>{{end}}
+</section>
+
+<section class="card" aria-labelledby="cust-h">
+	<h2 id="cust-h">Kunde</h2>
+	<p>{{$d.Email}}</p>
+	<div class="grid-auto">
+		{{with $d.Billing}}<div><h3>Rechnungsadresse</h3><p>{{template "order-addr" .}}</p></div>{{end}}
+		<div><h3>Lieferadresse</h3>{{with $d.Shipping}}<p>{{template "order-addr" .}}</p>{{else}}<p class="muted">keine (keine Ware) oder wie Rechnungsadresse</p>{{end}}</div>
+	</div>
+	{{with $d.PaymentRef}}<p class="muted">Zahlungsreferenz: {{.}}</p>{{end}}
+</section>
+
+<section class="card" aria-labelledby="consent-h">
+	<h2 id="consent-h">Zustimmungen</h2>
+	{{if $d.Consents}}<ul>{{range $d.Consents}}<li><strong>{{.Label}}</strong> – {{.At}}<br><span class="muted">„{{.Text}}“</span></li>{{end}}</ul>{{else}}<p class="muted">keine</p>{{end}}
+	<h3>Rechtstexte zum Bestellzeitpunkt</h3>
+	{{if $d.Legal}}<ul>{{range $d.Legal}}<li>{{.Label}}: Fassung {{.Revision}}</li>{{end}}</ul>{{else}}<p class="muted">keine Fassung gespeichert</p>{{end}}
+</section>
+
+<section class="card" aria-labelledby="ev-h">
+	<h2 id="ev-h">Verlauf</h2>
+	{{if $d.Events}}<ul>{{range $d.Events}}<li>{{.At}} · {{.Kind}}{{with .Data}} – {{.}}{{end}}</li>{{end}}</ul>{{else}}<p class="muted">keine Einträge</p>{{end}}
+</section>
+</div>
+{{define "order-addr"}}{{.Name}}{{with .Company}}<br>{{.}}{{end}}<br>{{.Street}}<br>{{.Zip}} {{.City}}<br>{{.Country}}{{end}}
