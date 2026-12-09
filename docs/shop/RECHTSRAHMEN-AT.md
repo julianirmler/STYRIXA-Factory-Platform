@@ -66,13 +66,13 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 
 | ID | Anforderung | Umsetzung |
 |---|---|---|
-| R-WID-1 | Funktion **„Vertrag widerrufen“**, hervorgehoben, leicht auffindbar, während der ganzen Frist verfügbar, auf allen Geräten; ein unauffälliger Footer-Link reicht nicht | eigener, hervorgehobener Button im Footer jedes Themes (Pflicht-Hook) + Link in jeder Bestellmail + im Kundenkonto |
-| R-WID-2 | **ohne Login** nutzbar (auch Gastbestellungen) | öffentliches Formular |
-| R-WID-3 | Pflichtfelder **nur**: Name, Vertragsidentifikation (Bestellnummer), Kommunikationsmittel für die Bestätigung (E-Mail); optional Auswahl der Artikel (Teilwiderruf) und freiwilliger Grund | Formular, Test der Pflichtfelder |
-| R-WID-4 | Bestätigungsschaltfläche **„Widerruf bestätigen“** | fester Text |
-| R-WID-5 | **unverzügliche Eingangsbestätigung** auf dauerhaftem Datenträger mit Erklärung, **Datum und Uhrzeit** – neutral formuliert, auch wenn der Widerruf später unwirksam ist | Mail sofort (nicht als später Job), Anzeige auf der Seite, Eintrag in der DB |
-| R-WID-6 | Widerrufsfrist 14 Tage; fehlt Button oder Belehrung, verlängert sie sich um 12 Monate | vorbefüllte Belehrung + Readiness-Check (R-SYS-1) |
-| R-WID-7 | Rückzahlung, Rücksendekosten, Prüfung | Admin-Posteingang „Widerrufe“ mit Status (eingegangen → berechtigt/unwirksam → erstattet), Mitteilung an Kunden, Erstattung per Klick (Stripe) |
+| R-WID-1 | Funktion **„Vertrag widerrufen“**, hervorgehoben, leicht auffindbar, während der ganzen Frist verfügbar, auf allen Geräten; ein unauffälliger Footer-Link reicht nicht | eigener, hervorgehobener Button im Footer jedes Themes (Pflicht-Hook) + Link in jeder Bestellmail + im Kundenkonto · 5.7: Seite auch bei gesperrter Kasse, Link in der Bestellmail (`TestR_WID_1_LinkInMailAndPage`, `TestR_IMP_2_FooterHook`); Kundenkonto folgt in 5.9 |
+| R-WID-2 | **ohne Login** nutzbar (auch Gastbestellungen) | öffentliches Formular (`TestR_WID_2_NoLogin`) |
+| R-WID-3 | Pflichtfelder **nur**: Name, Vertragsidentifikation (Bestellnummer), Kommunikationsmittel für die Bestätigung (E-Mail); optional Auswahl der Artikel (Teilwiderruf) und freiwilliger Grund | Formular, Test der Pflichtfelder; Teilwiderruf als Freitext (`TestR_WID_3_OnlyRequiredFields`) |
+| R-WID-4 | Bestätigungsschaltfläche **„Widerruf bestätigen“** | fester Text (`TestR_WID_4_ButtonText`) |
+| R-WID-5 | **unverzügliche Eingangsbestätigung** auf dauerhaftem Datenträger mit Erklärung, **Datum und Uhrzeit** – neutral formuliert, auch wenn der Widerruf später unwirksam ist | Mail sofort (nicht als später Job), Anzeige auf der Seite, Eintrag in der DB · 5.7: nach der Antwort derselben Anfrage, MEZ/MESZ, Rate-Limit ohne Abweisung (`TestR_WID_5_ImmediateNeutralReceipt`, `TestWithdrawRateLimit`) |
+| R-WID-6 | Widerrufsfrist 14 Tage; fehlt Button oder Belehrung, verlängert sie sich um 12 Monate | vorbefüllte Belehrung + Readiness-Check (R-SYS-1) (`TestR_WID_6_DeadlinePrerequisites`) |
+| R-WID-7 | Rückzahlung, Rücksendekosten, Prüfung | Admin-Posteingang „Widerrufe“ mit Status (eingegangen → berechtigt/unwirksam → erstattet), Mitteilung an Kunden, Erstattung per Klick (Stripe) · 5.7: Posteingang, Status, Mitteilung (`TestR_WID_7_AdminInbox`); Erstattung per Klick folgt in 5.8 |
 
 ## 7. Gewährleistungs- und Garantielabel (DVO (EU) 2025/1960, seit 27.09.2026)
 

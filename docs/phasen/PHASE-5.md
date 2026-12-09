@@ -153,7 +153,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 5.4 Steuern je Land und OSS, CSV-Export
 - [x] 5.5 Checkout nach § 8 FAGG, Zustimmungen mit Zeitstempel, Lager bei Zahlung
 - [x] 5.6 Bestätigung mit PDF, Downloads per signiertem Link
-- [ ] 5.7 Widerrufsbutton mit sofortiger Bestätigung, Admin-Posteingang
+- [x] 5.7 Widerrufsbutton mit sofortiger Bestätigung, Admin-Posteingang
 - [ ] 5.8 Rechnungen und Gutschriften nach UStG
 - [ ] 5.9 Kundendaten, Auskunft, Anonymisierung, Barrierefreiheit
 - [ ] 5.10 alle `R-…` grün oder als Betreiberpflicht markiert; `make check` und CI grün
