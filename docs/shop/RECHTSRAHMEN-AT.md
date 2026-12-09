@@ -72,7 +72,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 | R-WID-4 | Bestätigungsschaltfläche **„Widerruf bestätigen“** | fester Text (`TestR_WID_4_ButtonText`) |
 | R-WID-5 | **unverzügliche Eingangsbestätigung** auf dauerhaftem Datenträger mit Erklärung, **Datum und Uhrzeit** – neutral formuliert, auch wenn der Widerruf später unwirksam ist | Mail sofort (nicht als später Job), Anzeige auf der Seite, Eintrag in der DB · 5.7: nach der Antwort derselben Anfrage, MEZ/MESZ, Rate-Limit ohne Abweisung (`TestR_WID_5_ImmediateNeutralReceipt`, `TestWithdrawRateLimit`) |
 | R-WID-6 | Widerrufsfrist 14 Tage; fehlt Button oder Belehrung, verlängert sie sich um 12 Monate | vorbefüllte Belehrung + Readiness-Check (R-SYS-1) (`TestR_WID_6_DeadlinePrerequisites`) |
-| R-WID-7 | Rückzahlung, Rücksendekosten, Prüfung | Admin-Posteingang „Widerrufe“ mit Status (eingegangen → berechtigt/unwirksam → erstattet), Mitteilung an Kunden, Erstattung per Klick (Stripe) · 5.7: Posteingang, Status, Mitteilung (`TestR_WID_7_AdminInbox`); Erstattung per Klick folgt in 5.8 |
+| R-WID-7 | Rückzahlung, Rücksendekosten, Prüfung | Admin-Posteingang „Widerrufe“ mit Status (eingegangen → berechtigt/unwirksam → erstattet), Mitteilung an Kunden, Erstattung per Klick (Stripe) · ✅ 5.7: Posteingang, Status, Mitteilung (`TestR_WID_7_AdminInbox`); ✅ 5.8: Erstattung je Position in der Bestellung über Stripe (idempotent, „Erneut versuchen“) oder erfasst, Widerruf bei Vollerstattung „erstattet“ (`TestR_WID_7_RefundByClick`). **Betreiberpflicht:** Frist von 14 Tagen einhalten, Rücksendung bzw. Nachweis bei Waren prüfen |
 
 ## 7. Gewährleistungs- und Garantielabel (DVO (EU) 2025/1960, seit 27.09.2026)
 
@@ -89,9 +89,9 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 |---|---|---|
 | R-LIE-1 | Lieferung ohne Vereinbarung binnen **30 Tagen** (§ 7a KSchG); Gefahr geht erst mit Übergabe an den Verbraucher über (§ 7b KSchG) | Lieferzeit je Produkt (max. 30 Tage ohne Vereinbarung), AGB-Hinweis vom Betreiber · ✅ 5.2: Produktfeld 1–30 Tage, im Admin und per DB-CHECK erzwungen (`TestR_LIE_1_DeliveryDaysMax30`); Gefahrübergang/AGB-Hinweis = **Betreiberpflicht** |
 | R-STE-1 | EU-Fernverkauf: über **10.000 €** EU-weit Besteuerung im Bestimmungsland (OSS) | Setting „OSS aktiv“; Steuersätze je EU-Land mit Gültigkeit; Satz nach Lieferland · ✅ 5.4: Sätze aller 27 Länder mit Gültigkeit, pflegbar ohne Überschreiben (`TestR_STE_1_RatesAllEU`, `TestR_STE_1_RateMaintenance`); Satz nach Leistungsort mit OSS, sonst Sitz; Downloads/elektronische Dienstleistungen nach Rechnungsland (`TestR_STE_1_TaxMatrix`, `TestR_STE_1_SupplyCountry`, `TestR_STE_1_ElectronicOnlyServices`); einheitliche Bruttopreise (`TestR_STE_1_UniformGross`); Schwellen-Anzeige, Kleinunternehmer ⊕ OSS, nur EU, fehlende Sätze sperren die Kasse (`TestR_STE_1_AdminAndReadiness`). **Betreiberpflicht:** Startwerte und Zuordnung der Klassen je Land prüfen, OSS-Registrierung und Schalter, Nachweis des Kundenwohnsitzes bei elektronischen Leistungen, Leistungsort-Sonderfälle bei Dienstleistungen |
-| R-STE-2 | OSS-Meldung | Export je Quartal (Land × Steuersatz × Netto/USt) als CSV · ✅ 5.4: `/admin/shop/taxes/oss.csv` nach Zahlungseingang, Quartal in Wiener Zeit, Dezimalkomma, `EL` für Griechenland (`TestR_STE_2_OSSExport`); Erstattungen ab 5.8. **Betreiberpflicht:** Meldung in FinanzOnline abgeben |
-| R-RE-1 | Rechnung mit Pflichtangaben nach UStG, fortlaufende Nummer | Session 5.8 |
-| R-RE-2 | Aufbewahrung 7 Jahre (BAO) | Kundendaten anonymisieren, Rechnungen behalten (R-DSG-3) |
+| R-STE-2 | OSS-Meldung | Export je Quartal (Land × Steuersatz × Netto/USt) als CSV · ✅ 5.4: `/admin/shop/taxes/oss.csv` nach Zahlungseingang, Quartal in Wiener Zeit, Dezimalkomma, `EL` für Griechenland (`TestR_STE_2_OSSExport`); ✅ 5.8: Erstattungen mindern Zeile bzw. Abschnitt „Berichtigungen früherer Zeiträume“, ebenso die Schwelle (`TestR_STE_2_OSSRefunds`). **Betreiberpflicht:** Meldung in FinanzOnline abgeben, Berichtigungen in der Meldung des laufenden Zeitraums angeben |
+| R-RE-1 | Rechnung mit Pflichtangaben nach UStG, fortlaufende Nummer | ✅ 5.8: Rechnung bei Versand bzw. Zahlung (Downloads/Dienstleistungen), Pflichtangaben § 11 UStG mit Leistungsdatum je Position, USt je Satz und Land, OSS-Hinweis, Kleinunternehmer-Konstante; lückenlose Nummern je Jahr; Rechnungskorrektur mit Verweis bei Erstattung (`TestR_RE_1_InvoiceMandatoryFields`, `TestR_RE_1_NumbersGapless`, `TestR_RE_1_InvoiceAtShippingAndPayment`, `TestR_RE_1_CreditNotePartial`). **Betreiberpflicht:** bei Dienstleistungen mit abweichendem Leistungszeitraum und bei Rechnungen über 10.000 € brutto an Unternehmer (UID des Empfängers) prüfen |
+| R-RE-2 | Aufbewahrung 7 Jahre (BAO) | Kundendaten anonymisieren, Rechnungen behalten (R-DSG-3) · ✅ 5.8: Beleg-Snapshot in der DB, PDF nicht öffentlich im Datenordner (0600), aus dem Snapshot identisch wiederherstellbar, kein Lösch-Pfad (`TestR_RE_2_InvoiceStoredAndRestorable`); Anonymisierung folgt mit 5.9. **Betreiberpflicht:** Datensicherung des Datenordners |
 
 ## 9. Datenschutz und Barrierefreiheit
 
@@ -120,6 +120,7 @@ Stand: 25.11.2026 · Grundlage für Phase 5 (`docs/UMSETZUNGSPLAN.md`). Jede Anf
 - Impressum-Angaben, AStG-Hinweis in den AGB, AGB, Datenschutzerklärung, Versand & Zahlung und Barrierefreiheitserklärung inhaltlich prüfen; die vorbefüllte Widerrufsbelehrung an das eigene Angebot anpassen und veröffentlichen
 - BaFG: Kleinstunternehmen ja/nein prüfen
 - Stripe-Konto, Zahlarten (EPS, Klarna, PayPal) freischalten
+- Rechnungen: bei Dienstleistungen mit abweichendem Leistungszeitraum die Rechnung prüfen; Datenordner (Rechnungs-PDFs, Datenbank) regelmäßig sichern und 7 Jahre aufbewahren
 
 ## Quellen
 
