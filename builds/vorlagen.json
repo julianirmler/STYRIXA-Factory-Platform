@@ -1,0 +1,9 @@
+{
+  "_comment": "Vorlagen-Kombinationen, die jedes Release vorbaut (ADR-015). Gleich den Schnellstart-Vorlagen der factory-ui (factory-ui/src/lib/presets.js, Test prüft das) plus „Komplett“ = alle optionalen Module.",
+  "vorlagen": [
+    { "id": "website",        "module": ["media", "seo"] },
+    { "id": "website-design", "module": ["design", "media", "seo", "themes"] },
+    { "id": "shop",           "module": ["design", "media", "seo", "shop"] },
+    { "id": "komplett",       "alle": true }
+  ]
+}

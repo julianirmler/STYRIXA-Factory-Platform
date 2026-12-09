@@ -1,5 +1,5 @@
 # STYRIXA Factory Platform – lokale Befehle (identisch zur CI)
-.PHONY: test smoke cgo matrix ui check release-local
+.PHONY: test smoke cgo matrix repro ui check release-local
 
 # Pflichtmodule (modules.json „required“): ohne sie fehlen Seiten in den CMS-Tests.
 CMS_TAGS := mod_content mod_dashboard
@@ -26,6 +26,10 @@ cgo:
 matrix:
 	scripts/matrix-build.sh
 
+# Reproduzierbarkeit (ADR-015): zweimal bauen (zweiter Lauf ohne Cache) → gleiche SHA-256
+repro:
+	scripts/repro-check.sh linux/amd64 media,shop
+
 ui:
 	cd factory-ui && npm ci && npm run build && npm test
 	# Eigene Editor-Skripte des CMS (ohne Build-Schritt): nur Syntax prüfen.
@@ -33,10 +37,10 @@ ui:
 	# Einwilligungs-Logik für Google Analytics (Session 4.7)
 	node --test cms-template/internal/modules/seo/*.test.js
 
-check: test smoke cgo matrix ui
+check: test smoke cgo matrix repro ui
 	@test -z "$$(gofmt -l cms-template factory-api)" || (gofmt -l cms-template factory-api; echo "gofmt!"; exit 1)
 	@echo "Alles grün."
 
-# Release-Pakete für die aktuelle Plattform lokal bauen
+# Release-Pakete (Vorlagen + bestellte Kombinationen) für die aktuelle Plattform lokal bauen
 release-local:
-	scripts/matrix-build.sh "$$(go env GOOS)/$$(go env GOARCH)" dist
+	scripts/matrix-build.sh "$$(go env GOOS)/$$(go env GOARCH)" dist -lists ../builds/vorlagen.json,../builds/bestellt.json

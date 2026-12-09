@@ -1,6 +1,16 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AlertTriangle, Check, Copy, ExternalLink, Loader2, Lock, RotateCcw, Shield, X } from "lucide-react";
-import { getCatalog, selectPackage, streamDeploy as apiStreamDeploy } from "./lib/api.js";
+import { AlertTriangle, Check, Clock, Copy, ExternalLink, Loader2, Lock, RotateCcw, Shield, X } from "lucide-react";
+import { getBuild, getCatalog, selectPackage, startBuild, streamDeploy as apiStreamDeploy } from "./lib/api.js";
+import {
+  availability,
+  AVAILABILITY_TEXT,
+  BUILD_POLL_MS,
+  buildErrorMessage,
+  buildReducer,
+  buildSteps,
+  initialBuild,
+  isBuilding,
+} from "./lib/build.js";
 import { normalize, toggle as toggleSelection } from "./lib/selection.js";
 import { formatSize, moduleLabel, moduleMeta, targetMeta } from "./lib/moduleMeta.js";
 import { activePreset, groupModules, presetSelection, PRESETS } from "./lib/presets.js";
@@ -18,8 +28,9 @@ import {
 /* ------------------------------------------------------------------ */
 /*  STYRIXA Factory – Zusammenstellen → Ausliefern → Installieren      */
 /*  Module, Abhängigkeiten und Plattformen kommen aus GET /api/catalog */
-/*  (signierte modules.json). Die Factory baut nicht selbst (ADR-004): */
-/*  jede Auswahl wird einem vorgebauten, signierten Paket zugeordnet.  */
+/*  (signierte modules.json). Die Factory baut nicht selbst: jede      */
+/*  Auswahl wird einem signierten Paket zugeordnet; fehlt es, baut     */
+/*  GitHub Actions es bei Bedarf nach (ADR-015, Wartezustand).         */
 /*  Gestaltung: docs/design/factory (Session D.2).                     */
 /* ------------------------------------------------------------------ */
 
@@ -64,6 +75,12 @@ export default function StyrixaFactoryConfigurator() {
   const [pkg, setPkg] = useState(null);
   const [pkgLoading, setPkgLoading] = useState(false);
   const [pkgError, setPkgError] = useState(null);
+  const [missing, setMissing] = useState(null); // {combination, buildable}: gültig, aber noch nicht gebaut
+  const [selectTry, setSelectTry] = useState(0);
+
+  // Build bei Bedarf (ADR-015)
+  const [build, buildDispatch] = useReducer(buildReducer, initialBuild);
+  const buildAbort = useRef(null);
 
   // Auslieferung / Deploy
   const [delivery, setDelivery] = useState("ssh");
@@ -119,12 +136,15 @@ export default function StyrixaFactoryConfigurator() {
     const t = setTimeout(() => {
       selectPackage(selected, target, ac.signal)
         .then((p) => {
-          setPkg(p);
+          const missingPkg = p.status === "missing";
+          setPkg(missingPkg ? null : p);
+          setMissing(missingPkg ? p : null);
           setPkgLoading(false);
         })
         .catch((e) => {
           if (e.name === "AbortError") return;
           setPkg(null);
+          setMissing(null);
           setPkgError(e.message);
           setPkgLoading(false);
         });
@@ -133,7 +153,38 @@ export default function StyrixaFactoryConfigurator() {
       clearTimeout(t);
       ac.abort();
     };
-  }, [catalog, selected, target]);
+  }, [catalog, selected, target, selectTry]);
+
+  /* ---- Build bei Bedarf: andere Auswahl → Anzeige zurücksetzen (der Bau läuft weiter) ---- */
+  useEffect(() => {
+    buildAbort.current?.abort();
+    buildDispatch({ type: "reset" });
+  }, [selected, target]);
+
+  /* ---- Build bei Bedarf: Stand abfragen, bis das Paket bereit ist ---- */
+  useEffect(() => {
+    if (build.phase === "ready") {
+      setSelectTry((n) => n + 1); // Paket neu zuordnen
+      return;
+    }
+    if (!build.id || (build.phase !== "queued" && build.phase !== "building")) return;
+    const ac = new AbortController();
+    buildAbort.current = ac;
+    const t = setTimeout(() => {
+      getBuild(build.id, ac.signal)
+        .then((s) => buildDispatch({ type: "status", status: s }))
+        .catch((e) => {
+          if (e.name === "AbortError") return;
+          buildDispatch({ type: "error", message: buildErrorMessage(e) });
+        });
+    }, BUILD_POLL_MS);
+    return () => {
+      clearTimeout(t);
+      ac.abort();
+    };
+  }, [build]);
+
+  useEffect(() => () => buildAbort.current?.abort(), []);
 
   useEffect(() => () => deployAbort.current?.abort(), []);
 
@@ -153,6 +204,8 @@ export default function StyrixaFactoryConfigurator() {
   const activeModules = modules.filter((m) => selected.has(m.id));
   const preset = catalog ? activePreset(selected, modules) : null;
   const depLocked = deploy.phase === "running" || deploy.phase === "confirm";
+  const avail = availability(pkg ?? missing);
+  const building = isBuilding(build.phase);
   const canFinish = delivery === "download" ? !!pkg : deploy.phase === "done";
   const view = step === 3 && !canFinish ? 2 : step === 2 && !pkg ? 1 : step;
   const deployErrors = useMemo(() => validateDeploy(delivery, dep, target), [delivery, dep, target]);
@@ -177,6 +230,20 @@ export default function StyrixaFactoryConfigurator() {
     const r = toggleSelection(selected, mod.id, modules);
     setSelected(r.selected);
     setNotice(r.notice);
+  }
+
+  function orderBuild() {
+    if (isBuilding(build.phase)) return;
+    buildAbort.current?.abort();
+    const ac = new AbortController();
+    buildAbort.current = ac;
+    buildDispatch({ type: "start" });
+    startBuild(selected, target, ac.signal)
+      .then((s) => buildDispatch({ type: "status", status: s }))
+      .catch((e) => {
+        if (e.name === "AbortError") return;
+        buildDispatch({ type: "error", message: buildErrorMessage(e) });
+      });
   }
 
   function applyPreset(id) {
@@ -411,11 +478,20 @@ export default function StyrixaFactoryConfigurator() {
                   </li>
                 ))}
               </ul>
+              {!pkgLoading && <Availability state={avail} />}
               {pkgError && <ErrorBox>{pkgError}</ErrorBox>}
-              <button type="button" className={btnPrimary} disabled={!pkg || pkgLoading} onClick={() => setStep(2)}>
-                {pkgLoading && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />}
-                Weiter zur Auslieferung
-              </button>
+              {build.phase !== "idle" && !pkg && <BuildProgress build={build} />}
+              {pkg || avail !== "build" ? (
+                <button type="button" className={btnPrimary} disabled={!pkg || pkgLoading} onClick={() => setStep(2)}>
+                  {pkgLoading && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />}
+                  Weiter zur Auslieferung
+                </button>
+              ) : (
+                <button type="button" className={btnPrimary} disabled={pkgLoading || building || depLocked} onClick={orderBuild}>
+                  {(pkgLoading || building) && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />}
+                  {building ? "Wird gebaut …" : build.phase === "failed" ? "Erneut versuchen" : "Paket bauen lassen"}
+                </button>
+              )}
               <TechDetails pkg={pkg} target={target} release={catalog.release} activeModules={activeModules} />
             </aside>
           </>
@@ -711,6 +787,62 @@ function TechDetails({ pkg, target, release, activeModules }) {
         <dd className="break-all">{activeModules.map((m) => `mod_${m.id}`).join(" ")}</dd>
       </dl>
     </details>
+  );
+}
+
+/* ---------------------- Build bei Bedarf (ADR-015) ---------------------- */
+function Availability({ state }) {
+  if (!state) return null;
+  if (state === "unavailable") return <ErrorBox>{AVAILABILITY_TEXT.unavailable}</ErrorBox>;
+  const ready = state === "ready";
+  return (
+    <p
+      className={[
+        "flex items-center gap-2 self-start rounded-full px-3 py-1 text-sm font-semibold",
+        ready ? "bg-green-50 text-green-800" : "bg-accent-light text-accent-hover",
+      ].join(" ")}
+    >
+      {ready ? <CheckIcon className="h-4 w-4 text-ok" /> : <Clock aria-hidden="true" className="h-4 w-4" />}
+      {AVAILABILITY_TEXT[state]}
+    </p>
+  );
+}
+
+function BuildProgress({ build }) {
+  if (build.phase === "failed") return <ErrorBox>{build.message}</ErrorBox>;
+  const steps = buildSteps(build.phase);
+  return (
+    <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface p-3.5">
+      <p role="status" aria-live="polite" className="text-sm font-medium">
+        {build.message}
+      </p>
+      <progress
+        max={100}
+        value={build.progress}
+        aria-label="Fortschritt des Baus"
+        className="h-2 w-full overflow-hidden rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-accent"
+      >
+        {build.progress} %
+      </progress>
+      <ol className="flex flex-col gap-1.5 text-sm">
+        {steps.map((st) => (
+          <li key={st.id} className="flex items-center gap-2" aria-current={st.state === "current" ? "step" : undefined}>
+            {st.state === "done" ? (
+              <CheckIcon className="h-4 w-4 shrink-0 text-ok" />
+            ) : st.state === "current" ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin text-accent" />
+            ) : (
+              <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full border-2 border-slate-300" />
+            )}
+            <span className={st.state === "todo" ? "text-slate-600" : "font-medium"}>{st.label}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-[13px] text-slate-600">
+        Neue Zusammenstellungen werden einmal gebaut und signiert, danach sind sie sofort verfügbar. Lass die Seite
+        einfach offen – es geht automatisch weiter.
+      </p>
+    </div>
   );
 }
 

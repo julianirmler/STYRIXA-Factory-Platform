@@ -214,7 +214,6 @@ func TestSelect(t *testing.T) {
 		{[]string{"blog"}, "linux/amd64", "", "Unbekanntes Modul"},
 		{nil, "linux/mips", "", "wird nicht angeboten"},
 		{nil, "", "", "wird nicht angeboten"},
-		{[]string{"seo"}, "linux/amd64", "", "kein Paket"}, // gültig, aber nicht im Release
 	}
 	for _, tt := range tests {
 		p, err := c.Select(context.Background(), tt.mods, tt.target)
@@ -228,6 +227,16 @@ func TestSelect(t *testing.T) {
 		if err != nil || p.ID != tt.wantID {
 			t.Errorf("%v %s: %q %v, erwartet %q", tt.mods, tt.target, p.ID, err, tt.wantID)
 		}
+	}
+	// gültig, aber nicht im Release → Build bei Bedarf möglich (ADR-015)
+	_, err := c.Select(context.Background(), []string{"seo", "media"}, "linux/amd64")
+	var nb *NotBuiltError
+	if !errors.As(err, &nb) || nb.Key != "media-seo" || nb.Modules != "media,seo" || nb.Release != "v9.9.9" {
+		t.Errorf("nicht gebaut: %v %+v", err, nb)
+	}
+	var sel *SelectionError
+	if errors.As(err, &sel) {
+		t.Error("nicht gebaut darf kein Auswahlfehler sein")
 	}
 	p, _ := c.Select(context.Background(), []string{"shop", "media"}, "linux/amd64")
 	if !slices.Equal(p.Modules, []string{"content", "dashboard", "media", "shop"}) || p.Release != "v9.9.9" || p.GOOS != "linux" || len(p.SHA256) != 64 {

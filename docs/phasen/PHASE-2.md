@@ -2,6 +2,8 @@
 
 Diese Datei wird über `CLAUDE.md` geladen, solange Phase 2 aktiv ist. Sie ergänzt die Projektregeln, ersetzt sie nicht.
 
+> **Nachtrag E.1 (09.12.2026, ADR-015):** Fehlt das Paket einer gültigen Auswahl, liefert `select` seitdem `{status:"missing", combination, buildable}`; `POST /api/builds` startet `build.yml` über die GitHub-API, `GET /api/builds/{id}` meldet den Stand; `GET /api/catalog` nennt zusätzlich `available` und `buildable`. Nachgebaute Kombinationen bringen eine eigene, mit demselben Schlüssel signierte `SHA256SUMS-<key>` mit. Die Factory baut weiterhin nicht selbst. Der Text unten beschreibt den Stand von Phase 2.
+
 **Ziel (M2):** Ende-zu-Ende ohne Simulation: Module im UI auswählen → passendes signiertes Paket herunterladen **oder** per SSH/FTPS deployen → `/install` im Browser abschließen. Einmal nachgewiesen auf einem echten VPS. *Shared-Webspace am 26.11.2026 aus M2 gestrichen:* easyname-Webhosting erlaubt weder CGI noch eigene Programme, ein CGI-fähiger Webspace steht nicht zur Verfügung. Der FTPS-Deploy bleibt im Code und wird mit einem passenden Tarif nachgeholt.
 **Umfang:** 2.1 und 2.2 erledigt, offen 2.3 – jede einzeln mit `/clear` dazwischen. **Modell: Sonnet** (kein Opus nötig).
 

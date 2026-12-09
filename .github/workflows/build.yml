@@ -1,0 +1,170 @@
+# Build bei Bedarf (ADR-015): baut EINE gültige Modul-Kombination für alle
+# Plattformen nach, reproduzierbar aus dem Tag der Version mit derselben Go-Version
+# wie das Release (Asset GOVERSION), signiert die Prüfsummen mit demselben
+# ed25519-Schlüssel (SHA256SUMS-<key> + .sig), hängt die Pakete an das Release und
+# trägt die Kombination in builds/bestellt.json ein (das nächste Release baut sie mit).
+#
+# Gestartet von der factory-api über die GitHub-API (Token nur mit actions:write).
+# Die factory-api findet den Lauf über den run-name „Build <version> <module|core>“.
+name: Build bei Bedarf
+run-name: Build ${{ inputs.version }} ${{ inputs.modules || 'core' }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release-Tag, z. B. v0.5.0"
+        required: true
+        type: string
+      modules:
+        description: "Optionale Modul-IDs, sortiert und kommagetrennt (leer = nur Pflichtmodule)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+# Dieselbe Kombination läuft nie doppelt (die factory-api verhindert das zusätzlich).
+concurrency:
+  group: build-${{ inputs.version }}-${{ inputs.modules || 'core' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.check.outputs.key }}
+      exists: ${{ steps.exists.outputs.exists }}
+      goversion: ${{ steps.go.outputs.goversion }}
+    steps:
+      - name: Eingaben prüfen
+        env:
+          VERSION: ${{ inputs.version }}
+          MODULES: ${{ inputs.modules }}
+        run: |
+          echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "Ungültige Version"; exit 1; }
+          [ -z "$MODULES" ] || echo "$MODULES" | grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' || { echo "Ungültige Modul-Liste"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.version }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Kombination gegen modules.json prüfen (gleicher Code wie die Matrix)
+        id: check
+        env:
+          MODULES: ${{ inputs.modules }}
+        run: |
+          key=$(cd cms-template && go run ./tools/matrix -check "$MODULES" | cut -d' ' -f1)
+          # Nur die normalisierte Schreibweise zulassen, damit run-name und Dedup eindeutig sind
+          want=$(echo "$key" | tr - ,); [ "$key" = core ] && want=""
+          [ "$MODULES" = "$want" ] || { echo "Module nicht normalisiert (erwartet: '$want')"; exit 1; }
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Schon gebaut?
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          KEY: ${{ steps.check.outputs.key }}
+        run: |
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -Eqx "styrixa_${KEY}_linux_amd64\.tar\.gz|SHA256SUMS-${KEY}"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"; echo "Paket liegt bereits am Release"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Go-Version des Releases
+        id: go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" -p GOVERSION -O - > goversion || { echo "Release ohne GOVERSION – kein reproduzierbarer Nachbau möglich"; exit 1; }
+          v=$(sed 's/^go//' goversion | tr -d '[:space:]')
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$' || { echo "Ungültige GOVERSION"; exit 1; }
+          echo "goversion=$v" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.exists != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.version }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.check.outputs.goversion }}
+      - env:
+          STYRIXA_VERSION: ${{ inputs.version }}
+          MODULES: ${{ inputs.modules }}
+          TARGET: ${{ matrix.target }}
+        run: scripts/matrix-build.sh "$TARGET" dist -check "$MODULES"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ strategy.job-index }}
+          path: dist/
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.version }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Prüfsummen + Signatur
+        env:
+          STYRIXA_SIGNING_KEY: ${{ secrets.STYRIXA_SIGNING_KEY }}
+          KEY: ${{ needs.check.outputs.key }}
+        run: |
+          # Eigene Prüfsummendatei je Kombination: kein Wettlauf mit parallelen Builds,
+          # die Release-Signatur bleibt unverändert. Die Factory übernimmt daraus nur
+          # Pakete styrixa_<key>_*.
+          cd dist && sha256sum styrixa_"$KEY"_*.tar.gz > "SHA256SUMS-$KEY" && cd ..
+          [ "$(wc -l < "dist/SHA256SUMS-$KEY")" -eq 4 ] || { echo "Nicht alle 4 Plattformen gebaut"; exit 1; }
+          (cd cms-template && go run ./tools/sign "../dist/SHA256SUMS-$KEY")
+      - name: Pakete ans Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          KEY: ${{ needs.check.outputs.key }}
+        # --clobber: reproduzierbar, ein Wiederholungslauf lädt byte-gleiche Dateien hoch.
+        # Prüfsummen und Signatur zuletzt, damit die Factory nie Prüfsummen ohne Pakete sieht.
+        run: |
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber dist/styrixa_"$KEY"_*.tar.gz
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber "dist/SHA256SUMS-$KEY" "dist/SHA256SUMS-$KEY.sig"
+
+  record:
+    needs: [check, publish]
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.publish.result == 'success' || needs.check.outputs.exists == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Kombination in builds/bestellt.json eintragen
+        env:
+          KEY: ${{ needs.check.outputs.key }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --quiet origin main
+            jq --arg k "$KEY" '.kombinationen = ((.kombinationen + [$k]) | unique)' builds/bestellt.json > bestellt.tmp
+            mv bestellt.tmp builds/bestellt.json
+            git diff --quiet && { echo "schon eingetragen"; exit 0; }
+            git commit -qam "Record ordered combination $KEY"
+            git push origin HEAD:main && exit 0
+            git reset --hard -q origin/main
+            sleep $((i * 3))
+          done
+          echo "Eintrag nach 5 Versuchen nicht gepusht"; exit 1

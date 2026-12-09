@@ -22,9 +22,31 @@ export async function getCatalog(signal) {
   return res.json();
 }
 
-/** @returns {Promise<{id, file, sha256, size, release, modules, goos, goarch, downloadUrl}>} */
+/**
+ * @returns {Promise<{status: "ready", id, file, sha256, size, release, modules, goos, goarch, downloadUrl}
+ *                 | {status: "missing", combination, release, buildable}>}
+ */
 export async function selectPackage(selected, target, signal) {
   const res = await check(await fetch(`/api/packages/select?${queryFor(selected, target)}`, { signal }));
+  return res.json();
+}
+
+/** Build bei Bedarf starten (ADR-015). @returns {Promise<{id, status, progress, message}>} */
+export async function startBuild(selected, target, signal) {
+  const res = await check(
+    await fetch("/api/builds", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modules: [...selected].sort(), target }),
+      signal,
+    })
+  );
+  return res.json();
+}
+
+/** Stand eines Baus. @returns {Promise<{id, status, progress, message}>} */
+export async function getBuild(id, signal) {
+  const res = await check(await fetch(`/api/builds/${encodeURIComponent(id)}`, { signal }));
   return res.json();
 }
 

@@ -1,6 +1,6 @@
 # Phase E – Erweiterungen für Websites (Sessions E.1–E.11)
 
-Diese Datei wird nach Abschluss von Phase 5 (Release `v0.5.0`) über `CLAUDE.md` geladen. Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
+Diese Datei wird über `CLAUDE.md` geladen – seit 09.12.2026 auf Entscheidung des Nutzers schon vor dem Release `v0.5.0` (das nach den manuellen Stripe-Testbestellungen folgt). Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
 
 **Ziel:** Das CMS deckt die häufigsten Wünsche für Firmen-, Vereins- und Dienstleister-Websites ab: **Formulare, Mehrsprachigkeit, Mitgliederbereich, Veranstaltungen, Termine/Buchungen, Newsletter-Anmeldung**. Alles ohne Code-Plugins (Entscheidung 08.12.2026, ADR-016). Damit weitere Module die Factory nicht sprengen, werden Pakete künftig **bei Bedarf gebaut** (ADR-015).
 **Umfang:** 11 Sessions in der Reihenfolge E.1 → E.11, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
@@ -125,7 +125,7 @@ Vorhanden – benutzen, nicht neu bauen:
 
 ## Abnahme Phase E (alles muss erfüllt sein)
 
-- [ ] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher
+- [x] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher (echte GitHub-Actions-Läufe noch nicht geprüft, siehe Plan)
 - [ ] E.2 Formular-Kern mit Spamschutz, Block im Editor
 - [ ] E.3 Formular-Admin, Export, Löschfristen, DSGVO-Anbindung
 - [ ] E.4 Mehrsprachigkeit im Kern, bestehende Adressen unverändert
@@ -145,7 +145,7 @@ Vorhanden – benutzen, nicht neu bauen:
 
 ## Offene Fragen (vor der jeweiligen Session klären, nicht eigenmächtig entscheiden)
 
-- E.1: Welche Kombinationen gelten als **Vorlagen** und werden immer vorgebaut? (Vorschlag: die drei Schnellstart-Vorlagen aus D.2 plus „Komplett“.)
+- ~~E.1: Vorlagen~~ **Entschieden 09.12.2026:** die drei Schnellstart-Vorlagen aus D.2 plus „Komplett“ (alle optionalen Module), festgehalten in `builds/vorlagen.json`.
 - E.3: Standard-Löschfrist für Formular-Einsendungen (Vorschlag: 6 Monate, je Formular änderbar)?
 - E.4: Welche Sprachen außer Deutsch in v1 (Vorschlag: Englisch, Italienisch, Slowenisch, Kroatisch, Ungarisch)? **Shop mehrsprachig in v1** (Produkttexte ja, Rechtstexte bleiben deutsch) oder Shop nur Deutsch?
 - E.6: Eigene Rolle `member` neben `customer` oder Gruppen-Modell (z. B. „Vorstand“, „Mitglieder“)?

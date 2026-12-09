@@ -1,6 +1,9 @@
-# Baut bei einem Tag (v*) alle gültigen Modul-Kombinationen für alle Plattformen vor,
-# signiert die Prüfsummen und hängt alles an das GitHub-Release.
-# Die Factory liefert danach nur noch fertige Pakete aus – kein Build-Server nötig.
+# Baut bei einem Tag (v*) die Vorlagen-Kombinationen (builds/vorlagen.json) und jede
+# schon einmal bestellte Kombination (builds/bestellt.json) für alle Plattformen vor,
+# signiert die Prüfsummen und hängt alles an das GitHub-Release (ADR-015, ersetzt
+# den Vorbau aller Kombinationen aus ADR-004). Jede andere gültige Kombination baut
+# build.yml bei der ersten Bestellung nach – reproduzierbar mit derselben Go-Version
+# (Asset GOVERSION) und demselben Schlüssel.
 name: Release
 on:
   push:
@@ -20,9 +23,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-      - run: scripts/matrix-build.sh ${{ matrix.target }} dist
+      - run: scripts/matrix-build.sh ${{ matrix.target }} dist -lists ../builds/vorlagen.json,../builds/bestellt.json
         env:
           STYRIXA_VERSION: ${{ github.ref_name }}
+      - name: Go-Version für Nachbauten festhalten
+        if: strategy.job-index == 0
+        run: go env GOVERSION > dist/GOVERSION
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ strategy.job-index }}

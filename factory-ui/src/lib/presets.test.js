@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { activePreset, groupModules, presetSelection, PRESETS } from "./presets.js";
 
 const MODULES = [
@@ -57,4 +58,19 @@ test("Pflichtmodule unter „Immer dabei“", () => {
   const g = groupModules(MODULES);
   assert.deepEqual(g.always.map((m) => m.id), ["dashboard", "content"]);
   assert.equal(g.optional.length, 6);
+});
+
+// ADR-015: release.yml baut die Vorlagen aus builds/vorlagen.json vor – sie
+// müssen den Schnellstart-Vorlagen entsprechen (plus „Komplett“), sonst wartet
+// ein Kunde mit einer Vorlage auf einen Bau.
+test("Schnellstart-Vorlagen werden vorgebaut (builds/vorlagen.json)", () => {
+  const file = JSON.parse(readFileSync(new URL("../../../builds/vorlagen.json", import.meta.url), "utf8"));
+  const prebuilt = new Map(file.vorlagen.map((v) => [v.id, v]));
+  for (const p of PRESETS) {
+    const v = prebuilt.get(p.id);
+    assert.ok(v, `Vorlage ${p.id} fehlt in builds/vorlagen.json`);
+    assert.deepEqual(sorted(v.module), sorted(p.modules), `Module der Vorlage ${p.id}`);
+  }
+  assert.equal(prebuilt.get("komplett")?.alle, true, "Komplett = alle Module");
+  assert.equal(prebuilt.size, PRESETS.length + 1);
 });

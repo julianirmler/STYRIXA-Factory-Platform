@@ -4,6 +4,8 @@ Diese Datei wird über `CLAUDE.md` geladen, solange Phase 0 aktiv ist. Sie ergä
 
 **Modell:** Sonnet reicht. **Umfang:** eine Session. **Ziel:** CI auf GitHub grün und ein erster signierter Test-Release `v0.0.1` mit allen vorgebauten Paketen.
 
+> **Nachtrag E.1 (09.12.2026, ADR-015):** Releases bauen seitdem nur noch die Vorlagen (`builds/vorlagen.json`) und schon bestellte Kombinationen (`builds/bestellt.json`) vor; alle anderen baut `build.yml` bei der ersten Bestellung. `make matrix` kompiliert weiterhin alle gültigen Kombinationen (Prüfung, keine Pakete). Der Text unten beschreibt den Stand von Phase 0.
+
 ## Ausgangslage
 
 Bereits vorhanden (nicht neu bauen, nur benutzen):

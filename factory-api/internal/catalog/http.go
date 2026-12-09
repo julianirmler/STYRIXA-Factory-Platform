@@ -12,13 +12,19 @@ import (
 
 // Routes hängt die Katalog-Endpunkte an mux:
 //
-//	GET /api/catalog                                         → {release, modules, targets}
-//	GET /api/packages/select?modules=media,shop&target=linux/amd64 → Package + downloadUrl
-//	GET /api/packages/{id}/download                          → geprüftes tar.gz
+//	GET  /api/catalog                     → {release, modules, targets, available, buildable}
+//	GET  /api/packages/select?modules=media,shop&target=linux/amd64
+//	                                      → {status:"ready", Package…, downloadUrl}
+//	                                        oder {status:"missing", combination, buildable}
+//	GET  /api/packages/{id}/download      → geprüftes tar.gz
+//	POST /api/builds {modules, target}    → Build bei Bedarf starten (ADR-015), BuildStatus
+//	GET  /api/builds/{id}                 → BuildStatus der Kombination
 func (c *Catalog) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/catalog", c.handleCatalog)
 	mux.HandleFunc("GET /api/packages/select", c.handleSelect)
 	mux.HandleFunc("GET /api/packages/{id}/download", c.handleDownload)
+	mux.HandleFunc("POST /api/builds", c.handleStartBuild)
+	mux.HandleFunc("GET /api/builds/{id}", c.handleBuildStatus)
 }
 
 func (c *Catalog) handleCatalog(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +33,12 @@ func (c *Catalog) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"release": tag, "modules": mods, "targets": targets})
+	avail, err := c.Available(r.Context())
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"release": tag, "modules": mods, "targets": targets, "available": avail, "buildable": c.Builder != nil})
 }
 
 func (c *Catalog) handleSelect(w http.ResponseWriter, r *http.Request) {
@@ -39,14 +50,53 @@ func (c *Catalog) handleSelect(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	p, err := c.Select(r.Context(), mods, q.Get("target"))
+	var nb *NotBuiltError
+	if errors.As(err, &nb) {
+		writeJSON(w, map[string]any{"status": "missing", "combination": nb.Key, "release": nb.Release, "buildable": c.Builder != nil})
+		return
+	}
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	writeJSON(w, struct {
+		Status string `json:"status"`
 		Package
 		DownloadURL string `json:"downloadUrl"`
-	}{p, "/api/packages/" + p.ID + "/download"})
+	}{"ready", p, "/api/packages/" + p.ID + "/download"})
+}
+
+func (c *Catalog) handleStartBuild(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Modules []string `json:"modules"`
+		Target  string   `json:"target"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+		http.Error(w, "Ungültige Anfrage", http.StatusBadRequest)
+		return
+	}
+	s, err := c.StartBuild(r.Context(), req.Modules, req.Target)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if s.Status != BuildReady {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusAccepted)
+		json.NewEncoder(w).Encode(s)
+		return
+	}
+	writeJSON(w, s)
+}
+
+func (c *Catalog) handleBuildStatus(w http.ResponseWriter, r *http.Request) {
+	s, err := c.BuildStatus(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, s)
 }
 
 func (c *Catalog) handleDownload(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +140,10 @@ func writeErr(w http.ResponseWriter, err error) {
 		http.Error(w, "Paket nicht gefunden", http.StatusNotFound)
 	case errors.Is(err, ErrUnavailable):
 		http.Error(w, "Katalog derzeit nicht verfügbar", http.StatusServiceUnavailable)
+	case errors.Is(err, ErrBuildUnavailable):
+		http.Error(w, msgUnavailable, http.StatusServiceUnavailable)
+	case errors.Is(err, ErrNoBuild):
+		http.Error(w, ErrNoBuild.Error(), http.StatusNotFound)
 	case errors.Is(err, ErrTampered):
 		http.Error(w, "Paket konnte nicht geprüft werden", http.StatusBadGateway)
 	default:

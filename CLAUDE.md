@@ -6,11 +6,11 @@ Projektregeln für Claude Code. Vor jeder Session lesen, zusammen mit `docs/adr/
 
 ## Aktuelle Phase
 
-@docs/phasen/PHASE-5.md
+@docs/phasen/PHASE-E.md
 
 ## Was das ist
 
-Die Factory liefert aus einer Modulauswahl ein maßgeschneidertes **STYRIXA CMS** als CGO-freies Go-Single-Binary mit eingebetteter SQLite aus – als Download oder per Deploy (SSH / FTPS). Alle gültigen Modul-Kombinationen werden bei jedem Release in GitHub Actions **vorgebaut und signiert** (ADR-004); die Factory baut nicht selbst.
+Die Factory liefert aus einer Modulauswahl ein maßgeschneidertes **STYRIXA CMS** als CGO-freies Go-Single-Binary mit eingebetteter SQLite aus – als Download oder per Deploy (SSH / FTPS). Bei jedem Release baut GitHub Actions die **Vorlagen** (`builds/vorlagen.json`) und alle schon einmal bestellten Kombinationen (`builds/bestellt.json`) **reproduzierbar und signiert** vor; jede andere gültige Kombination baut der Workflow `build.yml` bei der ersten Bestellung, gestartet von der factory-api (ADR-015, ersetzt teilweise ADR-004). Die Factory selbst baut nie.
 
 | Ordner | Inhalt | Go-Modul |
 |---|---|---|

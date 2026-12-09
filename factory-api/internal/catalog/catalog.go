@@ -1,10 +1,15 @@
 // Package catalog liest das neueste signierte GitHub-Release mit den
-// vorgebauten CMS-Paketen (ADR-004), ordnet eine Modulauswahl dem passenden
-// Paket zu und liefert Pakete erst nach Prüfung von Signatur und Prüfsumme aus.
+// vorgebauten CMS-Paketen (ADR-004/ADR-015), ordnet eine Modulauswahl dem
+// passenden Paket zu und liefert Pakete erst nach Prüfung von Signatur und
+// Prüfsumme aus. Fehlt das Paket einer gültigen Auswahl, startet der Builder
+// den Workflow build.yml (Build bei Bedarf, ADR-015).
 //
 // Vertrauenskette: SHA256SUMS ist mit ReleasePublicKey signiert; modules.json
-// und jedes Paket müssen darin stehen und dem Hash entsprechen. Alles andere
-// aus der GitHub-API (Tag, Download-URLs, Größen) ist nicht vertrauenswürdig.
+// und jedes Paket müssen darin stehen und dem Hash entsprechen. Nachgebaute
+// Kombinationen bringen eine eigene, mit demselben Schlüssel signierte
+// SHA256SUMS-<key> mit, die nur Pakete styrixa_<key>_* beglaubigen darf.
+// Alles andere aus der GitHub-API (Tag, Download-URLs, Größen) ist nicht
+// vertrauenswürdig.
 package catalog
 
 import (
@@ -39,6 +44,7 @@ const (
 	maxBinary      = 256 << 20 // entpacktes Binary
 
 	retryUnavailable = 10 * time.Second // Mindestabstand neuer Versuche ohne gültigen Katalog
+	forcedReload     = 15 * time.Second // Mindestabstand erzwungener Neuladungen (Build-Status)
 )
 
 var (
@@ -52,6 +58,9 @@ var (
 	reModuleID = regexp.MustCompile(`^[a-z0-9]+$`)
 	reTarget   = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
 	rePkgID    = regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*)_([a-z0-9]+)_([a-z0-9]+)$`)
+	reKey      = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	reExtraSum = regexp.MustCompile(`^SHA256SUMS-([a-z0-9]+(?:-[a-z0-9]+)*)$`)
+	rePkgFile  = regexp.MustCompile(`^styrixa_(([a-z0-9]+(?:-[a-z0-9]+)*)_[a-z0-9]+_[a-z0-9]+)\.tar\.gz$`)
 )
 
 // Module ist ein Eintrag aus modules.json.
@@ -87,6 +96,18 @@ type SelectionError struct{ Msg string }
 
 func (e *SelectionError) Error() string { return e.Msg }
 
+// NotBuiltError: Auswahl ist gültig, aber für sie liegt (noch) kein Paket am
+// Release – der Builder kann es bauen (ADR-015).
+type NotBuiltError struct {
+	Key     string // Kombination, z. B. "media-seo"
+	Modules string // optionale Module, sortiert, kommagetrennt (Eingabe für build.yml)
+	Release string
+}
+
+func (e *NotBuiltError) Error() string {
+	return "Für diese Auswahl gibt es noch kein Paket im aktuellen Release"
+}
+
 type asset struct {
 	url  string
 	size int64
@@ -110,10 +131,18 @@ type Catalog struct {
 	HTTP      *http.Client  // Standard: Client mit 10 min Timeout
 	TTL       time.Duration // Standard 10 min
 
+	// Builder startet build.yml für noch nicht gebaute Kombinationen; nil =
+	// kein Build bei Bedarf (nur vorgebaute Pakete).
+	Builder *Builder
+
 	mu      sync.Mutex
 	cur     *release
 	checked time.Time
+	forced  time.Time
 	loadMu  sync.Mutex
+
+	extraMu sync.Mutex
+	extra   map[string]map[string]string // geprüfte SHA256SUMS-<key> je Asset-URL
 }
 
 func (c *Catalog) ttl() time.Duration {
@@ -255,7 +284,106 @@ func (c *Catalog) fetchRelease(ctx context.Context) (*release, error) {
 		return nil, fmt.Errorf("release %s: modules.json: %w", r.tag, err)
 	}
 	r.modules, r.targets = m.Modules, m.Targets
+	c.mergeExtraSums(ctx, r)
 	return r, nil
+}
+
+// mergeExtraSums übernimmt die Prüfsummen nachgebauter Kombinationen
+// (SHA256SUMS-<key> + .sig aus build.yml). Jede Datei muss mit demselben
+// Schlüssel signiert sein und darf nur Pakete styrixa_<key>_* nennen; ein
+// Widerspruch zur Haupt-SHA256SUMS verwirft die Datei. Fehlerhafte Dateien
+// machen nur ihre Kombination unverfügbar, nicht das ganze Release.
+func (c *Catalog) mergeExtraSums(ctx context.Context, r *release) {
+	names := make([]string, 0, len(r.assets))
+	for name := range r.assets {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		m := reExtraSum.FindStringSubmatch(name)
+		if m == nil {
+			continue
+		}
+		sums, err := c.extraSums(ctx, r, name, m[1])
+		if err != nil {
+			slog.Warn("ignoring checksum file of on-demand build", "release", r.tag, "file", name, "err", err)
+			continue
+		}
+		conflict := false
+		for f, h := range sums {
+			if old, ok := r.sums[f]; ok && old != h {
+				conflict = true
+			}
+		}
+		if conflict {
+			slog.Warn("ignoring checksum file of on-demand build", "release", r.tag, "file", name, "err", "widerspricht SHA256SUMS")
+			continue
+		}
+		for f, h := range sums {
+			r.sums[f] = h
+		}
+	}
+}
+
+func (c *Catalog) extraSums(ctx context.Context, r *release, name, key string) (map[string]string, error) {
+	a := r.assets[name]
+	sigA, ok := r.assets[name+".sig"]
+	if !ok {
+		return nil, errors.New("Signatur fehlt")
+	}
+	cacheKey := a.url + "\x00" + sigA.url
+	c.extraMu.Lock()
+	cached, ok := c.extra[cacheKey]
+	c.extraMu.Unlock()
+	if ok {
+		return cached, nil
+	}
+	sums, err := c.get(ctx, a.url, maxSums, false)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := c.get(ctx, sigA.url, maxSig, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifySignature(c.publicKey(), sums, sig); err != nil {
+		return nil, err
+	}
+	parsed, err := parseSums(sums)
+	if err != nil {
+		return nil, err
+	}
+	for f := range parsed {
+		if m := rePkgFile.FindStringSubmatch(f); m == nil || m[2] != key {
+			return nil, fmt.Errorf("nennt fremde Datei %q", f)
+		}
+	}
+	c.extraMu.Lock()
+	if c.extra == nil {
+		c.extra = map[string]map[string]string{}
+	}
+	c.extra[cacheKey] = parsed
+	c.extraMu.Unlock()
+	return parsed, nil
+}
+
+// reloadNow lädt den Katalog sofort neu (höchstens alle forcedReload), damit
+// ein eben fertig gebautes Paket nicht erst nach der TTL sichtbar wird.
+func (c *Catalog) reloadNow(ctx context.Context) {
+	c.mu.Lock()
+	if time.Since(c.forced) < forcedReload {
+		c.mu.Unlock()
+		return
+	}
+	c.forced = time.Now()
+	c.mu.Unlock()
+	if !c.loadMu.TryLock() {
+		return
+	}
+	defer c.loadMu.Unlock()
+	if err := c.Load(ctx); err != nil {
+		slog.Warn("catalog reload failed, keeping previous release", "err", err)
+	}
 }
 
 func (m manifest) validate() error {
@@ -332,15 +460,40 @@ func (c *Catalog) Modules(ctx context.Context) (tag string, mods []Module, targe
 	return r.tag, r.modules, r.targets, nil
 }
 
+// Available liefert die IDs der sofort verfügbaren Pakete des aktuellen Releases.
+func (c *Catalog) Available(ctx context.Context) ([]string, error) {
+	r, err := c.current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.available(), nil
+}
+
 // Select ordnet eine Modulauswahl und Plattform (z. B. "linux/amd64") dem
-// passenden Paket zu. Pflichtmodule werden ergänzt.
+// passenden Paket zu. Pflichtmodule werden ergänzt. Ist die Auswahl gültig,
+// aber nicht gebaut, kommt *NotBuiltError.
 func (c *Catalog) Select(ctx context.Context, modules []string, target string) (Package, error) {
 	r, err := c.current(ctx)
 	if err != nil {
 		return Package{}, err
 	}
+	key, picked, err := r.resolve(modules, target)
+	if err != nil {
+		return Package{}, err
+	}
+	goos, goarch, _ := strings.Cut(target, "/")
+	p, err := r.pkg(key + "_" + goos + "_" + goarch)
+	if errors.Is(err, ErrNotFound) {
+		return Package{}, &NotBuiltError{Key: key, Modules: strings.Join(picked, ","), Release: r.tag}
+	}
+	return p, err
+}
+
+// resolve prüft Auswahl und Plattform gegen modules.json des Releases und
+// liefert den Paket-Key und die sortierten optionalen Module.
+func (r *release) resolve(modules []string, target string) (string, []string, error) {
 	if !slices.Contains(r.targets, target) {
-		return Package{}, &SelectionError{fmt.Sprintf("Plattform %q wird nicht angeboten (verfügbar: %s)", target, strings.Join(r.targets, ", "))}
+		return "", nil, &SelectionError{fmt.Sprintf("Plattform %q wird nicht angeboten (verfügbar: %s)", target, strings.Join(r.targets, ", "))}
 	}
 	byID := map[string]Module{}
 	on := map[string]bool{}
@@ -352,7 +505,7 @@ func (c *Catalog) Select(ctx context.Context, modules []string, target string) (
 	}
 	for _, id := range modules {
 		if _, ok := byID[id]; !ok {
-			return Package{}, &SelectionError{fmt.Sprintf("Unbekanntes Modul %q", id)}
+			return "", nil, &SelectionError{fmt.Sprintf("Unbekanntes Modul %q", id)}
 		}
 		on[id] = true
 	}
@@ -360,7 +513,7 @@ func (c *Catalog) Select(ctx context.Context, modules []string, target string) (
 	for id := range on {
 		for _, d := range byID[id].Requires {
 			if !on[d] {
-				return Package{}, &SelectionError{fmt.Sprintf("Modul „%s“ benötigt „%s“", byID[id].Name, byID[d].Name)}
+				return "", nil, &SelectionError{fmt.Sprintf("Modul „%s“ benötigt „%s“", byID[id].Name, byID[d].Name)}
 			}
 		}
 		if !byID[id].Required {
@@ -372,12 +525,33 @@ func (c *Catalog) Select(ctx context.Context, modules []string, target string) (
 	if key == "" {
 		key = "core"
 	}
-	goos, goarch, _ := strings.Cut(target, "/")
-	p, err := r.pkg(key + "_" + goos + "_" + goarch)
-	if errors.Is(err, ErrNotFound) {
-		return Package{}, &SelectionError{"Für diese Auswahl gibt es kein Paket im aktuellen Release"}
+	return key, picked, nil
+}
+
+// available liefert die IDs aller geprüften Pakete des Releases (sortiert).
+func (r *release) available() []string {
+	ids := []string{}
+	for f := range r.sums {
+		m := rePkgFile.FindStringSubmatch(f)
+		if m == nil {
+			continue
+		}
+		if _, ok := r.assets[f]; ok {
+			ids = append(ids, m[1])
+		}
 	}
-	return p, err
+	slices.Sort(ids)
+	return ids
+}
+
+// hasKey: liegt mindestens ein geprüftes Paket der Kombination am Release?
+func (r *release) hasKey(key string) bool {
+	for _, id := range r.available() {
+		if m := rePkgID.FindStringSubmatch(id); m != nil && m[1] == key {
+			return true
+		}
+	}
+	return false
 }
 
 // Lookup liefert das Paket mit der ID aus dem aktuellen Release.

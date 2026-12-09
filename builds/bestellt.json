@@ -1,0 +1,4 @@
+{
+  "_comment": "Schon einmal bestellte Kombinationen (Paket-Keys). Ergänzt der Workflow build.yml per Commit; release.yml baut sie bei jedem Release mit (ADR-015).",
+  "kombinationen": []
+}

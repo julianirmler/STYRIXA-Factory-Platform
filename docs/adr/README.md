@@ -16,7 +16,7 @@ Leitlinie für alle Entscheidungen: **die günstigste Lösung, die das Risiko vo
 | 010 | Tests | ✅ entschieden |
 | 011 | Factory-Konten und Abrechnung | ⚠️ Geschäftsmodell offen (einzige offene Entscheidung) |
 | 012 | PHP-Brücke für Webspaces ohne CGI (z. B. easyname) | ✅ entschieden 26.11.2026, Umsetzung Session 2.4 – vorbehaltlich Hoster-Probe |
-| 015 | Builds bei Bedarf statt aller Kombinationen | ✅ entschieden 08.12.2026, Umsetzung E.1 |
+| 015 | Builds bei Bedarf statt aller Kombinationen | ✅ entschieden 08.12.2026, umgesetzt in E.1 (09.12.2026) |
 | 016 | Erweiterungen ohne Code-Plugins | ✅ entschieden 08.12.2026, Umsetzung Phase E |
 
 ---
@@ -171,6 +171,14 @@ Erlaubte Abhängigkeiten: `modernc.org/sqlite`, `golang.org/x/crypto`. Sonst nur
 - Wartezeit für den Kunden bei einer neuen Kombination: einige Minuten, mit Fortschrittsanzeige.
 
 **Warum:** Günstigste Lösung, die die Zahl der Pakete begrenzt, ohne Build-Server und ohne Code-Ausführung auf Factory-Seite; die Sicherheitsargumente von ADR-004 (keine Builds auf eigener Infrastruktur, signierte Pakete) bleiben erhalten.
+
+**Umsetzung (E.1, 09.12.2026):**
+- Vorlagen = die drei Schnellstart-Vorlagen der Factory plus „Komplett“ (alle optionalen Module), festgehalten in `builds/vorlagen.json` (ein UI-Test prüft die Übereinstimmung).
+- Prüfung einer Auswahl in CI mit demselben Code wie die Matrix (`tools/matrix -check`); Release-Liste über `tools/matrix -lists`.
+- Reproduzierbar: `-trimpath -buildvcs=false -ldflags "-s -w -buildid= …"`, deterministisches tar.gz (`tools/pack`, ohne Zeitstempel/Benutzer), dieselbe Go-Version wie das Release (Release-Asset `GOVERSION`); `make repro` baut lokal zweimal und vergleicht die SHA-256.
+- Nachgebaute Kombinationen bekommen eine **eigene** signierte Prüfsummendatei `SHA256SUMS-<key>` (+ `.sig`) statt die Release-`SHA256SUMS` zu ändern – kein Wettlauf paralleler Builds. Die factory-api übernimmt daraus nur Pakete `styrixa_<key>_*`; Widersprüche zur Release-`SHA256SUMS` verwerfen die Datei. **Das Selbst-Update (6.3) muss diese Dateien ebenso prüfen**, falls ein Paket nur so vorliegt.
+- Keine doppelten Läufe: In-Memory-Sperre je Release + Kombination, Suche nach laufenden Läufen über den `run-name` (übersteht Neustarts der factory-api) und `concurrency` im Workflow; nach Fehlschlag neuer Versuch frühestens nach 10 Min.
+- Token: Umgebungsvariable `STYRIXA_BUILD_TOKEN`, nur im `Authorization`-Header, Fehlertexte nur mit Status-Code; Test mit einem GitHub-Double, das das Token in Fehlerantworten zurückspiegelt.
 
 ## 016 – Erweiterungen ohne Code-Plugins
 

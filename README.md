@@ -25,7 +25,9 @@ Custom-CMS-Generator von **STYRIXA Digital Technology Studio**. Nutzer wählen M
 
 ## Builds
 
-Alle gültigen Modul-Kombinationen (aus `cms-template/modules.json`) werden bei jedem Release-Tag `v*` per GitHub Actions für 4 Plattformen vorgebaut, mit SHA-256 und ed25519 signiert und ans Release gehängt (`.github/workflows/release.yml`). Lokal: `make check`.
+Builds bei Bedarf (ADR-015): Bei jedem Release-Tag `v*` baut GitHub Actions die **Vorlagen** (`builds/vorlagen.json`) und jede schon einmal bestellte Kombination (`builds/bestellt.json`) für 4 Plattformen, signiert die Prüfsummen mit ed25519 und hängt alles ans Release (`.github/workflows/release.yml`). Jede andere gültige Kombination baut `.github/workflows/build.yml` bei der ersten Bestellung nach – gestartet von der factory-api, reproduzierbar (`-trimpath -buildvcs=false`, leere Build-ID, deterministisches tar.gz, gleiche Go-Version laut Release-Asset `GOVERSION`), mit eigener signierter `SHA256SUMS-<key>` – und trägt sie in `builds/bestellt.json` ein. Lokal: `make check` (inkl. `make repro`: zweimal bauen → gleiche SHA-256).
+
+Für den Build bei Bedarf braucht die factory-api die Umgebungsvariable `STYRIXA_BUILD_TOKEN`: ein fein abgestuftes Token **nur für dieses Repository** mit **nur „Actions: Read and write“**. Es wird nie geloggt, gespeichert oder ausgegeben; ohne Token liefert die Factory nur vorgebaute Pakete.
 
 ## Build-Regeln
 
@@ -36,7 +38,7 @@ Alle gültigen Modul-Kombinationen (aus `cms-template/modules.json`) werden bei 
 ```bash
 cd cms-template
 go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" \
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" \
   -tags "mod_media mod_shop" -o dist/styrixa ./cmd/styrixa
 ```
 

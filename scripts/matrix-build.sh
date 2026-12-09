@@ -1,28 +1,39 @@
 #!/usr/bin/env sh
-# Baut alle gültigen Modul-Kombinationen (CGO_ENABLED=0) und prüft, dass ungültige scheitern.
-# Aufruf: scripts/matrix-build.sh [GOOS/GOARCH] [ausgabeordner]
-# Ohne Ausgabeordner wird nur kompiliert (CI-Prüfung), mit Ausgabeordner entstehen Release-Pakete.
+# Baut Modul-Kombinationen (CGO_ENABLED=0), reproduzierbar (ADR-015).
+# Aufruf: scripts/matrix-build.sh [GOOS/GOARCH] [ausgabeordner] [matrix-argumente …]
+#   ohne Matrix-Argumente: alle gültigen Kombinationen + Negativtests (CI-Prüfung)
+#   mit Matrix-Argumenten: nur diese Auswahl, z. B. „-check media,shop“ (build.yml)
+#                          oder „-lists ../builds/vorlagen.json,../builds/bestellt.json“ (release.yml)
+# Ohne Ausgabeordner (oder „-“) wird nur kompiliert, mit Ausgabeordner entstehen Release-Pakete.
+# Gleiche Quelle, Version (STYRIXA_VERSION) und Go-Version ergeben byte-gleiche Pakete.
 set -eu
 target=${1:-$(go env GOOS)/$(go env GOARCH)}
 out=${2:-}
+[ "$out" = "-" ] && out=""
+[ $# -gt 2 ] && shift 2 || set --
 # Ausgabeordner absolut machen, bevor nach cms-template gewechselt wird
 if [ -n "$out" ]; then mkdir -p "$out"; out=$(cd "$out" && pwd); fi
 goos=${target%/*}; goarch=${target#*/}
 cd "$(dirname "$0")/../cms-template"
 ext=""; [ "$goos" = windows ] && ext=".exe"
-# Version fürs Dashboard (Release: Git-Tag, sonst „dev“)
-ldflags="-s -w -X github.com/julianirmler/styrixa-cms/internal/core.Version=${STYRIXA_VERSION:-dev}"
-n=0
-go run ./tools/matrix | while read -r key tags; do
-  bin=$(mktemp -d)/styrixa$ext
-  CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -tags "$tags" -o "$bin" ./cmd/styrixa
+# Version fürs Dashboard (Release: Git-Tag, sonst „dev“); leere Build-ID für Reproduzierbarkeit
+ldflags="-s -w -buildid= -X github.com/julianirmler/styrixa-cms/internal/core.Version=${STYRIXA_VERSION:-dev}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# Kombinationen vorab ermitteln: ein Fehler von -check bricht hier ab (nicht still in der Pipe)
+go run ./tools/matrix "$@" > "$work/combos"
+pack="$work/pack"
+[ -n "$out" ] && go build -o "$pack" ./tools/pack
+while read -r key tags; do
+  bin="$work/styrixa$ext"
+  CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -buildvcs=false -ldflags "$ldflags" -tags "$tags" -o "$bin" ./cmd/styrixa
   if [ -n "$out" ]; then
-    mkdir -p "$out"
-    tar -czf "$out/styrixa_${key}_${goos}_${goarch}.tar.gz" -C "$(dirname "$bin")" "styrixa$ext"
+    "$pack" "$out/styrixa_${key}_${goos}_${goarch}.tar.gz" "$bin" "styrixa$ext"
   fi
-  rm -rf "$(dirname "$bin")"
+  rm -f "$bin"
   echo "ok   $goos/$goarch $key"
-done
+done < "$work/combos"
+[ $# -eq 0 ] || exit 0
 # Negativtest: fehlende Abhängigkeit muss den Build abbrechen (nur Module mit Guard-Datei)
 go run ./tools/matrix -invalid | while read -r key tags violators; do
   needs_guard=0
