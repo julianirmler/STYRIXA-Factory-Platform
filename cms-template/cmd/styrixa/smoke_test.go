@@ -36,38 +36,11 @@ const smokeTags = "mod_content mod_dashboard"
 func TestSmoke(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
 	defer cancel()
-	dir := t.TempDir()
 
 	// 1. Binary bauen – wie ein Release: CGO aus, Pflicht-Tags.
-	bin := filepath.Join(dir, "styrixa")
-	build := exec.CommandContext(ctx, "go", "build", "-trimpath", "-tags", smokeTags, "-o", bin, ".")
-	build.Env = append(os.Environ(), "CGO_ENABLED=0")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("Build: %v\n%s", err, out)
-	}
-
 	// 2. Auf Zufallsport starten (Server-Modus, eigener Datenordner).
-	addr := freeAddr(t)
-	dataDir := filepath.Join(dir, "data")
-	logs := &lockedBuffer{}
-	srv := exec.Command(bin, "--addr", addr)
-	srv.Env = append(withoutEnv(os.Environ(), "GATEWAY_INTERFACE", "STYRIXA_ADDR"), "STYRIXA_DATA="+dataDir)
-	srv.Stdout, srv.Stderr = logs, logs
-	if err := srv.Start(); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	exited := make(chan struct{}) // geschlossen, sobald der Prozess beendet ist
-	go func() { _ = srv.Wait(); close(exited) }()
-	t.Cleanup(func() {
-		_ = srv.Process.Kill()
-		<-exited
-		if t.Failed() {
-			t.Logf("Server-Log:\n%s", logs.String())
-		}
-	})
-	base := "http://" + addr
+	base, dataDir := startSmokeServer(ctx, t, smokeTags)
 	c := newSmokeClient(t, base)
-	waitHealthy(ctx, t, c, exited)
 
 	// 3. /install mit dem Code aus dem Datenordner.
 	if r := c.get("/"); r.code != http.StatusSeeOther || r.location != "/install" {
@@ -180,6 +153,41 @@ func TestSmoke(t *testing.T) {
 }
 
 // ---- Hilfen ----
+
+// startSmokeServer baut das Binary mit den Tags (CGO aus, wie ein Release),
+// startet es auf einem Zufallsport mit eigenem Datenordner und wartet auf
+// /healthz. Liefert Basis-URL und Datenordner.
+func startSmokeServer(ctx context.Context, t *testing.T, tags string) (base, dataDir string) {
+	t.Helper()
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "styrixa")
+	build := exec.CommandContext(ctx, "go", "build", "-trimpath", "-tags", tags, "-o", bin, ".")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("Build: %v\n%s", err, out)
+	}
+	addr := freeAddr(t)
+	dataDir = filepath.Join(dir, "data")
+	logs := &lockedBuffer{}
+	srv := exec.Command(bin, "--addr", addr)
+	srv.Env = append(withoutEnv(os.Environ(), "GATEWAY_INTERFACE", "STYRIXA_ADDR"), "STYRIXA_DATA="+dataDir)
+	srv.Stdout, srv.Stderr = logs, logs
+	if err := srv.Start(); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	exited := make(chan struct{}) // geschlossen, sobald der Prozess beendet ist
+	go func() { _ = srv.Wait(); close(exited) }()
+	t.Cleanup(func() {
+		_ = srv.Process.Kill()
+		<-exited
+		if t.Failed() {
+			t.Logf("Server-Log:\n%s", logs.String())
+		}
+	})
+	base = "http://" + addr
+	waitHealthy(ctx, t, newSmokeClient(t, base), exited)
+	return base, dataDir
+}
 
 type smokeClient struct {
 	t    *testing.T

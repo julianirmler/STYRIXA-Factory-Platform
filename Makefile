@@ -14,9 +14,10 @@ test:
 	cd factory-api && go vet ./... && go test ./...
 
 # Smoke-Test (ADR-010): echtes Binary bauen, starten, /install → Login → Seite
-# anlegen → veröffentlichen → öffentlich abrufen. Eigener Tag, darum nicht in „test“.
+# anlegen → veröffentlichen → öffentlich abrufen; Shop-Durchlauf mit Vorkasse
+# (Session 5.10). Eigener Tag, darum nicht in „test“.
 smoke:
-	cd cms-template && go vet -tags "smoke $(CMS_TAGS)" ./cmd/styrixa && go test -count=1 -v -tags "smoke $(CMS_TAGS)" -run '^TestSmoke$$' ./cmd/styrixa
+	cd cms-template && go vet -tags "smoke $(CMS_TAGS)" ./cmd/styrixa && go test -count=1 -v -tags "smoke $(CMS_TAGS)" -run '^TestSmoke(Shop)?$$' ./cmd/styrixa
 
 cgo:
 	scripts/check-cgo.sh cms-template "$$(cd cms-template && go run ./tools/matrix | awk '{print length($$2), $$2}' | sort -n | tail -1 | cut -d' ' -f2 | tr , ' ')"

@@ -156,7 +156,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 5.7 Widerrufsbutton mit sofortiger Bestätigung, Admin-Posteingang
 - [x] 5.8 Rechnungen und Gutschriften nach UStG
 - [x] 5.9 Kundendaten, Auskunft, Anonymisierung, Barrierefreiheit
-- [ ] 5.10 alle `R-…` grün oder als Betreiberpflicht markiert; `make check` und CI grün
+- [x] 5.10 alle `R-…` grün oder als Betreiberpflicht markiert; `make check` und CI grün (Stripe-Testmodus mit EPS/PayPal: manuell, siehe `docs/kunden/SHOP-CHECKLISTE.md`)
 
 ## Abschluss jeder Session
 
