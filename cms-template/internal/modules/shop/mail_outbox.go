@@ -121,27 +121,40 @@ func (m *module) sendOutbox(ctx context.Context, id int64, now time.Time) (bool,
 	if n, _ := res.RowsAffected(); n == 0 {
 		return false, nil // anderer Prozess war schneller
 	}
-	var orderID int64
+	var orderID, wID, msgID sql.NullInt64
 	var kind string
 	var attempts int
-	if err := m.d.DB.QueryRowContext(ctx, `SELECT order_id, kind, attempts FROM shop_mail_outbox WHERE id = ?`, id).
-		Scan(&orderID, &kind, &attempts); err != nil {
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT order_id, withdrawal_id, message_id, kind, attempts FROM shop_mail_outbox WHERE id = ?`, id).
+		Scan(&orderID, &wID, &msgID, &kind, &attempts); err != nil {
 		return false, err
 	}
-	msg, number, err := m.orderMail(ctx, orderID, kind)
+	var msg core.Message
+	var ref string
+	if wID.Valid {
+		msg, ref, err = m.withdrawalMail(ctx, wID.Int64, msgID.Int64, kind)
+	} else {
+		msg, ref, err = m.orderMail(ctx, orderID.Int64, kind)
+	}
 	if err == nil {
 		err = m.d.Mail.SendMessage(ctx, msg)
+	}
+	logEvent := func(text string) error {
+		if wID.Valid {
+			_, err := m.d.DB.ExecContext(ctx, `INSERT INTO shop_withdrawal_events (withdrawal_id, data) VALUES (?, ?)`, wID.Int64, text)
+			return err
+		}
+		_, err := m.d.DB.ExecContext(ctx, `INSERT INTO shop_order_events (order_id, kind, data) VALUES (?, 'mail', ?)`, orderID.Int64, text)
+		return err
 	}
 	if err == nil {
 		_, err = m.d.DB.ExecContext(ctx, `UPDATE shop_mail_outbox SET status = 'sent', sent_at = ?, last_error = '' WHERE id = ?`, nowS, id)
 		if err == nil {
-			_, err = m.d.DB.ExecContext(ctx, `INSERT INTO shop_order_events (order_id, kind, data) VALUES (?, 'mail', ?)`,
-				orderID, mailKindLabels[kind]+" gesendet")
+			err = logEvent(mailKindLabels[kind] + " gesendet")
 		}
 		return err == nil, err
 	}
-	// Nur die Bestellnummer ins Log – Adressen nie.
-	slog.Warn("shop: Bestellmail nicht gesendet", "order", number, "kind", kind, "attempt", attempts, "err", scrubAddresses(err.Error()))
+	// Nur Bestell- bzw. Widerrufsnummer ins Log – Adressen nie.
+	slog.Warn("shop: Mail nicht gesendet", "ref", ref, "kind", kind, "attempt", attempts, "err", scrubAddresses(err.Error()))
 	status, next := "pending", now
 	if attempts >= outboxMaxAttempts {
 		status = "failed"
@@ -151,13 +164,13 @@ func (m *module) sendOutbox(ctx context.Context, id int64, now time.Time) (bool,
 	_, uerr := m.d.DB.ExecContext(ctx, `UPDATE shop_mail_outbox SET status = ?, next_at = ?, last_error = ? WHERE id = ?`,
 		status, next.UTC().Format(historyLayout), truncate(scrubAddresses(err.Error()), 300), id)
 	if uerr == nil && status == "failed" {
-		_, uerr = m.d.DB.ExecContext(ctx, `INSERT INTO shop_order_events (order_id, kind, data) VALUES (?, 'mail', ?)`,
-			orderID, mailKindLabels[kind]+" konnte nicht gesendet werden")
+		uerr = logEvent(mailKindLabels[kind] + " konnte nicht gesendet werden")
 	}
 	return false, uerr
 }
 
-var mailKindLabels = map[string]string{mailConfirmation: "Bestellbestätigung", mailDownloads: "Download-Links"}
+var mailKindLabels = map[string]string{mailConfirmation: "Bestellbestätigung", mailDownloads: "Download-Links",
+	mailWithdrawalReceipt: "Eingangsbestätigung", mailWithdrawalOperator: "Benachrichtigung an den Betreiber", mailWithdrawalMessage: "Mitteilung an den Kunden"}
 
 var reAddress = regexp.MustCompile(`[^\s<>"',;:]+@[^\s<>"',;:]+`)
 
@@ -173,9 +186,13 @@ func truncate(s string, n int) string {
 }
 
 // resendMail setzt einen Eintrag zurück auf „pending“ (Admin: „Erneut senden“).
-func resendMail(ctx context.Context, db *sql.DB, orderID, outboxID int64, now time.Time) error {
+// owner ist "order_id" oder "withdrawal_id".
+func resendMail(ctx context.Context, db *sql.DB, owner string, ownerID, outboxID int64, now time.Time) error {
+	if owner != "order_id" && owner != "withdrawal_id" {
+		return errors.New("shop: resendMail " + owner)
+	}
 	res, err := db.ExecContext(ctx, `UPDATE shop_mail_outbox SET status = 'pending', attempts = 0, next_at = ?, last_error = ''
-		WHERE id = ? AND order_id = ? AND status IN ('sent', 'failed')`, now.UTC().Format(historyLayout), outboxID, orderID)
+		WHERE id = ? AND `+owner+` = ? AND status IN ('sent', 'failed')`, now.UTC().Format(historyLayout), outboxID, ownerID)
 	if err != nil {
 		return err
 	}

@@ -107,27 +107,3 @@ func (m *module) checkoutLocked(w http.ResponseWriter, r *http.Request) bool {
 		Body: template.HTML("<p>" + template.HTMLEscapeString(core.MsgCheckoutLocked) + "</p>")})
 	return true
 }
-
-// withdrawPage ist die vorläufige Seite hinter dem Link „Vertrag widerrufen“:
-// Bis zur Online-Widerrufsfunktion (Session 5.7) nennt sie den Weg per E-Mail.
-func (m *module) withdrawPage(w http.ResponseWriter, r *http.Request) {
-	var op core.Operator
-	if m.d.Settings != nil {
-		var err error
-		if op, err = core.LoadOperator(r.Context(), m.d.Settings); err != nil {
-			slog.Error("shop: Betreiberangaben", "err", err)
-		}
-	}
-	body := "<p>Sie können Ihren Vertrag innerhalb der Widerrufsfrist widerrufen. Bitte senden Sie uns dazu eine eindeutige Erklärung mit Ihrem Namen, der Bestellnummer und Ihrer E-Mail-Adresse"
-	if op.Email != "" {
-		e := template.HTMLEscapeString(op.Email)
-		body += ` per E-Mail an <a href="mailto:` + e + `">` + e + `</a>`
-	}
-	body += ".</p>"
-	if m.d.Site == nil {
-		http.Error(w, core.TextWithdraw, http.StatusOK)
-		return
-	}
-	m.d.Site.Page(w, r, http.StatusOK, core.PublicView{Title: core.TextWithdraw, Path: core.PathWithdraw, NoIndex: true,
-		Body: template.HTML(body)})
-}

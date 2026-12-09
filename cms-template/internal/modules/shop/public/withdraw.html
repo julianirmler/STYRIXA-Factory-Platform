@@ -1,0 +1,42 @@
+{{/* Online-Widerruf (§ 13a FAGG, Session 5.7). Nicht theme-überschreibbar:
+     Pflichtfelder, Erklärung und Button „Widerruf bestätigen“ gibt nur das
+     Shop-Modul aus. Pflicht sind nur Name, Bestellnummer und E-Mail (R-WID-3). */}}
+
+{{define "form"}}<div class="stx-shop stx-withdraw-page">
+<p>Hier können Sie einen bei uns geschlossenen Vertrag innerhalb der Widerrufsfrist widerrufen – ohne Anmeldung. Sie erhalten sofort eine Eingangsbestätigung mit Datum und Uhrzeit.</p>
+{{with .Error}}<p class="stx-error" role="alert" id="withdraw-error">{{.}}</p>{{end}}
+<form method="post" action="{{.Action}}" class="stx-form"{{if .Error}} aria-describedby="withdraw-error"{{end}}>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<fieldset><legend>Ihre Angaben</legend>
+<div class="stx-field"><label for="w-name">Vor- und Nachname</label><input id="w-name" name="name" value="{{.In.Name}}" maxlength="{{.Max.Name}}" autocomplete="name" required{{if .Bad.name}} aria-invalid="true" aria-describedby="withdraw-error"{{end}}></div>
+<div class="stx-field"><label for="w-order">Bestellnummer</label><input id="w-order" name="order" value="{{.In.Order}}" maxlength="{{.Max.Order}}" autocomplete="off" required aria-describedby="w-order-hint{{if .Bad.order}} withdraw-error{{end}}"{{if .Bad.order}} aria-invalid="true"{{end}}>
+<p class="stx-hint" id="w-order-hint">Steht in Ihrer Bestellbestätigung, z. B. STX-2026-000123.</p></div>
+<div class="stx-field"><label for="w-email">E-Mail-Adresse</label><input id="w-email" name="email" type="email" value="{{.In.Email}}" maxlength="{{.Max.Email}}" autocomplete="email" required aria-describedby="w-email-hint{{if .Bad.email}} withdraw-error{{end}}"{{if .Bad.email}} aria-invalid="true"{{end}}>
+<p class="stx-hint" id="w-email-hint">An diese Adresse senden wir die Eingangsbestätigung.</p></div>
+</fieldset>
+<fieldset><legend>Freiwillige Angaben</legend>
+<div class="stx-field"><label for="w-items">Welche Artikel? (optional)</label><textarea id="w-items" name="items" rows="3" maxlength="{{.Max.Items}}" aria-describedby="w-items-hint">{{.In.Items}}</textarea>
+<p class="stx-hint" id="w-items-hint">Leer lassen, wenn Sie den gesamten Vertrag widerrufen. Für einen Teilwiderruf die Artikel nennen.</p></div>
+<div class="stx-field"><label for="w-reason">Grund (optional)</label><textarea id="w-reason" name="reason" rows="3" maxlength="{{.Max.Reason}}" aria-describedby="w-reason-hint">{{.In.Reason}}</textarea>
+<p class="stx-hint" id="w-reason-hint">Sie müssen keinen Grund angeben.</p></div>
+</fieldset>
+<p class="stx-notice"><strong>{{.Statement}}</strong></p>
+<p><button type="submit" class="stx-button">{{.Button}}</button></p>
+</form>
+</div>{{end}}
+
+{{define "done"}}<div class="stx-shop stx-withdraw-page">
+<p class="stx-notice" role="status"><strong>Ihr Widerruf ist am {{.Date}} um {{.Time}} Uhr ({{.Zone}}) bei uns eingegangen.</strong></p>
+<h2>Ihre Erklärung</h2>
+<p>{{.Statement}}</p>
+<dl class="stx-withdraw-data">
+<dt>Name</dt><dd>{{.In.Name}}</dd>
+<dt>Bestellnummer</dt><dd>{{.In.Order}}</dd>
+<dt>E-Mail-Adresse</dt><dd>{{.In.Email}}</dd>
+<dt>Artikel</dt><dd>{{with .In.Items}}{{.}}{{else}}gesamter Vertrag{{end}}</dd>
+<dt>Grund</dt><dd>{{with .In.Reason}}{{.}}{{else}}nicht angegeben{{end}}</dd>
+</dl>
+{{if .MailSkipped}}<p>Wegen vieler Anfragen senden wir zu dieser Erklärung keine weitere Bestätigungsmail. Ihr Widerruf ist trotzdem eingegangen. Bitte speichern oder drucken Sie diese Seite als Nachweis.</p>
+{{else}}<p>Eine Bestätigung mit diesem Inhalt senden wir an die angegebene E-Mail-Adresse. Bitte speichern oder drucken Sie zusätzlich diese Seite.</p>{{end}}
+<p>Diese Bestätigung betrifft nur den Eingang Ihrer Erklärung. Wir prüfen den Widerruf und melden uns bei Ihnen.</p>
+</div>{{end}}

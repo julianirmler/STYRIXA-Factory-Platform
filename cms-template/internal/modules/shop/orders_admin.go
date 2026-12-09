@@ -188,6 +188,7 @@ type orderDetailView struct {
 	Mails                              []orderMailView
 	Grants                             []orderGrantView
 	CanRenew                           bool
+	Withdrawals                        []withdrawalRow
 }
 
 type orderMailView struct {
@@ -379,6 +380,26 @@ func (m *module) loadOrderMails(ctx context.Context, id int64, v *orderDetailVie
 		g.Until, g.Expired = time.Unix(exp, 0).UTC().Format("02.01.2006 15:04")+" UTC", exp <= now || g.Uses >= g.Max
 		v.Grants = append(v.Grants, g)
 	}
+	wrows, err := m.d.DB.QueryContext(ctx, `SELECT id, received_at, status FROM shop_withdrawals WHERE order_id = ? ORDER BY id`, id)
+	if err != nil {
+		return err
+	}
+	for wrows.Next() {
+		var x withdrawalRow
+		if err := wrows.Scan(&x.ID, &x.At, &x.StatusKey); err != nil {
+			wrows.Close()
+			return err
+		}
+		x.Ref, x.Status = withdrawalRef(x.ID), withdrawalStatusLabel(x.StatusKey)
+		if t, err := time.ParseInLocation(historyLayout, x.At, time.UTC); err == nil {
+			x.At = adminLocal(t)
+		}
+		v.Withdrawals = append(v.Withdrawals, x)
+	}
+	wrows.Close()
+	if err := wrows.Err(); err != nil {
+		return err
+	}
 	v.CanRenew = v.PayStatusKey == PayPaid && v.StatusKey != "cancelled" && v.StatusKey != "refunded" && len(v.Grants) > 0
 	return grows.Err()
 }
@@ -501,7 +522,7 @@ func (m *module) orderResendMail(w http.ResponseWriter, r *http.Request) {
 			}
 			return err
 		}
-		return resendMail(ctx, m.d.DB, orderID, outboxID, time.Now())
+		return resendMail(ctx, m.d.DB, "order_id", orderID, outboxID, time.Now())
 	}, "mail")
 	m.kickMail(r)
 }

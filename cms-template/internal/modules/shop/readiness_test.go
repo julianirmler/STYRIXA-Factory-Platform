@@ -136,9 +136,9 @@ func TestR_SYS_1_CheckoutLocked(t *testing.T) {
 		t.Errorf("ohne Steuersatz: %d", w.Code)
 	}
 
-	// Vorläufige Seite hinter „Vertrag widerrufen“ nennt den Weg per E-Mail.
+	// „Vertrag widerrufen“ bleibt erreichbar, auch wenn die Kasse gesperrt ist.
 	w = do("GET", core.PathWithdraw)
-	if b := w.Body.String(); w.Code != 200 || !strings.Contains(b, "mailto:office@huber.example") || !strings.Contains(b, "<h1>"+core.TextWithdraw+"</h1>") {
+	if b := w.Body.String(); w.Code != 200 || !strings.Contains(b, ">"+TextWithdrawConfirm+"</button>") || !strings.Contains(b, "<h1>"+core.TextWithdraw+"</h1>") {
 		t.Errorf("Widerrufsseite: %d\n%s", w.Code, b)
 	}
 }

@@ -97,6 +97,14 @@ var routeRoles = map[string]string{
 	"POST /admin/shop/orders/{number}/mail/{id}":             core.RoleAdmin,
 	"POST /admin/shop/orders/{number}/downloads":             core.RoleAdmin,
 	"GET /admin/shop/orders/{number}/vertragsunterlagen.pdf": core.RoleAdmin,
+	// Shop: Widerrufe (Session 5.7)
+	"GET /admin/shop/widerrufe":                    core.RoleAdmin,
+	"GET /admin/shop/widerrufe/{id}":               core.RoleAdmin,
+	"POST /admin/shop/widerrufe/{id}/status":       core.RoleAdmin,
+	"POST /admin/shop/widerrufe/{id}/nachricht":    core.RoleAdmin,
+	"POST /admin/shop/widerrufe/{id}/bestellung":   core.RoleAdmin,
+	"POST /admin/shop/widerrufe/{id}/bestaetigung": core.RoleAdmin,
+	"POST /admin/shop/widerrufe/{id}/mail/{mail}":  core.RoleAdmin,
 	// Shop: Produkte und Kategorien (Session 5.2) – Preise, Varianten anlegen und Löschen nur Admin
 	"GET /admin/shop/products":                        core.RoleEditor,
 	"POST /admin/shop/products":                       core.RoleEditor,

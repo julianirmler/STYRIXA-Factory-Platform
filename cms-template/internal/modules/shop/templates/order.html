@@ -13,6 +13,9 @@
 {{if $d.MinAge}}<p class="notice notice-warn" role="note"><strong>Altersbeschränkt (ab {{$d.MinAge}} Jahren):</strong> Zustellung nur mit Altersprüfung.</p>{{end}}
 {{if and $d.HasService (not $d.ServiceEarly)}}<p class="notice" role="note">Der Kunde hat <strong>keinen</strong> Beginn der Dienstleistung vor Ablauf der Widerrufsfrist verlangt.</p>{{end}}
 
+{{if $d.Withdrawals}}<div class="notice notice-warn" role="note"><p><strong>Widerruf zu dieser Bestellung:</strong></p>
+<ul>{{range $d.Withdrawals}}<li><a href="/admin/shop/widerrufe/{{.ID}}">{{.Ref}}</a> – eingegangen {{.At}}, {{.Status}}</li>{{end}}</ul></div>{{end}}
+
 {{if or $d.CanMarkPaid $d.CanCancel}}
 <section class="card" aria-labelledby="act-h">
 	<h2 id="act-h">Aktionen</h2>

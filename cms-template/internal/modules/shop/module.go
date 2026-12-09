@@ -56,6 +56,7 @@ func (*module) Assets() fs.FS {
 func (*module) AdminNav() []core.NavItem {
 	return []core.NavItem{
 		{Label: "Shop · Bestellungen", Path: "/admin/shop/orders", Icon: "shopping-cart", Order: 40},
+		{Label: "Shop · Widerrufe", Path: pathWithdrawals, Icon: "alert", Order: 40},
 		{Label: "Shop · Produkte", Path: pathProducts, Icon: "package", Role: core.RoleEditor, Order: 41},
 		{Label: "Shop · Kategorien", Path: pathCategories, Icon: "folder", Role: core.RoleEditor, Order: 41},
 		{Label: "Shop · Steuern", Path: pathTaxes, Icon: "globe", Order: 42},
@@ -72,15 +73,16 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	}
 	// Admin (Auth-Middleware des Kerns umschließt /admin/*)
 	m.mountOrders(mux)
+	m.mountWithdrawals(mux) // Posteingang „Widerrufe“ (5.7)
 	m.mountCatalog(mux)
 	m.mountTaxes(mux) // Steuern, OSS, Export (5.4)
 	mux.HandleFunc("GET /admin/shop/coupons", m.adminTodo("Gutscheine"))
 	m.mountSettings(mux) // Versandarten, Stripe, Vorkasse (5.5)
 
 	// Öffentlich
-	m.mountStorefront(mux)                                    // Katalog, Kategorien, Produkte, Gewährleistung, Garantielabel (5.3)
-	m.mountCheckout(mux)                                      // Warenkorb, Kasse, Danke-Seite (5.5); Kasse gesperrt, solange die Bereitschaftsprüfung nicht grün ist
-	mux.HandleFunc("GET /vertrag-widerrufen", m.withdrawPage) // Link „Vertrag widerrufen“ (Formular ab 5.7)
+	m.mountStorefront(mux) // Katalog, Kategorien, Produkte, Gewährleistung, Garantielabel (5.3)
+	m.mountCheckout(mux)   // Warenkorb, Kasse, Danke-Seite (5.5); Kasse gesperrt, solange die Bereitschaftsprüfung nicht grün ist
+	m.mountWithdraw(mux)   // Online-Widerruf „Vertrag widerrufen“ (5.7)
 	mux.HandleFunc("POST /shop/webhook/{provider}", m.webhook)
 	m.mountDownloads(mux) // Downloads per signiertem Link (5.6)
 }

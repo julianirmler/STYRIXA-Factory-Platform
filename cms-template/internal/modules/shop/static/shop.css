@@ -33,3 +33,6 @@ label.shop-depth-1, label.shop-depth-2, label.shop-depth-3 { margin-top: 0; }
 	.shop-depth-2 { margin-left: 48px; }
 	.shop-depth-3 { margin-left: 72px; }
 }
+
+/* Widerrufe (5.7): mehrzeilige Kundentexte */
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }

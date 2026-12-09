@@ -1,0 +1,35 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Widerrufe</h1>
+		<p class="page-sub">Über „Vertrag widerrufen“ eingegangene Erklärungen. Rückzahlung spätestens 14 Tage nach Eingang.</p>
+	</div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-withdrawals">
+<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{$d.Disclaimer}}</p>
+<div class="toolbar">
+	<nav class="tabs" aria-label="Filter">
+	{{- range $d.Tabs}}
+		<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} · {{.Count}}</a>
+	{{- end}}
+	</nav>
+</div>
+{{if $d.Rows}}
+<div class="table-box">
+<table>
+	<thead><tr><th scope="col">Widerruf</th><th scope="col">Eingang</th><th scope="col">Kunde</th><th scope="col">Bestellung</th><th scope="col">Status</th></tr></thead>
+	<tbody>
+	{{- range $d.Rows}}
+		<tr>
+			<td><a class="row-title" href="/admin/shop/widerrufe/{{.ID}}">{{.Ref}}</a>{{if .Overdue}}<br><span class="badge badge-warn">Frist überschritten</span>{{end}}</td>
+			<td>{{.At}}</td>
+			<td>{{.Name}}<br><span class="muted">{{.Email}}</span></td>
+			<td>{{with .Order}}<a href="/admin/shop/orders/{{.}}">{{.}}</a>{{else}}{{.OrderRef}}<br><span class="badge">nicht zugeordnet</span>{{end}}</td>
+			<td>{{.Status}}</td>
+		</tr>
+	{{- end}}
+	</tbody>
+</table>
+</div>
+{{else}}<p class="muted">Keine Widerrufe in dieser Ansicht.</p>{{end}}
+</div>

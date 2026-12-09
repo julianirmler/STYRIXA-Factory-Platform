@@ -35,11 +35,26 @@ func (m *module) NavBadges(ctx context.Context) (map[string]string, error) {
 	if !core.IsAdmin(ctx) {
 		return nil, nil
 	}
+	out := map[string]string{}
 	n, err := m.OpenOrders(ctx)
-	if err != nil || n == 0 {
+	if err != nil {
 		return nil, err
 	}
-	return map[string]string{pathOrders: strconv.Itoa(n) + " offen"}, nil
+	if n > 0 {
+		out[pathOrders] = strconv.Itoa(n) + " offen"
+	}
+	if m.d.DB != nil {
+		if n, err = m.newWithdrawals(ctx); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			out[pathWithdrawals] = strconv.Itoa(n) + " neu"
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }
 
 // Tasks implementiert core.TaskSource: Solange die Bereitschaftsprüfung etwas
@@ -74,7 +89,10 @@ func (m *module) orderTasks(ctx context.Context, now time.Time) ([]core.Task, er
 	if m.d.DB == nil {
 		return nil, nil
 	}
-	var out []core.Task
+	out, err := m.withdrawalTasks(ctx, now)
+	if err != nil {
+		return nil, err
+	}
 	var oversold, stale int
 	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_orders WHERE oversold = 1 AND status IN ('paid', 'processing')`).Scan(&oversold); err != nil {
 		return nil, err
@@ -92,7 +110,7 @@ func (m *module) orderTasks(ctx context.Context, now time.Time) ([]core.Task, er
 			Text: plural(stale, "Bestellung wartet", "Bestellungen warten") + " auf Zahlung – Zahlungseingang prüfen oder stornieren."})
 	}
 	var failed int
-	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT order_id) FROM shop_mail_outbox WHERE status = 'failed'`).Scan(&failed); err != nil {
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT order_id) FROM shop_mail_outbox WHERE status = 'failed' AND order_id IS NOT NULL`).Scan(&failed); err != nil {
 		return nil, err
 	}
 	if failed > 0 {

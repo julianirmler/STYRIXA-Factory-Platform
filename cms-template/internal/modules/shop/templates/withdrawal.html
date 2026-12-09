@@ -1,0 +1,91 @@
+{{define "pagehead"}}<div class="page-head">
+	<div>
+		<h1>Widerruf {{.Data.Ref}}</h1>
+		<p class="page-sub">Eingang {{.Data.At}} · {{.Data.StatusLabel}}</p>
+	</div>
+	<div class="page-actions"><a class="btn btn-secondary" href="/admin/shop/widerrufe">Alle Widerrufe</a></div>
+</div>{{end}}
+{{$d := .Data}}
+<div data-styrixa-template="shop-withdrawal" class="shop-product">
+{{with $d.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "nachricht"}}Mitteilung gespeichert; die Mail an den Kunden wird gesendet.{{else if eq . "mail"}}Die Mail wird gesendet.{{else if eq . "bestellung"}}Zuordnung gespeichert.{{else}}Gespeichert.{{end}}</p>{{end}}
+{{if $d.Open}}<p class="notice{{if $d.Overdue}} notice-warn{{end}}" role="note"><strong>Rückzahlung spätestens bis {{$d.Deadline}}</strong> (14 Tage nach Eingang). Bei Waren dürfen Sie die Rückzahlung verweigern, bis die Ware zurück ist oder der Kunde die Rücksendung nachweist. Die Rückzahlung erfolgt mit dem ursprünglichen Zahlungsmittel (Stripe-Dashboard bzw. Überweisung); danach Status „erstattet“ setzen.</p>{{end}}
+{{if $d.MailSkipped}}<p class="notice notice-warn" role="note">Wegen des Rate-Limits wurde zu dieser Erklärung keine Eingangsbestätigung gesendet.</p>{{end}}
+
+<section class="card" aria-labelledby="decl-h">
+	<h2 id="decl-h">Erklärung des Kunden</h2>
+	<p>„Hiermit widerrufe(n) ich/wir den von mir/uns abgeschlossenen Vertrag.“</p>
+	<dl class="summary-list">
+		<dt>Name</dt><dd>{{$d.Name}}</dd>
+		<dt>Bestellnummer</dt><dd>{{$d.OrderRef}}</dd>
+		<dt>E-Mail</dt><dd>{{$d.Email}}</dd>
+		<dt>Artikel</dt><dd>{{with $d.Items}}<span class="pre-line">{{.}}</span>{{else}}gesamter Vertrag{{end}}</dd>
+		<dt>Grund</dt><dd>{{with $d.Reason}}<span class="pre-line">{{.}}</span>{{else}}nicht angegeben{{end}}</dd>
+	</dl>
+</section>
+
+<section class="card" aria-labelledby="order-h">
+	<h2 id="order-h">Bestellung</h2>
+	{{with $d.Order}}
+	<p><a href="/admin/shop/orders/{{.Number}}">{{.Number}}</a> vom {{.Created}} · {{.Status}} · Zahlung {{.PayStatus}} · {{.Total}}</p>
+	<p class="hint">Widerruf {{.Days}} Tage nach der Bestellung eingegangen. Die Frist von 14 Tagen beginnt bei Waren erst mit Erhalt der Ware{{if not .Shipped}} – die Bestellung ist noch nicht als versendet markiert{{end}}; bei Downloads und Dienstleistungen mit Vertragsschluss (Zustimmungen in der Bestellung prüfen).</p>
+	{{else}}
+	<p>Bestellnummer und E-Mail-Adresse passen zu keiner Bestellung. Der Kunde hat trotzdem eine neutrale Eingangsbestätigung erhalten.</p>
+	{{end}}
+	<form method="post" action="/admin/shop/widerrufe/{{$d.ID}}/bestellung">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label for="assign-nr">{{if $d.Order}}Andere Bestellung zuordnen (leer = Zuordnung lösen){{else}}Bestellung zuordnen{{end}}</label>
+		<input id="assign-nr" name="number" maxlength="40" placeholder="STX-2026-000123">
+		<button type="submit" class="btn-secondary">Zuordnen</button>
+	</form>
+</section>
+
+<section class="card" aria-labelledby="status-h">
+	<h2 id="status-h">Status</h2>
+	<form method="post" action="/admin/shop/widerrufe/{{$d.ID}}/status">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label for="w-status">Status</label>
+		<select id="w-status" name="status">
+		{{- range $d.Statuses}}<option value="{{.Key}}"{{if eq .Key $d.Status}} selected{{end}}>{{.Label}}</option>{{end}}
+		</select>
+		<label for="w-note">Anmerkung (bei „abgelehnt“ Pflicht, nur intern)</label>
+		<textarea id="w-note" name="note" rows="2" maxlength="1000">{{$d.StatusNote}}</textarea>
+		<p class="hint">Die Begründung einer Ablehnung teilen Sie dem Kunden unten als Mitteilung mit.</p>
+		<button type="submit">Status speichern</button>
+	</form>
+</section>
+
+<section class="card" aria-labelledby="msg-h">
+	<h2 id="msg-h">Mitteilung an den Kunden</h2>
+	{{if $d.Messages}}<ul>{{range $d.Messages}}<li>{{.At}}<br><span class="pre-line">{{.Body}}</span></li>{{end}}</ul>{{end}}
+	<form method="post" action="/admin/shop/widerrufe/{{$d.ID}}/nachricht">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label for="w-body">Text der Mail an {{$d.Email}}</label>
+		<textarea id="w-body" name="body" rows="5" maxlength="5000" required></textarea>
+		<p class="hint">Anrede, Bezug auf den Widerruf und Firmenangaben ergänzt das System.</p>
+		<button type="submit">Mitteilung senden</button>
+	</form>
+</section>
+
+<section class="card" aria-labelledby="mail-h">
+	<h2 id="mail-h">Mails</h2>
+	{{if $d.Mails}}<ul>{{range $d.Mails}}<li>
+		<strong>{{.Kind}}</strong> – {{.Status}}{{if eq .StatusKey "sent"}} am {{.SentAt}}{{else if eq .Attempts 1}} (1 Versuch){{else if .Attempts}} ({{.Attempts}} Versuche){{end}}
+		{{with .Error}}<br><span class="muted">Letzter Fehler: {{.}}</span>{{end}}
+		{{if .CanResend}}<form method="post" action="/admin/shop/widerrufe/{{$d.ID}}/mail/{{.ID}}">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-secondary">Erneut senden</button>
+		</form>{{end}}
+	</li>{{end}}</ul>{{else}}<p class="muted">Keine Mails.</p>{{end}}
+	{{if $d.CanSendReceipt}}<form method="post" action="/admin/shop/widerrufe/{{$d.ID}}/bestaetigung">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<button type="submit" class="btn-secondary">Eingangsbestätigung senden</button>
+	</form>{{end}}
+</section>
+
+<section class="card" aria-labelledby="ev-h">
+	<h2 id="ev-h">Verlauf</h2>
+	{{if $d.Events}}<ul>{{range $d.Events}}<li>{{.At}} · {{.Data}}</li>{{end}}</ul>{{else}}<p class="muted">keine Einträge</p>{{end}}
+</section>
+</div>
+<link rel="stylesheet" href="{{asset "shop/shop.css"}}">
