@@ -155,7 +155,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - [x] 5.6 Bestätigung mit PDF, Downloads per signiertem Link
 - [x] 5.7 Widerrufsbutton mit sofortiger Bestätigung, Admin-Posteingang
 - [x] 5.8 Rechnungen und Gutschriften nach UStG
-- [ ] 5.9 Kundendaten, Auskunft, Anonymisierung, Barrierefreiheit
+- [x] 5.9 Kundendaten, Auskunft, Anonymisierung, Barrierefreiheit
 - [ ] 5.10 alle `R-…` grün oder als Betreiberpflicht markiert; `make check` und CI grün
 
 ## Abschluss jeder Session
@@ -176,4 +176,4 @@ Vorhanden – benutzen, nicht neu bauen:
 - ~~5.5: Vorkasse – wie lange wird eine unbezahlte Bestellung reserviert?~~ **Entschieden 08.12.2026:** **nie automatisch stornieren**; nach 14 Tagen meldet „Zu erledigen“ die offene Bestellung, der Admin storniert per Klick. Keine Reservierung – das Lager sinkt erst bei Zahlung. Außerdem entschieden: USt auf Versandkosten nach Entgelten (Aufteilung nach Warenwert), kein Gutscheinfeld in 5.5.
 - ~~5.6: Download-Links – Gültigkeit und Anzahl~~ **Entschieden 08.12.2026:** **30 Tage, 10 Abrufe**; Bestätigung bei Vorkasse sofort, bei Stripe nach Zahlungseingang; Gewährleistungshinweis im PDF als offizielles JPG der Kommission.
 - ~~5.8: Zahlung auf stornierte Bestellung (offen aus 1.1)~~ **Entschieden 09.12.2026:** **Admin-Aufgabe + Button „Zahlung erstatten“**, keine automatische Erstattung. Außerdem entschieden: Rechnung bei Waren mit „Als versendet markieren“, bei Downloads/Dienstleistungen bei Zahlung; Rechnung und Korrektur per Mail mit PDF-Anhang.
-- ~~5.9: Kundenkonto~~ **Entschieden 03.12.2026:** **Kundenkonto in v1** (mit `mod_users`, Rolle `customer`, Login unter `/konto`: Bestellungen, Rechnungen, Downloads, Daten ändern, Konto löschen). Gastbestellung bleibt Standard; das Konto ist ein Angebot, keine Pflicht.
+- ~~5.9: Kundenkonto~~ **Entschieden 03.12.2026:** **Kundenkonto in v1** (mit `mod_users`, Rolle `customer`, Login unter `/konto`: Bestellungen, Rechnungen, Downloads, Daten ändern, Konto löschen). Gastbestellung bleibt Standard; das Konto ist ein Angebot, keine Pflicht. **Ergänzt 09.12.2026:** Selbstregistrierung nur mit E-Mail (Link bestätigt die Adresse), Konto zeigt alle Bestellungen zur E-Mail inkl. früherer Gastbestellungen; „Konto löschen“ löscht nur den Zugang. Anonymisierung lässt Belege unverändert (nach 7 Jahren ab Ende des Ausstellungsjahres bereinigt ein Lazy-Job den Empfänger) und ist gesperrt, solange Vorgänge offen sind.
