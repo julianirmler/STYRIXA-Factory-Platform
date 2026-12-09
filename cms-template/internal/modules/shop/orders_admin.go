@@ -164,9 +164,9 @@ func adminTime(s string) string {
 // ---------- Detail ----------
 
 type orderItemView struct {
-	SKU, Title, Variant, Type, Price, Total, Rate, Supply string
-	Qty                                                   int64
-	DeliveryDays                                          int
+	SKU, Title, Variant, Type, TypeKey, Price, Total, Rate, Supply string
+	Qty                                                            int64
+	DeliveryDays                                                   int
 }
 
 type orderDetailView struct {
@@ -189,6 +189,7 @@ type orderDetailView struct {
 	Grants                             []orderGrantView
 	CanRenew                           bool
 	Withdrawals                        []withdrawalRow
+	Money                              orderMoneyView
 }
 
 type orderMailView struct {
@@ -255,7 +256,7 @@ func (m *module) loadOrder(ctx context.Context, e reqEnv, number string) (orderD
 		}
 		it.Price, it.Total, it.Rate = e.money(Cents(price)), e.money(Cents(lt)), rateText(bp)+" %"
 		v.HasService = v.HasService || it.Type == TypeService
-		it.Type = typeLabel(it.Type)
+		it.TypeKey, it.Type = it.Type, typeLabel(it.Type)
 		v.Items = append(v.Items, it)
 	}
 	rows.Close()
@@ -338,6 +339,9 @@ func (m *module) loadOrder(ctx context.Context, e reqEnv, number string) (orderD
 		return v, id, err
 	}
 	if err := m.loadOrderMails(ctx, id, &v); err != nil {
+		return v, id, err
+	}
+	if err := m.loadOrderMoney(ctx, e, id, &v); err != nil {
 		return v, id, err
 	}
 	return v, id, nil
@@ -507,7 +511,14 @@ func (m *module) orderAction(w http.ResponseWriter, r *http.Request, do func(ctx
 }
 
 func (m *module) orderMarkPaid(w http.ResponseWriter, r *http.Request) {
-	m.orderAction(w, r, func(ctx context.Context, n string) error { return markPaid(ctx, m.d.DB, n) }, "bezahlt")
+	m.orderAction(w, r, func(ctx context.Context, n string) error {
+		if err := markPaid(ctx, m.d.DB, n); err != nil {
+			return err
+		}
+		// Ohne Ware ist mit der Zahlung geliefert: Rechnung sofort (5.8).
+		_, err := m.issueDue(ctx, time.Now())
+		return err
+	}, "bezahlt")
 	m.kickMail(r)
 }
 

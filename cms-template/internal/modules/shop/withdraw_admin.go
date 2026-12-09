@@ -15,7 +15,8 @@ import (
 
 // Shop · Widerrufe (Session 5.7, R-WID-7): Posteingang mit Status, Zuordnung
 // zur Bestellung, Mitteilung an den Kunden und Verlauf. Nur Admins. Die
-// Erstattung per Klick folgt mit den Gutschriften (5.8).
+// Erstattet wird in der Bestellung (5.8, invoice_admin.go); eine vollständige
+// Erstattung setzt zugeordnete offene Widerrufe auf „erstattet“.
 
 const pathWithdrawals = "/admin/shop/widerrufe"
 

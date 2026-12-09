@@ -74,6 +74,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	// Admin (Auth-Middleware des Kerns umschließt /admin/*)
 	m.mountOrders(mux)
 	m.mountWithdrawals(mux) // Posteingang „Widerrufe“ (5.7)
+	m.mountInvoices(mux)    // Versand, Belege, Erstattungen (5.8)
 	m.mountCatalog(mux)
 	m.mountTaxes(mux) // Steuern, OSS, Export (5.4)
 	mux.HandleFunc("GET /admin/shop/coupons", m.adminTodo("Gutscheine"))
@@ -120,6 +121,7 @@ func (m *module) webhook(w http.ResponseWriter, r *http.Request) {
 	case out == OutcomeFlagged:
 		log.Printf("shop: webhook %s %s für %s zur Prüfung markiert", p.ID(), u.EventType, u.OrderNumber)
 	case out == OutcomeApplied:
+		// Bestätigung bzw. Rechnung (Downloads/Dienstleistungen) nach der Antwort.
 		m.kickMail(r) // Bestätigung nach Zahlungseingang – nach der Antwort
 	}
 	w.WriteHeader(http.StatusOK)

@@ -176,6 +176,26 @@ func (s SQLPaymentStore) ApplyPayment(ctx context.Context, u PaymentUpdate) (out
 			}
 		}
 	}
+	// Zahlung auf stornierte Bestellung (5.8): Zahlung festhalten, damit der
+	// Admin sie per Klick erstatten kann (Aufgabe „Zahlung erstatten“). Die
+	// Bestellung bleibt storniert – keine Rechnung, kein Lager.
+	if d.Outcome == OutcomeFlagged && o.Status == "cancelled" && d.PaymentStatus == PayPaid {
+		if u.PaymentIntent != "" && o.PaymentIntent == "" {
+			o.PaymentIntent = u.PaymentIntent
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE shop_orders SET payment_status = 'paid', payment_intent = ?,
+			paid_at = COALESCE(paid_at, datetime('now')), updated_at = datetime('now') WHERE id = ?`, nullIfEmpty(o.PaymentIntent), o.ID); err != nil {
+			return "", err
+		}
+	}
+	// Erstattet laut Anbieter (insgesamt): Liegt das über den im Shop
+	// erfassten Erstattungen, meldet „Zu erledigen“ „Erstattung erfassen“.
+	if (u.Status == PayRefunded || u.Status == PayPartiallyRefunded) && u.Amount > 0 {
+		if _, err = tx.ExecContext(ctx, `UPDATE shop_orders SET provider_refunded_cents = MAX(provider_refunded_cents, ?) WHERE id = ?`,
+			u.Amount, o.ID); err != nil {
+			return "", err
+		}
+	}
 	if err = s.logEvent(ctx, tx, o.Number, u, d); err != nil {
 		return "", err
 	}

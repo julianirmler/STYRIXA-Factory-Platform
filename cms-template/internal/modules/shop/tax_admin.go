@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -162,48 +163,131 @@ func quarterBounds(year, q int) (string, string) {
 }
 
 // crossBorderNet: Nettoumsatz eines Jahres mit Leistungsort in einem anderen
-// EU-Land (Fernverkäufe + elektronische Leistungen, Art. 59c MwStSystRL).
-// Maßgeblich ist der Zahlungseingang; Erstattungen mindern ab 5.8 über Gutschriften.
+// EU-Land (Schwelle 10.000 €), abzüglich der im Jahr abgeschlossenen
+// Erstattungen (5.8).
 func crossBorderNet(ctx context.Context, db *sql.DB, shopCountry string, year int) (Cents, error) {
-	var n int64
-	err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(t.gross_cents - t.tax_cents), 0)
+	from, to := periodStart(year, 1), periodStart(year+1, 1)
+	var sales, refunds int64
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(t.gross_cents - t.tax_cents), 0)
 		FROM shop_order_taxes t JOIN shop_orders o ON o.id = t.order_id
-		WHERE o.paid_at >= ? AND o.paid_at < ? AND t.supply_country <> ?`,
-		periodStart(year, 1), periodStart(year+1, 1), shopCountry).Scan(&n)
-	return Cents(n), err
+		WHERE o.paid_at >= ? AND o.paid_at < ? AND t.supply_country <> ?`, from, to, shopCountry).Scan(&sales); err != nil {
+		return 0, err
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(t.gross_cents - t.tax_cents), 0)
+		FROM shop_refund_taxes t JOIN shop_refunds r ON r.id = t.refund_id
+		WHERE r.status = 'done' AND r.done_at >= ? AND r.done_at < ? AND t.supply_country <> ?`, from, to, shopCountry).Scan(&refunds); err != nil {
+		return 0, err
+	}
+	return Cents(sales - refunds), nil
 }
 
 // ---------- OSS-Export (R-STE-2) ----------
 
-// ossRow ist eine Zeile der OSS-Meldung: Mitgliedstaat × Satz.
+// ossRow ist eine Zeile der OSS-Meldung: Mitgliedstaat × Satz. Period ist nur
+// bei Berichtigungen gesetzt („2026-Q2“: Zeitraum der ursprünglichen Meldung).
 type ossRow struct {
 	Country string
+	Period  string
 	RateBP  int64
 	Net     Cents
 	Tax     Cents
 }
 
+// ossReport: Umsätze des Quartals (abzüglich Erstattungen zu Zahlungen
+// desselben Quartals) und Berichtigungen früherer Zeiträume – Erstattungen
+// im Quartal zu Zahlungen aus früheren Quartalen, negativ.
+type ossReport struct {
+	Rows        []ossRow
+	Corrections []ossRow
+}
+
 // ossRows summiert die bezahlten Bestellungen eines Quartals, die in einem
-// anderen EU-Land besteuert werden.
-func ossRows(ctx context.Context, db *sql.DB, shopCountry string, year, q int) ([]ossRow, error) {
+// anderen EU-Land besteuert werden, und zieht Erstattungen ab (5.8).
+func ossRows(ctx context.Context, db *sql.DB, shopCountry string, year, q int) (ossReport, error) {
 	from, to := quarterBounds(year, q)
+	type key struct {
+		country, period string
+		rate            int64
+	}
+	cur := map[key]*ossRow{}
+	corr := map[key]*ossRow{}
+	add := func(m map[key]*ossRow, k key, net, tax int64) {
+		r := m[k]
+		if r == nil {
+			r = &ossRow{Country: k.country, Period: k.period, RateBP: k.rate}
+			m[k] = r
+		}
+		r.Net += Cents(net)
+		r.Tax += Cents(tax)
+	}
 	rows, err := db.QueryContext(ctx, `SELECT t.tax_country, t.rate_bp, SUM(t.gross_cents - t.tax_cents), SUM(t.tax_cents)
 		FROM shop_order_taxes t JOIN shop_orders o ON o.id = t.order_id
 		WHERE o.paid_at >= ? AND o.paid_at < ? AND t.tax_country <> ?
-		GROUP BY t.tax_country, t.rate_bp ORDER BY t.tax_country, t.rate_bp DESC`, from, to, shopCountry)
+		GROUP BY t.tax_country, t.rate_bp`, from, to, shopCountry)
 	if err != nil {
-		return nil, err
+		return ossReport{}, err
 	}
-	defer rows.Close()
-	var out []ossRow
 	for rows.Next() {
-		var r ossRow
-		if err := rows.Scan(&r.Country, &r.RateBP, &r.Net, &r.Tax); err != nil {
-			return nil, err
+		var k key
+		var net, tax int64
+		if err := rows.Scan(&k.country, &k.rate, &net, &tax); err != nil {
+			rows.Close()
+			return ossReport{}, err
 		}
-		out = append(out, r)
+		add(cur, k, net, tax)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return ossReport{}, err
+	}
+	rrows, err := db.QueryContext(ctx, `SELECT t.tax_country, t.rate_bp, o.paid_at, t.gross_cents - t.tax_cents, t.tax_cents
+		FROM shop_refund_taxes t JOIN shop_refunds r ON r.id = t.refund_id JOIN shop_orders o ON o.id = r.order_id
+		WHERE r.status = 'done' AND r.done_at >= ? AND r.done_at < ? AND t.tax_country <> ? AND o.paid_at IS NOT NULL`, from, to, shopCountry)
+	if err != nil {
+		return ossReport{}, err
+	}
+	for rrows.Next() {
+		var k key
+		var paid string
+		var net, tax int64
+		if err := rrows.Scan(&k.country, &k.rate, &paid, &net, &tax); err != nil {
+			rrows.Close()
+			return ossReport{}, err
+		}
+		if paid >= from {
+			add(cur, k, -net, -tax)
+			continue
+		}
+		if t, err := time.ParseInLocation(historyLayout, paid, time.UTC); err == nil {
+			l, _ := viennaTime(t) // Quartale nach österreichischer Zeit wie quarterBounds
+			k.period = fmt.Sprintf("%d-Q%d", l.Year(), (int(l.Month())+2)/3)
+		}
+		add(corr, k, -net, -tax)
+	}
+	rrows.Close()
+	if err := rrows.Err(); err != nil {
+		return ossReport{}, err
+	}
+	sorted := func(m map[key]*ossRow) []ossRow {
+		var out []ossRow
+		for _, r := range m {
+			if r.Net != 0 || r.Tax != 0 {
+				out = append(out, *r)
+			}
+		}
+		sort.Slice(out, func(i, j int) bool {
+			a, b := out[i], out[j]
+			if a.Country != b.Country {
+				return a.Country < b.Country
+			}
+			if a.Period != b.Period {
+				return a.Period < b.Period
+			}
+			return a.RateBP > b.RateBP
+		})
+		return out
+	}
+	return ossReport{Rows: sorted(cur), Corrections: sorted(corr)}, nil
 }
 
 // vatCode: Länderkennzeichen der MwSt-Systeme – Griechenland ist dort „EL“.
@@ -215,16 +299,30 @@ func vatCode(iso string) string {
 }
 
 // csvDecimal formatiert Cent bzw. Basispunkte als Dezimalzahl mit Komma (de-AT),
-// ohne Tausenderpunkt und Währung: 123456 → „1234,56“.
-func csvDecimal(n int64) string { return Cents(n).Input() }
+// ohne Tausenderpunkt und Währung: 123456 → „1234,56“, -500 → „-5,00“.
+func csvDecimal(n int64) string {
+	if n < 0 {
+		return "-" + Cents(-n).Input()
+	}
+	return Cents(n).Input()
+}
 
 // ossCSV erzeugt die Datei (Semikolon wegen Dezimalkomma, CRLF für Tabellen-
-// programme). Inhalt: nur Ländercodes und Zahlen – keine Formel-Injektion möglich.
-func ossCSV(rows []ossRow) string {
+// programme). Inhalt: nur Ländercodes, Zeiträume und Zahlen – keine
+// Formel-Injektion möglich. Berichtigungen früherer Zeiträume folgen in einem
+// eigenen Abschnitt.
+func ossCSV(rep ossReport) string {
 	var b strings.Builder
 	b.WriteString("Mitgliedstaat;Steuersatz;Netto;USt\r\n")
-	for _, r := range rows {
+	for _, r := range rep.Rows {
 		fmt.Fprintf(&b, "%s;%s;%s;%s\r\n", vatCode(r.Country), csvDecimal(r.RateBP), csvDecimal(int64(r.Net)), csvDecimal(int64(r.Tax)))
+	}
+	if len(rep.Corrections) > 0 {
+		b.WriteString("\r\nBerichtigungen früherer Zeiträume\r\n")
+		b.WriteString("Mitgliedstaat;Zeitraum;Steuersatz;Netto;USt\r\n")
+		for _, r := range rep.Corrections {
+			fmt.Fprintf(&b, "%s;%s;%s;%s;%s\r\n", vatCode(r.Country), r.Period, csvDecimal(r.RateBP), csvDecimal(int64(r.Net)), csvDecimal(int64(r.Tax)))
+		}
 	}
 	return b.String()
 }
@@ -241,7 +339,7 @@ func (m *module) ossExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rule, err := m.taxRule(r.Context())
-	var rows []ossRow
+	var rows ossReport
 	if err == nil {
 		rows, err = ossRows(r.Context(), m.d.DB, rule.ShopCountry, year, q)
 	}

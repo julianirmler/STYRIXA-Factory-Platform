@@ -38,6 +38,10 @@ func init() {
 		if d.DB != nil {
 			m.store, m.cat = SQLPaymentStore{DB: d.DB}, &catalogStore{db: d.DB}
 		}
+		// Fällige Rechnungen nachholen (5.8), dann senden.
+		if _, err := m.issueDue(ctx, time.Now()); err != nil {
+			return err
+		}
 		_, err := m.flushOutbox(ctx, outboxJob, time.Now())
 		return err
 	})
@@ -57,6 +61,10 @@ func (m *module) kickMail(r *http.Request) {
 		return
 	}
 	core.Defer(r, func(ctx context.Context) {
+		// Fällige Rechnungen (Zahlung ohne Waren, Versand) zuerst ausstellen.
+		if _, err := m.issueDue(ctx, time.Now()); err != nil {
+			slog.Error("shop: Rechnungen ausstellen", "err", err)
+		}
 		if _, err := m.flushOutbox(ctx, outboxNow, time.Now()); err != nil {
 			slog.Error("shop: Bestellmails", "err", err)
 		}
@@ -121,18 +129,21 @@ func (m *module) sendOutbox(ctx context.Context, id int64, now time.Time) (bool,
 	if n, _ := res.RowsAffected(); n == 0 {
 		return false, nil // anderer Prozess war schneller
 	}
-	var orderID, wID, msgID sql.NullInt64
+	var orderID, wID, msgID, invID, refundID sql.NullInt64
 	var kind string
 	var attempts int
-	if err := m.d.DB.QueryRowContext(ctx, `SELECT order_id, withdrawal_id, message_id, kind, attempts FROM shop_mail_outbox WHERE id = ?`, id).
-		Scan(&orderID, &wID, &msgID, &kind, &attempts); err != nil {
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT order_id, withdrawal_id, message_id, invoice_id, refund_id, kind, attempts
+		FROM shop_mail_outbox WHERE id = ?`, id).Scan(&orderID, &wID, &msgID, &invID, &refundID, &kind, &attempts); err != nil {
 		return false, err
 	}
 	var msg core.Message
 	var ref string
-	if wID.Valid {
+	switch {
+	case wID.Valid:
 		msg, ref, err = m.withdrawalMail(ctx, wID.Int64, msgID.Int64, kind)
-	} else {
+	case kind == mailInvoice || kind == mailCreditNote || kind == mailRefund:
+		msg, ref, err = m.docMail(ctx, orderID.Int64, invID.Int64, refundID.Int64, kind)
+	default:
 		msg, ref, err = m.orderMail(ctx, orderID.Int64, kind)
 	}
 	if err == nil {
@@ -170,7 +181,8 @@ func (m *module) sendOutbox(ctx context.Context, id int64, now time.Time) (bool,
 }
 
 var mailKindLabels = map[string]string{mailConfirmation: "Bestellbestätigung", mailDownloads: "Download-Links",
-	mailWithdrawalReceipt: "Eingangsbestätigung", mailWithdrawalOperator: "Benachrichtigung an den Betreiber", mailWithdrawalMessage: "Mitteilung an den Kunden"}
+	mailWithdrawalReceipt: "Eingangsbestätigung", mailWithdrawalOperator: "Benachrichtigung an den Betreiber", mailWithdrawalMessage: "Mitteilung an den Kunden",
+	mailInvoice: "Rechnung", mailCreditNote: "Rechnungskorrektur", mailRefund: "Erstattung"}
 
 var reAddress = regexp.MustCompile(`[^\s<>"',;:]+@[^\s<>"',;:]+`)
 

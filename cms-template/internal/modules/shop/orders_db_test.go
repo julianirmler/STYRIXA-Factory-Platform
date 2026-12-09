@@ -116,7 +116,8 @@ func TestSQLPaymentStore(t *testing.T) {
 			orderStatus: "cancelled",
 			updates:     []PaymentUpdate{paid("evt_1", "STX-1", 4990)},
 			wantOut:     []Outcome{OutcomeFlagged},
-			want:        orderRow{status: "cancelled", paymentStatus: PayOpen, events: 1},
+			// Zahlung festgehalten (5.8: Aufgabe „Zahlung erstatten“), Bestellung bleibt storniert.
+			want: orderRow{status: "cancelled", paymentStatus: PayPaid, intent: "pi_1", events: 1},
 		},
 		{
 			name:        "unbekannte Bestellung",

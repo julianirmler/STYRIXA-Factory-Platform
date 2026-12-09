@@ -93,6 +93,11 @@ func (m *module) orderTasks(ctx context.Context, now time.Time) ([]core.Task, er
 	if err != nil {
 		return nil, err
 	}
+	rt, err := m.refundTasks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, rt...)
 	var oversold, stale int
 	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_orders WHERE oversold = 1 AND status IN ('paid', 'processing')`).Scan(&oversold); err != nil {
 		return nil, err

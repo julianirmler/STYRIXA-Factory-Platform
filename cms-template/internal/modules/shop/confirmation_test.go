@@ -403,7 +403,8 @@ func TestDownloadLinks(t *testing.T) {
 	if w := e.adminDo("POST", "/admin/shop/orders/"+num+"/paid", core.RoleAdmin, nil, ""); w.Code != http.StatusSeeOther {
 		t.Fatalf("bezahlt: %d", w.Code)
 	}
-	if len(e.mail.sent) != 2 || e.mail.sent[1].Subject != mailSubjectDownloads+num {
+	// Download-Mail und – ohne Ware mit der Zahlung geliefert – die Rechnung (5.8).
+	if len(e.mail.sent) != 3 || e.mail.sent[1].Subject != mailSubjectDownloads+num || e.mail.sent[2].Subject != mailSubjectInvoice+num {
 		t.Fatalf("Download-Mail fehlt: %d", len(e.mail.sent))
 	}
 	m := reDownloadLink.FindStringSubmatch(e.mail.sent[1].Text)

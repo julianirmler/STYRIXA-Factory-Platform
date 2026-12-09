@@ -9,7 +9,7 @@
 <div data-styrixa-template="shop-withdrawal" class="shop-product">
 {{with $d.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 {{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "nachricht"}}Mitteilung gespeichert; die Mail an den Kunden wird gesendet.{{else if eq . "mail"}}Die Mail wird gesendet.{{else if eq . "bestellung"}}Zuordnung gespeichert.{{else}}Gespeichert.{{end}}</p>{{end}}
-{{if $d.Open}}<p class="notice{{if $d.Overdue}} notice-warn{{end}}" role="note"><strong>Rückzahlung spätestens bis {{$d.Deadline}}</strong> (14 Tage nach Eingang). Bei Waren dürfen Sie die Rückzahlung verweigern, bis die Ware zurück ist oder der Kunde die Rücksendung nachweist. Die Rückzahlung erfolgt mit dem ursprünglichen Zahlungsmittel (Stripe-Dashboard bzw. Überweisung); danach Status „erstattet“ setzen.</p>{{end}}
+{{if $d.Open}}<p class="notice{{if $d.Overdue}} notice-warn{{end}}" role="note"><strong>Rückzahlung spätestens bis {{$d.Deadline}}</strong> (14 Tage nach Eingang). Bei Waren dürfen Sie die Rückzahlung verweigern, bis die Ware zurück ist oder der Kunde die Rücksendung nachweist. Erstatten Sie in der zugeordneten Bestellung unter „Rechnung und Erstattungen“ (Stripe per Klick, Überweisung erfassen) – bei vollständiger Erstattung wird dieser Widerruf automatisch auf „erstattet“ gesetzt, eine Rechnungskorrektur geht an den Kunden.</p>{{end}}
 {{if $d.MailSkipped}}<p class="notice notice-warn" role="note">Wegen des Rate-Limits wurde zu dieser Erklärung keine Eingangsbestätigung gesendet.</p>{{end}}
 
 <section class="card" aria-labelledby="decl-h">

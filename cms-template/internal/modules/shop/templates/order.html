@@ -8,7 +8,7 @@
 {{$d := .Data}}
 <div data-styrixa-template="shop-order" class="shop-product">
 {{with $d.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
-{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "bezahlt"}}Zahlungseingang bestätigt, Lager aktualisiert.{{else if eq . "storniert"}}Bestellung storniert.{{else if eq . "mail"}}Die Mail wird erneut gesendet.{{else if eq . "downloads"}}Neue Download-Links erstellt; die Mail an den Kunden wird gesendet.{{else}}Gespeichert.{{end}}</p>{{end}}
+{{with $d.Saved}}<p class="notice notice-ok" role="status">{{if eq . "bezahlt"}}Zahlungseingang bestätigt, Lager aktualisiert.{{else if eq . "storniert"}}Bestellung storniert.{{else if eq . "mail"}}Die Mail wird erneut gesendet.{{else if eq . "downloads"}}Neue Download-Links erstellt; die Mail an den Kunden wird gesendet.{{else if eq . "versendet"}}Als versendet markiert; die Rechnung geht per Mail an den Kunden.{{else if eq . "erstattet"}}Erstattung abgeschlossen; der Kunde wird per Mail informiert.{{else}}Gespeichert.{{end}}</p>{{end}}
 {{if $d.Oversold}}<p class="notice notice-warn" role="alert"><strong>Überverkauf:</strong> Bei Zahlungseingang reichte der Lagerbestand nicht für alle Positionen. Bitte Lieferbarkeit klären und den Kunden informieren.</p>{{end}}
 {{if $d.MinAge}}<p class="notice notice-warn" role="note"><strong>Altersbeschränkt (ab {{$d.MinAge}} Jahren):</strong> Zustellung nur mit Altersprüfung.</p>{{end}}
 {{if and $d.HasService (not $d.ServiceEarly)}}<p class="notice" role="note">Der Kunde hat <strong>keinen</strong> Beginn der Dienstleistung vor Ablauf der Widerrufsfrist verlangt.</p>{{end}}
@@ -16,7 +16,17 @@
 {{if $d.Withdrawals}}<div class="notice notice-warn" role="note"><p><strong>Widerruf zu dieser Bestellung:</strong></p>
 <ul>{{range $d.Withdrawals}}<li><a href="/admin/shop/widerrufe/{{.ID}}">{{.Ref}}</a> – eingegangen {{.At}}, {{.Status}}</li>{{end}}</ul></div>{{end}}
 
-{{if or $d.CanMarkPaid $d.CanCancel}}
+{{if $d.Money.CancelledPaid}}<div class="notice notice-warn" role="alert"><p><strong>Zahlung auf stornierte Bestellung:</strong> Für diese Bestellung ist Geld eingegangen, obwohl sie storniert ist. Es wird keine Rechnung ausgestellt und kein Lager gebucht.</p>
+{{if $d.Money.CanRefund}}<form method="post" action="/admin/shop/orders/{{$d.Number}}/refund" data-confirm="{{$d.Money.RefundOpen}} vollständig erstatten?">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+	<input type="hidden" name="all" value="1">
+	<input type="hidden" name="mode" value="{{if $d.Money.RefundStripe}}stripe{{else}}record{{end}}">
+	<input type="hidden" name="reason" value="Zahlung auf stornierte Bestellung">
+	<button type="submit">{{if $d.Money.RefundStripe}}Zahlung erstatten ({{$d.Money.RefundOpen}}){{else}}Rücküberweisung von {{$d.Money.RefundOpen}} erfassen{{end}}</button>
+</form>{{end}}</div>{{end}}
+{{with $d.Money.ExternalRefund}}<p class="notice notice-warn" role="alert"><strong>Erstattung erfassen:</strong> Beim Zahlungsanbieter wurden {{.}} mehr erstattet, als im Shop erfasst ist. Bitte unten die erstatteten Positionen mit „Nur erfassen“ eintragen – sonst fehlen Rechnungskorrektur und OSS-Minderung.</p>{{end}}
+
+{{if or $d.CanMarkPaid $d.CanCancel $d.Money.CanShip}}
 <section class="card" aria-labelledby="act-h">
 	<h2 id="act-h">Aktionen</h2>
 	{{if $d.CanMarkPaid}}
@@ -24,6 +34,15 @@
 		<input type="hidden" name="csrf" value="{{$.CSRF}}">
 		<p class="hint">Erst bestätigen, wenn der Betrag von {{$d.Total}} mit Verwendungszweck {{$d.Number}} am Konto eingegangen ist. Der Lagerbestand sinkt dabei.</p>
 		<button type="submit">Zahlung eingegangen</button>
+	</form>
+	{{end}}
+	{{if $d.Money.CanShip}}
+	<form method="post" action="/admin/shop/orders/{{$d.Number}}/shipped">
+		<input type="hidden" name="csrf" value="{{$.CSRF}}">
+		<label for="ship-tracking">Sendungsnummer (optional)</label>
+		<input id="ship-tracking" name="tracking" maxlength="100" autocomplete="off">
+		<p class="hint">Der Kunde bekommt die Versandmeldung mit der Rechnung als PDF. Lieferdatum auf der Rechnung ist heute.</p>
+		<button type="submit">Als versendet markieren</button>
 	</form>
 	{{end}}
 	{{if $d.CanCancel}}
@@ -63,6 +82,48 @@
 		<dt>darin USt.</dt><dd>{{$d.Tax}}</dd>
 	</dl>
 	{{if $d.Taxes}}<h3>Umsatzsteuer je Satz</h3><ul>{{range $d.Taxes}}<li>{{.}}</li>{{end}}</ul>{{end}}
+</section>
+
+<section class="card" aria-labelledby="inv-h">
+	<h2 id="inv-h">Rechnung und Erstattungen</h2>
+	{{with $d.Money.ShippedAt}}<p>Versendet am {{.}}{{with $d.Money.Tracking}} · Sendungsnummer {{.}}{{end}}</p>{{end}}
+	{{if $d.Money.Invoices}}<ul>{{range $d.Money.Invoices}}<li><a href="/admin/shop/orders/{{$d.Number}}/beleg/{{.ID}}">{{.Kind}} {{.Number}}</a> vom {{.Date}} – {{.Total}}{{with .Ref}} <span class="muted">(zu Rechnung {{.}})</span>{{end}}</li>{{end}}</ul>
+	{{else if $d.Money.InvoicePending}}<p class="muted">Die Rechnung wird mit „Als versendet markieren“ ausgestellt.</p>
+	{{else}}<p class="muted">Keine Rechnung – sie entsteht bei Lieferung (Ware: Versand, Downloads und Dienstleistungen: Zahlung).</p>{{end}}
+	{{if $d.Money.Refunds}}<h3>Erstattungen</h3><ul>{{range $d.Money.Refunds}}<li>
+		{{.At}} · {{.Amount}} {{.Mode}} – <strong>{{.Status}}</strong>{{with .Reason}} <span class="muted">({{.}})</span>{{end}}{{with .Ref}} <span class="muted">{{.}}</span>{{end}}
+		{{with .Error}}<br><span class="muted">Fehler: {{.}}</span>{{end}}
+		{{if .CanRetry}}<form method="post" action="/admin/shop/orders/{{$d.Number}}/refund/{{.ID}}/retry">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<button type="submit" class="btn-secondary">Erneut versuchen</button>
+		</form>{{end}}
+	</li>{{end}}</ul>{{end}}
+	{{if and $d.Money.CanRefund (not $d.Money.CancelledPaid)}}
+	<details class="refund-form"{{if $d.Money.ExternalRefund}} open{{end}}>
+		<summary>Erstatten (noch offen: {{$d.Money.RefundOpen}})</summary>
+		<form method="post" action="/admin/shop/orders/{{$d.Number}}/refund" data-confirm="Erstattung ausführen? Das lässt sich nicht rückgängig machen.">
+			<input type="hidden" name="csrf" value="{{$.CSRF}}">
+			<p class="hint">Menge je Position eintragen. Ist bereits eine Rechnung ausgestellt, erhält der Kunde eine Rechnungskorrektur.</p>
+			<ul class="refund-lines">{{range $d.Money.RefundItems}}<li>
+				<label for="rq-{{.ID}}">{{.Name}} <span class="muted">je {{.Unit}}</span></label>
+				<span><input id="rq-{{.ID}}" name="qty-{{.ID}}" type="number" inputmode="numeric" min="0" max="{{.Max}}" value="0" class="input-qty"> <span class="muted">von {{.Max}}</span></span>
+			</li>{{end}}</ul>
+			{{with $d.Money.RefundShipping}}<p><label class="check"><input type="checkbox" name="shipping" value="1"> Versandkosten erstatten ({{.}})</label></p>{{end}}
+			<label for="refund-reason">Grund (erscheint auf der Rechnungskorrektur)</label>
+			<input id="refund-reason" name="reason" maxlength="200" placeholder="z. B. Widerruf">
+			{{if $d.Money.RefundStripe}}
+			<fieldset><legend>Art</legend>
+				<label class="check"><input type="radio" name="mode" value="stripe" required> Über Stripe erstatten</label>
+				<label class="check"><input type="radio" name="mode" value="record" required> Nur erfassen (bereits im Stripe-Dashboard erstattet)</label>
+			</fieldset>
+			<button type="submit">Erstatten</button>
+			{{else}}
+			<input type="hidden" name="mode" value="record">
+			<button type="submit">Erstattung überwiesen – erfassen</button>
+			{{end}}
+		</form>
+	</details>
+	{{end}}
 </section>
 
 <section class="card" aria-labelledby="cust-h">
@@ -114,4 +175,5 @@
 	{{if $d.Events}}<ul>{{range $d.Events}}<li>{{.At}} · {{.Kind}}{{with .Data}} – {{.}}{{end}}</li>{{end}}</ul>{{else}}<p class="muted">keine Einträge</p>{{end}}
 </section>
 </div>
+<link rel="stylesheet" href="{{asset "shop/shop.css"}}">
 {{define "order-addr"}}{{.Name}}{{with .Company}}<br>{{.}}{{end}}<br>{{.Street}}<br>{{.Zip}} {{.City}}<br>{{.Country}}{{end}}

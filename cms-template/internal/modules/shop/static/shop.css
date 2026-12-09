@@ -36,3 +36,11 @@ label.shop-depth-1, label.shop-depth-2, label.shop-depth-3 { margin-top: 0; }
 
 /* Widerrufe (5.7): mehrzeilige Kundentexte */
 .pre-line { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Erstattung (5.8) */
+.refund-form summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.refund-form .input-qty { width: 5.5rem; min-height: 44px; }
+.refund-lines { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .5rem; }
+.refund-lines li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--border, #e5e7eb); }
+.refund-lines label { flex: 1 1 12rem; }
+.refund-form fieldset { border: 0; padding: 0; margin: .75rem 0; }
