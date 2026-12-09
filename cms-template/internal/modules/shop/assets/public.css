@@ -76,3 +76,12 @@
 .stx-withdraw-data dt { font-weight: 700; }
 .stx-withdraw-data dd { margin: 0 0 .5rem; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 768px) { .stx-withdraw-data { grid-template-columns: max-content 1fr; column-gap: 1rem; } .stx-withdraw-data dd { margin: 0; } }
+
+/* Barrierefreiheit (5.9, R-BAR-1): sichtbarer Fokus für alle Bedienelemente,
+   Feldfehler auch ohne Farbe erkennbar (dicker Rahmen + Meldung). */
+.stx-shop :is(a, button, input, select, textarea, summary):focus-visible, .stx-garan summary:focus-visible { outline: 3px solid var(--stx-color-focus, #1a73e8); outline-offset: 2px; }
+.stx-shop [aria-invalid="true"] { border: 2px solid #b3261e; }
+.stx-shop .stx-error:focus { outline: 3px solid var(--stx-color-focus, #1a73e8); outline-offset: 2px; }
+.stx-account-docs { padding-left: 1.25rem; }
+.stx-account-docs a { display: inline-block; min-height: 44px; padding: .65rem 0; }
+.stx-account-orders td a { display: inline-block; min-height: 44px; padding: .65rem 0; }

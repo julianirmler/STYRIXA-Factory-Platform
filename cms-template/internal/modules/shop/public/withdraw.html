@@ -4,7 +4,7 @@
 
 {{define "form"}}<div class="stx-shop stx-withdraw-page">
 <p>Hier können Sie einen bei uns geschlossenen Vertrag innerhalb der Widerrufsfrist widerrufen – ohne Anmeldung. Sie erhalten sofort eine Eingangsbestätigung mit Datum und Uhrzeit.</p>
-{{with .Error}}<p class="stx-error" role="alert" id="withdraw-error">{{.}}</p>{{end}}
+{{with .Error}}<p class="stx-error" role="alert" id="withdraw-error" tabindex="-1" autofocus>{{.}}</p>{{end}}
 <form method="post" action="{{.Action}}" class="stx-form"{{if .Error}} aria-describedby="withdraw-error"{{end}}>
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <fieldset><legend>Ihre Angaben</legend>

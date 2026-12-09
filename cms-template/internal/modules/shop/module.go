@@ -86,6 +86,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	m.mountWithdraw(mux)   // Online-Widerruf „Vertrag widerrufen“ (5.7)
 	mux.HandleFunc("POST /shop/webhook/{provider}", m.webhook)
 	m.mountDownloads(mux) // Downloads per signiertem Link (5.6)
+	m.mountAccount(mux)   // Kundenkonto: Bestellungen, Belege, Downloads (5.9, nur mit Kundenkonten)
 }
 
 func (m *module) webhook(w http.ResponseWriter, r *http.Request) {

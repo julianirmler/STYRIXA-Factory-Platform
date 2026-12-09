@@ -13,12 +13,12 @@
 </section>{{end}}
 
 {{define "address"}}{{$p := .Prefix}}{{$a := .A}}
-<div class="stx-field"><label for="{{$p}}name">Vor- und Nachname</label><input id="{{$p}}name" name="{{$p}}name" value="{{$a.Name}}" maxlength="100" autocomplete="{{.Section}} name"{{if .Required}} required{{end}}></div>
-<div class="stx-field"><label for="{{$p}}company">Firma (optional)</label><input id="{{$p}}company" name="{{$p}}company" value="{{$a.Company}}" maxlength="100" autocomplete="{{.Section}} organization"></div>
-<div class="stx-field"><label for="{{$p}}street">Straße und Hausnummer</label><input id="{{$p}}street" name="{{$p}}street" value="{{$a.Street}}" maxlength="100" autocomplete="{{.Section}} street-address"{{if .Required}} required{{end}}></div>
-<div class="stx-field"><label for="{{$p}}zip">Postleitzahl</label><input id="{{$p}}zip" name="{{$p}}zip" value="{{$a.Zip}}" maxlength="10" autocomplete="{{.Section}} postal-code"{{if .Required}} required{{end}}></div>
-<div class="stx-field"><label for="{{$p}}city">Ort</label><input id="{{$p}}city" name="{{$p}}city" value="{{$a.City}}" maxlength="60" autocomplete="{{.Section}} address-level2"{{if .Required}} required{{end}}></div>
-<div class="stx-field"><label for="{{$p}}country">Land</label><select id="{{$p}}country" name="{{$p}}country" autocomplete="{{.Section}} country"{{if .Required}} required{{end}}>
+<div class="stx-field"><label for="{{$p}}name">Vor- und Nachname</label><input id="{{$p}}name" name="{{$p}}name"{{invalid .Bad (print $p "name")}} value="{{$a.Name}}" maxlength="100" autocomplete="{{.Section}} name"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}company">Firma (optional)</label><input id="{{$p}}company" name="{{$p}}company"{{invalid .Bad (print $p "company")}} value="{{$a.Company}}" maxlength="100" autocomplete="{{.Section}} organization"></div>
+<div class="stx-field"><label for="{{$p}}street">Straße und Hausnummer</label><input id="{{$p}}street" name="{{$p}}street"{{invalid .Bad (print $p "street")}} value="{{$a.Street}}" maxlength="100" autocomplete="{{.Section}} street-address"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}zip">Postleitzahl</label><input id="{{$p}}zip" name="{{$p}}zip"{{invalid .Bad (print $p "zip")}} value="{{$a.Zip}}" maxlength="10" autocomplete="{{.Section}} postal-code"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}city">Ort</label><input id="{{$p}}city" name="{{$p}}city"{{invalid .Bad (print $p "city")}} value="{{$a.City}}" maxlength="60" autocomplete="{{.Section}} address-level2"{{if .Required}} required{{end}}></div>
+<div class="stx-field"><label for="{{$p}}country">Land</label><select id="{{$p}}country" name="{{$p}}country"{{invalid .Bad (print $p "country")}} autocomplete="{{.Section}} country"{{if .Required}} required{{end}}>
 <option value="">Bitte wählen</option>
 {{range .Countries}}<option value="{{.Code}}"{{if eq .Code $a.Country}} selected{{end}}>{{.Name}}</option>{{end}}
 </select></div>{{end}}
@@ -26,25 +26,25 @@
 {{define "step1"}}<div class="stx-shop stx-checkout">
 <ol class="stx-steps" aria-label="Schritte"><li aria-current="step">Ihre Angaben</li><li>Prüfen und bestellen</li></ol>
 {{.Info}}
-{{with .Error}}<p class="stx-error" role="alert" id="checkout-error">{{.}}</p>{{end}}
+{{with .Error}}<p class="stx-error" role="alert" id="checkout-error" tabindex="-1" autofocus>{{.}}</p>{{end}}
 <form method="post" action="/shop/kasse" class="stx-form"{{if .Error}} aria-describedby="checkout-error"{{end}}>
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <fieldset><legend>Kontakt</legend>
-<div class="stx-field"><label for="email">E-Mail-Adresse</label><input id="email" name="email" type="email" value="{{.In.Email}}" maxlength="254" autocomplete="email" required aria-describedby="email-hint">
+<div class="stx-field"><label for="email">E-Mail-Adresse</label><input id="email" name="email" type="email" value="{{.In.Email}}" maxlength="254" autocomplete="email" required aria-describedby="email-hint{{if eq .Bad "email"}} checkout-error{{end}}"{{if eq .Bad "email"}} aria-invalid="true"{{end}}>
 <p class="stx-hint" id="email-hint">Für die Bestellbestätigung und Fragen zu Ihrer Bestellung.</p></div>
 </fieldset>
 <fieldset><legend>Rechnungsadresse</legend>
-{{template "address" (addr "b_" "billing" .In.Billing .EU true)}}
+{{template "address" (addr "b_" "billing" .In.Billing .EU true .Bad)}}
 </fieldset>
 {{if .HasPhysical}}<fieldset><legend>Lieferadresse</legend>
 <label class="stx-check"><input type="checkbox" name="own_shipping" value="1"{{if .In.OwnShipping}} checked{{end}}> An eine andere Adresse liefern</label>
 <p class="stx-hint">Nur ausfüllen, wenn die Lieferadresse von der Rechnungsadresse abweicht.</p>
-{{template "address" (addr "s_" "shipping" .In.Shipping .DeliverTo false)}}
+{{template "address" (addr "s_" "shipping" .In.Shipping .DeliverTo false .Bad)}}
 </fieldset>
-<fieldset><legend>Versandart</legend>
+<fieldset{{if eq .Bad "ship_method"}} aria-describedby="checkout-error"{{end}}><legend>Versandart</legend>
 {{range .Methods}}<label class="stx-check"><input type="radio" name="ship_method" value="{{.ID}}"{{if .Selected}} checked{{end}} required> {{.Label}}</label>
 {{end}}</fieldset>{{end}}
-<fieldset><legend>Zahlungsart</legend>
+<fieldset{{if eq .Bad "payment"}} aria-describedby="checkout-error"{{end}}><legend>Zahlungsart</legend>
 {{range .Payments}}<label class="stx-check"><input type="radio" name="payment" value="{{.ID}}"{{if eq .ID $.In.Payment}} checked{{end}} required> {{.Label}}</label>
 {{end}}</fieldset>
 <p><button type="submit" class="stx-button">Weiter zur Übersicht</button></p>
@@ -56,8 +56,8 @@
 
 {{define "review"}}<div class="stx-shop stx-checkout">
 <ol class="stx-steps" aria-label="Schritte"><li>Ihre Angaben</li><li aria-current="step">Prüfen und bestellen</li></ol>
-{{with .Error}}<p class="stx-error" role="alert" id="checkout-error">{{.}}</p>{{end}}
-<form method="post" action="/shop/kasse/bestellen" class="stx-form">
+{{with .Error}}<p class="stx-error" role="alert" id="checkout-error" tabindex="-1" autofocus>{{.}}</p>{{end}}
+<form method="post" action="/shop/kasse/bestellen" class="stx-form"{{if .Error}} aria-describedby="checkout-error"{{end}}>
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="total" value="{{.Total}}">
 {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
@@ -75,7 +75,7 @@
 <h2 id="legal-h">Widerrufsrecht und Datenschutz</h2>
 <p>{{with .WithdrawalURL}}<a href="{{.}}">Widerrufsbelehrung</a>{{end}}{{with .FormURL}} · <a href="{{.}}">Muster-Widerrufsformular</a>{{end}}{{with .PrivacyURL}} · <a href="{{.}}">Datenschutzerklärung</a>{{end}}{{with .GuaranteeURL}} · <a href="{{.}}">Ihre gesetzlichen Gewährleistungsrechte</a>{{end}}</p>
 <fieldset class="stx-consents"><legend>Ihre Erklärungen</legend>
-{{range .Consents}}<label class="stx-check"><input type="checkbox" name="consent_{{.Kind}}" value="1"{{if .Checked}} checked{{end}}{{if .Required}} required{{end}}> {{.Before}}{{if .Link}}{{if .URL}}<a href="{{.URL}}">{{.Link}}</a>{{else}}{{.Link}}{{end}}{{end}}{{.After}}</label>
+{{range .Consents}}<label class="stx-check"><input type="checkbox" name="consent_{{.Kind}}" value="1"{{if .Checked}} checked{{end}}{{if .Required}} required{{end}}{{if and $.Error .Required (not .Checked)}} aria-invalid="true" aria-describedby="checkout-error"{{end}}> {{.Before}}{{if .Link}}{{if .URL}}<a href="{{.URL}}">{{.Link}}</a>{{else}}{{.Link}}{{end}}{{end}}{{.After}}</label>
 {{end}}{{with .ServiceLater}}<p class="stx-hint">{{.}}</p>{{end}}
 </fieldset>
 </section>

@@ -185,3 +185,16 @@ Speicherdauer: Die Cookies von Google Analytics („_ga“, „_ga_…“) bleib
 
 Widerruf: Sie können Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen: unten auf jeder Seite „Cookie-Einstellungen“ öffnen und „Ablehnen“ wählen. Die Cookies von Google Analytics werden dabei gelöscht.`
 }
+
+// PrivacySnippets implementiert core.PrivacySnippets (Session 5.9): der
+// Baustein zu Google Analytics, sobald eine Mess-ID eingetragen ist.
+func (m *module) PrivacySnippets(ctx context.Context, region string) []core.PrivacySnippet {
+	if m.d.Settings == nil {
+		return nil
+	}
+	id, err := m.d.Settings.Get(ctx, keyGAID)
+	if err != nil || !validGAID(id) {
+		return nil
+	}
+	return []core.PrivacySnippet{{Title: "Google Analytics", Text: privacyText(region)}}
+}

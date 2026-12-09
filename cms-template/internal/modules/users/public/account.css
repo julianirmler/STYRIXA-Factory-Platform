@@ -1,0 +1,19 @@
+/* STYRIXA – Kundenkonto, öffentliche Grundgestaltung (Session 5.9).
+   Mobile First; Farben aus den Theme-Tokens (--stx-…) mit Rückfallwerten. */
+.stx-account { --acc-line: var(--stx-color-border, #d9d9d9); --acc-muted: var(--stx-color-muted, #555); max-width: 40rem; }
+.stx-account .stx-form fieldset { min-width: 0; margin: 0 0 1rem; padding: .75rem; border: 1px solid var(--acc-line); border-radius: var(--stx-radius, 6px); }
+.stx-account .stx-form legend { padding: 0 .25rem; font-weight: 700; }
+.stx-account .stx-field { display: flex; flex-direction: column; gap: .25rem; margin: .5rem 0; }
+.stx-account .stx-field label { font-weight: 600; }
+.stx-account .stx-field input { width: 100%; max-width: 100%; min-height: 44px; padding: .5rem; border: 1px solid var(--acc-line); border-radius: var(--stx-radius, 6px); font: inherit; }
+.stx-account .stx-field input[aria-invalid="true"] { border: 2px solid #b3261e; }
+.stx-account .stx-button, .stx-account .stx-button-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .6rem 1.2rem; border: 2px solid currentColor; border-radius: var(--stx-radius, 6px); font: inherit; font-weight: 700; cursor: pointer; }
+.stx-account .stx-button { background: var(--stx-color-primary, #0b5f6b); border-color: var(--stx-color-primary, #0b5f6b); color: var(--stx-color-on-primary, #fff); }
+.stx-account .stx-button-secondary { background: transparent; color: inherit; }
+.stx-account :is(a, button, input):focus-visible { outline: 3px solid var(--stx-color-focus, #1a73e8); outline-offset: 2px; }
+.stx-account .stx-hint { color: var(--acc-muted); font-size: .875rem; }
+.stx-account .stx-error { padding: .75rem; border: 2px solid #b3261e; border-radius: var(--stx-radius, 6px); color: #b3261e; font-weight: 600; }
+.stx-account .stx-notice { padding: .75rem; border: 1px solid var(--acc-line); border-radius: var(--stx-radius, 6px); }
+.stx-account-links a, .stx-account-sections a { display: inline-block; min-height: 44px; padding: .65rem 0; }
+.stx-account-sections { margin: 1rem 0; padding: 0; list-style: none; }
+.stx-account-sections li { padding: .25rem 0; border-bottom: 1px solid var(--acc-line); overflow-wrap: anywhere; }

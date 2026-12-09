@@ -1,0 +1,131 @@
+{{/* Kundenkonto (Session 5.9). Rückfall-Templates im Theme-Layout; Formulare
+     barrierefrei: jedes Feld mit Label, Fehler mit role="alert",
+     aria-invalid und aria-describedby (R-BAR-1). */}}
+
+{{define "error"}}{{with .Error}}<p class="stx-error" role="alert" id="acc-error" tabindex="-1" autofocus>{{.}}</p>{{end}}{{end}}
+{{define "notice"}}{{with .Notice}}<p class="stx-notice" role="status">{{.}}</p>{{end}}{{end}}
+
+{{define "login"}}<div class="stx-account">
+{{template "notice" .}}{{template "error" .}}
+<form method="post" action="/konto/anmelden" class="stx-form"{{if .Error}} aria-describedby="acc-error"{{end}}>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="stx-field"><label for="acc-email">E-Mail-Adresse</label><input id="acc-email" name="email" type="email" value="{{.Email}}" maxlength="254" autocomplete="username" required{{if .Error}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<div class="stx-field"><label for="acc-password">Passwort</label><input id="acc-password" name="password" type="password" maxlength="72" autocomplete="current-password" required{{if .Error}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<p><button type="submit" class="stx-button">Anmelden</button></p>
+</form>
+<p class="stx-account-links"><a href="/konto/passwort-vergessen">Passwort vergessen?</a></p>
+<h2>Noch kein Konto?</h2>
+<p>Ein Kundenkonto ist freiwillig – Sie können jederzeit auch ohne Konto bestellen. Im Konto sehen Sie Ihre Bestellungen, Rechnungen und Downloads.</p>
+<p class="stx-account-links"><a href="/konto/registrieren">Kundenkonto anlegen</a></p>
+</div>{{end}}
+
+{{define "register"}}<div class="stx-account">
+{{template "error" .}}
+<p>Geben Sie Ihre E-Mail-Adresse an. Sie erhalten einen Link, mit dem Sie Ihr Passwort festlegen – damit bestätigen Sie zugleich Ihre Adresse. Im Konto erscheinen alle Bestellungen zu dieser Adresse, auch frühere.</p>
+<form method="post" action="/konto/registrieren" class="stx-form"{{if .Error}} aria-describedby="acc-error"{{end}}>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="stx-field"><label for="acc-email">E-Mail-Adresse</label><input id="acc-email" name="email" type="email" value="{{.Email}}" maxlength="254" autocomplete="email" required aria-describedby="acc-email-hint{{if .Error}} acc-error{{end}}"{{if .Error}} aria-invalid="true"{{end}}>
+<p class="stx-hint" id="acc-email-hint">Wie wir Ihre Daten verarbeiten, steht in der {{if .PrivacyURL}}<a href="{{.PrivacyURL}}">Datenschutzerklärung</a>{{else}}Datenschutzerklärung{{end}}.</p></div>
+<p><button type="submit" class="stx-button">Link anfordern</button></p>
+</form>
+<p class="stx-account-links"><a href="/konto/anmelden">Zur Anmeldung</a></p>
+</div>{{end}}
+
+{{define "forgot"}}<div class="stx-account">
+{{template "error" .}}
+<p>Geben Sie die E-Mail-Adresse Ihres Kundenkontos an. Sie erhalten einen Link, mit dem Sie ein neues Passwort festlegen.</p>
+<form method="post" action="/konto/passwort-vergessen" class="stx-form"{{if .Error}} aria-describedby="acc-error"{{end}}>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="stx-field"><label for="acc-email">E-Mail-Adresse</label><input id="acc-email" name="email" type="email" value="{{.Email}}" maxlength="254" autocomplete="email" required{{if .Error}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<p><button type="submit" class="stx-button">Link anfordern</button></p>
+</form>
+<p class="stx-account-links"><a href="/konto/anmelden">Zur Anmeldung</a></p>
+</div>{{end}}
+
+{{define "sent"}}<div class="stx-account">
+<p class="stx-notice" role="status">Wenn die Adresse zu einem Kundenkonto passt bzw. neu ist, haben wir Ihnen eine E-Mail mit einem Link geschickt. Der Link gilt {{.Valid}} und lässt sich einmal verwenden. Bitte sehen Sie auch im Spam-Ordner nach.</p>
+<p class="stx-account-links"><a href="/konto/anmelden">Zur Anmeldung</a></p>
+</div>{{end}}
+
+{{define "password"}}<div class="stx-account">
+{{template "error" .}}
+<p>Legen Sie Ihr Passwort fest (mindestens {{.MinLen}} Zeichen).</p>
+<form method="post" action="/konto/passwort-neu" class="stx-form">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="token" value="{{.Token}}">
+<input type="hidden" name="username" value="" autocomplete="username">
+<div class="stx-field"><label for="acc-new">Neues Passwort</label><input id="acc-new" name="password" type="password" minlength="{{.MinLen}}" maxlength="72" autocomplete="new-password" required{{if eq .Bad "password"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<div class="stx-field"><label for="acc-new2">Passwort wiederholen</label><input id="acc-new2" name="password2" type="password" minlength="{{.MinLen}}" maxlength="72" autocomplete="new-password" required{{if eq .Bad "password2"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<p><button type="submit" class="stx-button">Passwort speichern</button></p>
+</form>
+</div>{{end}}
+
+{{define "invalid"}}<div class="stx-account">
+<p class="stx-error" role="alert">Der Link ist ungültig oder abgelaufen.</p>
+<p class="stx-account-links"><a href="/konto/passwort-vergessen">Neuen Link anfordern</a></p>
+</div>{{end}}
+
+{{define "home"}}<div class="stx-account">
+{{template "notice" .}}
+<p>Angemeldet als <strong>{{.Email}}</strong>.</p>
+{{if .Links}}<ul class="stx-account-sections">{{range .Links}}<li><a href="{{.Path}}">{{.Title}}</a>{{with .Text}}<br><span class="stx-hint">{{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
+<ul class="stx-account-sections">
+<li><a href="/konto/daten">E-Mail-Adresse und Passwort ändern</a></li>
+<li><a href="/konto/loeschen">Kundenkonto löschen</a></li>
+</ul>
+<form method="post" action="/konto/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="stx-button-secondary">Abmelden</button></form>
+</div>{{end}}
+
+{{define "data"}}<div class="stx-account">
+{{template "notice" .}}{{template "error" .}}
+<form method="post" action="/konto/daten/email" class="stx-form">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<fieldset><legend>E-Mail-Adresse ändern</legend>
+<p class="stx-hint">Derzeit: {{.Email}}. Die neue Adresse gilt erst, wenn Sie den Link bestätigen, den wir an sie schicken.</p>
+<div class="stx-field"><label for="acc-new-email">Neue E-Mail-Adresse</label><input id="acc-new-email" name="email" type="email" value="{{.NewEmail}}" maxlength="254" autocomplete="email" required{{if eq .Bad "email"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<div class="stx-field"><label for="acc-pw-email">Aktuelles Passwort</label><input id="acc-pw-email" name="current" type="password" maxlength="72" autocomplete="current-password" required{{if eq .Bad "current_email"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<p><button type="submit" class="stx-button">Bestätigungslink senden</button></p>
+</fieldset>
+</form>
+<form method="post" action="/konto/daten/passwort" class="stx-form">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="username" value="{{.Email}}" autocomplete="username">
+<fieldset><legend>Passwort ändern</legend>
+<div class="stx-field"><label for="acc-pw-cur">Aktuelles Passwort</label><input id="acc-pw-cur" name="current" type="password" maxlength="72" autocomplete="current-password" required{{if eq .Bad "current"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<div class="stx-field"><label for="acc-pw-new">Neues Passwort (mindestens {{.MinLen}} Zeichen)</label><input id="acc-pw-new" name="password" type="password" minlength="{{.MinLen}}" maxlength="72" autocomplete="new-password" required{{if eq .Bad "password"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<div class="stx-field"><label for="acc-pw-new2">Neues Passwort wiederholen</label><input id="acc-pw-new2" name="password2" type="password" minlength="{{.MinLen}}" maxlength="72" autocomplete="new-password" required{{if eq .Bad "password2"}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<p><button type="submit" class="stx-button">Passwort speichern</button></p>
+</fieldset>
+</form>
+<p class="stx-account-links"><a href="/konto">Zurück zum Konto</a></p>
+</div>{{end}}
+
+{{define "email-confirm"}}<div class="stx-account">
+<p>Bitte bestätigen Sie die neue E-Mail-Adresse Ihres Kundenkontos. Danach melden Sie sich mit der neuen Adresse an.</p>
+<form method="post" action="/konto/email-bestaetigen" class="stx-form">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="token" value="{{.Token}}">
+<p><button type="submit" class="stx-button">E-Mail-Adresse bestätigen</button></p>
+</form>
+</div>{{end}}
+
+{{define "email-done"}}<div class="stx-account">
+<p class="stx-notice" role="status">Die neue E-Mail-Adresse ist gespeichert. Bitte melden Sie sich damit an.</p>
+<p class="stx-account-links"><a href="/konto/anmelden">Zur Anmeldung</a></p>
+</div>{{end}}
+
+{{define "delete"}}<div class="stx-account">
+{{template "error" .}}
+<p>Wenn Sie Ihr Kundenkonto löschen, können Sie sich nicht mehr anmelden. <strong>Ihre Bestellungen bleiben erhalten</strong> wie eine Bestellung ohne Konto – wir brauchen sie für Vertrag, Gewährleistung und Buchhaltung. Wenn wir auch diese Daten löschen bzw. anonymisieren sollen, schreiben Sie uns{{if .OperatorEmail}} an <a href="mailto:{{.OperatorEmail}}">{{.OperatorEmail}}</a>{{end}}; Rechnungen bewahren wir 7 Jahre auf (§ 132 BAO).</p>
+<form method="post" action="/konto/loeschen" class="stx-form">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="username" value="{{.Email}}" autocomplete="username">
+<div class="stx-field"><label for="acc-del-pw">Passwort zur Bestätigung</label><input id="acc-del-pw" name="current" type="password" maxlength="72" autocomplete="current-password" required{{if .Error}} aria-invalid="true" aria-describedby="acc-error"{{end}}></div>
+<p><button type="submit" class="stx-button">Kundenkonto endgültig löschen</button></p>
+</form>
+<p class="stx-account-links"><a href="/konto">Abbrechen</a></p>
+</div>{{end}}
+
+{{define "deleted"}}<div class="stx-account">
+<p class="stx-notice" role="status">Ihr Kundenkonto ist gelöscht.</p>
+</div>{{end}}

@@ -98,7 +98,7 @@ func (m *module) PublicHead(_ context.Context, v core.PublicView) (template.HTML
 	if pv, ok := v.Product.(ProductView); ok {
 		return shopCSS + pv.jsonLD, nil
 	}
-	if v.Products != nil || v.Cart != nil || strings.HasPrefix(v.Path, pathCheckout) || strings.HasPrefix(v.Path, pathThanks) || v.Path == core.PathWithdraw {
+	if v.Products != nil || v.Cart != nil || strings.HasPrefix(v.Path, pathCheckout) || strings.HasPrefix(v.Path, pathThanks) || v.Path == core.PathWithdraw || strings.HasPrefix(v.Path, pathAccountOrders) {
 		return shopCSS, nil
 	}
 	return "", nil

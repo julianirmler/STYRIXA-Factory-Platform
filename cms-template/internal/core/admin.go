@@ -203,6 +203,7 @@ func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 
 	a.nav = []NavItem{{Label: "Übersicht", Path: "/admin", Icon: "layout-dashboard", Role: RoleAuthor, Order: 0},
 		{Label: "Rechtliches", Path: PathLegal, Icon: "scale", Order: 89},
+		{Label: "Datenschutz", Path: PathPrivacy, Icon: "shield", Order: 89},
 		{Label: "Website", Path: PathSite, Icon: "globe", Order: 90}}
 	for _, m := range mods {
 		a.nav = append(a.nav, m.AdminNav()...)
@@ -392,6 +393,9 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/rechtliches/betreiber", a.siteAdmin(a.saveOperator))
 	mux.HandleFunc("POST /admin/rechtliches/register", a.siteAdmin(a.assignLegal))
 	mux.HandleFunc("POST /admin/rechtliches/vorlage", a.siteAdmin(a.createLegal))
+	mux.HandleFunc("GET /admin/datenschutz", a.siteAdmin(a.privacy))
+	mux.HandleFunc("POST /admin/datenschutz/auskunft", a.siteAdmin(a.privacyExport))
+	mux.HandleFunc("POST /admin/datenschutz/anonymisieren", a.siteAdmin(a.privacyAnonymize))
 	mux.HandleFunc("GET "+pathAdminStatic+"{file}", a.static)
 }
 

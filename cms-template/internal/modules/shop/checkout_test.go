@@ -30,13 +30,13 @@ type coEnv struct {
 	wine, bread, ebook, course int64 // Varianten-IDs
 }
 
-func newCheckoutEnv(t *testing.T) *coEnv {
+func newCheckoutEnv(t *testing.T, extra ...core.Module) *coEnv {
 	t.Helper()
 	db := newShopDB(t)
 	st := core.SettingsStore{DB: db}
 	m := &module{}
 	lp := &legalPages{published: true}
-	mods := []core.Module{lp, m, fakeMedia{fakeModule{"media"}}}
+	mods := append([]core.Module{lp, m, fakeMedia{fakeModule{"media"}}}, extra...)
 	public, err := core.NewPublic(st, mods)
 	if err != nil {
 		t.Fatal(err)

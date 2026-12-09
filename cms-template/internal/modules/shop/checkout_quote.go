@@ -116,29 +116,49 @@ func (in checkoutInput) DeliveryAddress() address {
 
 var zipRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$`)
 
-func (a address) check(what string) error {
-	field := func(v, label string, max int, required bool) error {
+func (a address) check(what, prefix string) error {
+	field := func(v, name, label string, max int, required bool) error {
 		if required && v == "" {
-			return badf("Bitte %s der %s angeben.", label, what)
+			return fieldErrf(prefix+name, "Bitte %s der %s angeben.", label, what)
 		}
 		if utf8.RuneCountInString(v) > max || strings.ContainsAny(v, "\r\n\t<>") {
-			return badf("%s der %s ist zu lang oder enthält ungültige Zeichen.", label, what)
+			return fieldErrf(prefix+name, "%s der %s ist zu lang oder enthält ungültige Zeichen.", label, what)
 		}
 		return nil
 	}
-	if err := field(a.Name, "den Namen", 100, true); err != nil {
+	if err := field(a.Name, "name", "den Namen", 100, true); err != nil {
 		return err
 	}
-	if err := field(a.Company, "die Firma", 100, false); err != nil {
+	if err := field(a.Company, "company", "die Firma", 100, false); err != nil {
 		return err
 	}
-	if err := field(a.Street, "Straße und Hausnummer", 100, true); err != nil {
+	if err := field(a.Street, "street", "Straße und Hausnummer", 100, true); err != nil {
 		return err
 	}
 	if !zipRE.MatchString(a.Zip) {
-		return badf("Bitte eine gültige Postleitzahl der %s angeben.", what)
+		return fieldErrf(prefix+"zip", "Bitte eine gültige Postleitzahl der %s angeben.", what)
 	}
-	return field(a.City, "den Ort", 60, true)
+	return field(a.City, "city", "den Ort", 60, true)
+}
+
+// fieldError ist ein Eingabefehler, der zu einem Formularfeld gehört: Das Feld
+// bekommt aria-invalid und verweist per aria-describedby auf die Meldung (R-BAR-1).
+type fieldError struct{ field, msg string }
+
+func (e fieldError) Error() string       { return e.msg }
+func (e fieldError) UserMessage() string { return e.msg }
+
+func fieldErrf(field, format string, a ...any) error {
+	return fieldError{field: field, msg: fmt.Sprintf(format, a...)}
+}
+
+// errField liefert das Feld eines Eingabefehlers ("" = keines).
+func errField(err error) string {
+	var fe fieldError
+	if errors.As(err, &fe) {
+		return fe.field
+	}
+	return ""
 }
 
 // quoteLine ist eine durchgerechnete Position.
@@ -263,12 +283,12 @@ func (m *module) buildQuote(ctx context.Context, items []cartItem, in checkoutIn
 
 	// Eingaben
 	if !core.CheckEmail(in.Email) || len(in.Email) > 254 {
-		return q, badf("Bitte eine gültige E-Mail-Adresse angeben.")
+		return q, fieldErrf("email", "Bitte eine gültige E-Mail-Adresse angeben.")
 	}
 	if !isEU(in.Billing.Country) {
-		return q, badf("Bitte das Land der Rechnungsadresse wählen.")
+		return q, fieldErrf("b_country", "Bitte das Land der Rechnungsadresse wählen.")
 	}
-	if err := in.Billing.check("Rechnungsadresse"); err != nil {
+	if err := in.Billing.check("Rechnungsadresse", "b_"); err != nil {
 		return q, err
 	}
 	for _, l := range lines {
@@ -285,7 +305,7 @@ func (m *module) buildQuote(ctx context.Context, items []cartItem, in checkoutIn
 	shipTo := in.Billing.Country
 	if q.HasPhysical {
 		if in.OwnShipping {
-			if err := in.Shipping.check("Lieferadresse"); err != nil {
+			if err := in.Shipping.check("Lieferadresse", "s_"); err != nil {
 				return q, err
 			}
 		}
@@ -298,11 +318,15 @@ func (m *module) buildQuote(ctx context.Context, items []cartItem, in checkoutIn
 		}
 		switch {
 		case !containsStr(opts.ShipTo, shipTo):
-			return q, badf("Wir liefern leider nicht nach %s. Lieferländer: %s.", core.CountryName(shipTo), countryList(opts.ShipTo))
+			f := "b_country"
+			if in.OwnShipping {
+				f = "s_country"
+			}
+			return q, fieldErrf(f, "Wir liefern leider nicht nach %s. Lieferländer: %s.", core.CountryName(shipTo), countryList(opts.ShipTo))
 		case q.Ship == nil:
-			return q, badf("Bitte eine Versandart wählen.")
+			return q, fieldErrf("ship_method", "Bitte eine Versandart wählen.")
 		case !q.Ship.Ships(shipTo):
-			return q, badf("Die Versandart „%s“ liefert nicht nach %s – bitte eine andere wählen.", q.Ship.Name, core.CountryName(shipTo))
+			return q, fieldErrf("ship_method", "Die Versandart „%s“ liefert nicht nach %s – bitte eine andere wählen.", q.Ship.Name, core.CountryName(shipTo))
 		}
 	}
 	for _, p := range opts.Payments {
@@ -311,7 +335,7 @@ func (m *module) buildQuote(ctx context.Context, items []cartItem, in checkoutIn
 		}
 	}
 	if q.Payment.ID == "" {
-		return q, badf("Bitte eine Zahlungsart wählen.")
+		return q, fieldErrf("payment", "Bitte eine Zahlungsart wählen.")
 	}
 
 	// Bestand (keine Reservierung: Lager sinkt erst mit der Zahlung)

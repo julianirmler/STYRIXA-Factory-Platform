@@ -1,0 +1,42 @@
+{{/* Kundenkonto: Bestellungen, Belege, Downloads (Session 5.9). Nur mit
+     Kundenkonten (mod_users); Zuordnung über die E-Mail-Adresse des Kontos. */}}
+
+{{define "orders"}}<div class="stx-shop stx-account-orders">
+{{if .Orders}}<div class="stx-table-box"><table>
+<caption class="stx-visually-hidden">Ihre Bestellungen</caption>
+<thead><tr><th scope="col">Bestellung</th><th scope="col">Datum</th><th scope="col">Status</th><th scope="col">Summe</th></tr></thead>
+<tbody>{{range .Orders}}<tr>
+<td><a href="/konto/bestellungen/{{.Number}}">{{.Number}}</a></td>
+<td>{{.Date}}</td>
+<td>{{.Status}}</td>
+<td>{{.Total}}</td>
+</tr>{{end}}</tbody>
+</table></div>
+{{else}}<p>Zu Ihrer E-Mail-Adresse gibt es noch keine Bestellungen.</p>{{end}}
+<p class="stx-shop-back"><a href="/konto">Zurück zum Konto</a></p>
+</div>{{end}}
+
+{{define "order"}}<div class="stx-shop stx-account-order">
+<dl class="stx-withdraw-data">
+<dt>Bestellt am</dt><dd>{{.Date}}</dd>
+<dt>Status</dt><dd>{{.Status}}</dd>
+<dt>Zahlung</dt><dd>{{.Payment}}</dd>
+{{with .Tracking}}<dt>Sendungsnummer</dt><dd>{{.}}</dd>{{end}}
+</dl>
+<h2>Artikel</h2>
+<div class="stx-table-box"><table>
+<thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Summe</th></tr></thead>
+<tbody>{{range .Items}}<tr><td>{{.Name}}</td><td>{{.Qty}}</td><td>{{.Line}}</td></tr>{{end}}</tbody>
+</table></div>
+<p class="stx-cart-sum">Gesamtbetrag: <strong>{{.Total}}</strong></p>
+<h2>Unterlagen</h2>
+<ul class="stx-account-docs">
+<li><a href="/konto/bestellungen/{{.Number}}/vertragsunterlagen.pdf">Vertragsunterlagen (PDF)</a></li>
+{{range .Docs}}<li><a href="/konto/bestellungen/{{$.Number}}/beleg/{{.ID}}.pdf">{{.Title}} {{.Number}} vom {{.Date}} (PDF)</a></li>{{end}}
+</ul>
+{{if .Downloads}}<h2>Downloads</h2>
+<ul class="stx-account-docs">{{range .Downloads}}<li><a href="{{.URL}}">{{.Name}}</a> <span class="stx-hint">(gültig bis {{.Until}})</span></li>{{end}}</ul>
+{{else if .DownloadsNote}}<h2>Downloads</h2><p>{{.DownloadsNote}}</p>{{end}}
+<p class="stx-account-docs"><a href="{{.WithdrawURL}}">{{.WithdrawText}}</a></p>
+<p class="stx-shop-back"><a href="/konto/bestellungen">Alle Bestellungen</a></p>
+</div>{{end}}

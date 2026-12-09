@@ -46,8 +46,15 @@ var checkoutFS embed.FS
 
 var checkoutTmpl = template.Must(template.New("checkout").Funcs(template.FuncMap{
 	"countryName": core.CountryName,
-	"addr": func(prefix, section string, a address, countries []core.Country, required bool) addrForm {
-		return addrForm{Prefix: prefix, Section: section, A: a, Countries: countries, Required: required}
+	"addr": func(prefix, section string, a address, countries []core.Country, required bool, bad string) addrForm {
+		return addrForm{Prefix: prefix, Section: section, A: a, Countries: countries, Required: required, Bad: bad}
+	},
+	// invalid: Attribute für ein Feld mit Fehler (R-BAR-1).
+	"invalid": func(bad, field string) template.HTMLAttr {
+		if bad != "" && bad == field {
+			return ` aria-invalid="true" aria-describedby="checkout-error"`
+		}
+		return ""
 	},
 }).ParseFS(checkoutFS, "public/checkout.html"))
 
@@ -59,6 +66,7 @@ type addrForm struct {
 	A               address
 	Countries       []core.Country
 	Required        bool
+	Bad             string // Feld mit Fehler (mit Präfix)
 }
 
 func (m *module) mountCheckout(mux *http.ServeMux) {
@@ -277,6 +285,7 @@ func (m *module) cartUpdate(w http.ResponseWriter, r *http.Request) {
 type step1Data struct {
 	CSRF        string
 	Error       string
+	Bad         string // Feld mit Fehler (aria-invalid, Fokus)
 	Info        template.HTML
 	In          checkoutInput
 	EU          []core.Country
@@ -337,7 +346,7 @@ func (m *module) checkoutStart(w http.ResponseWriter, r *http.Request) {
 	if m.checkoutLocked(w, r) {
 		return
 	}
-	m.renderStep1(w, r, http.StatusOK, checkoutInput{}, "")
+	m.renderStep1(w, r, http.StatusOK, checkoutInput{}, "", "")
 }
 
 // checkoutEdit: „Ändern“ in der Übersicht – Schritt 1 mit den Eingaben.
@@ -349,10 +358,10 @@ func (m *module) checkoutEdit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Sicherheitsprüfung fehlgeschlagen. Bitte die Seite neu laden.", http.StatusForbidden)
 		return
 	}
-	m.renderStep1(w, r, http.StatusOK, parseCheckoutInput(r.PostForm), "")
+	m.renderStep1(w, r, http.StatusOK, parseCheckoutInput(r.PostForm), "", "")
 }
 
-func (m *module) renderStep1(w http.ResponseWriter, r *http.Request, status int, in checkoutInput, msg string) {
+func (m *module) renderStep1(w http.ResponseWriter, r *http.Request, status int, in checkoutInput, msg, bad string) {
 	ctx := r.Context()
 	if m.cat == nil || m.d.Site == nil {
 		http.NotFound(w, r)
@@ -378,7 +387,7 @@ func (m *module) renderStep1(w http.ResponseWriter, r *http.Request, status int,
 		m.fail(w, r, err)
 		return
 	}
-	d := step1Data{CSRF: core.PublicCSRF(w, r), Error: msg, In: in, EU: opts.EU, DeliverTo: opts.DeliverTo, Payments: opts.Payments}
+	d := step1Data{CSRF: core.PublicCSRF(w, r), Error: msg, Bad: bad, In: in, EU: opts.EU, DeliverTo: opts.DeliverTo, Payments: opts.Payments}
 	for _, l := range lines {
 		d.HasPhysical = d.HasPhysical || l.Product.Type == TypePhysical
 	}
@@ -432,7 +441,7 @@ func (m *module) quoteFromRequest(w http.ResponseWriter, r *http.Request) (quote
 		http.Redirect(w, r, pathCart, http.StatusSeeOther)
 		return q, false
 	case msg != "":
-		m.renderStep1(w, r, http.StatusBadRequest, in, msg)
+		m.renderStep1(w, r, http.StatusBadRequest, in, msg, errField(err))
 		return q, false
 	case err != nil:
 		m.fail(w, r, err)

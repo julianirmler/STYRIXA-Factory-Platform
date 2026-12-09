@@ -159,3 +159,18 @@ func TestPrivacyText(t *testing.T) {
 		}
 	}
 }
+
+// TestR_DSG_2_AnalyticsSnippet: Der Google-Analytics-Baustein erscheint unter
+// „Datenschutz“ nur, wenn eine Mess-ID eingetragen ist (Session 5.9).
+func TestR_DSG_2_AnalyticsSnippet(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if s := e.m.PrivacySnippets(ctx, "de-AT"); len(s) != 0 {
+		t.Errorf("ohne Mess-ID: %v", s)
+	}
+	_ = e.set.Set(ctx, keyGAID, "G-AB12CD34EF")
+	s := e.m.PrivacySnippets(ctx, "de-DE")
+	if len(s) != 1 || s[0].Title != "Google Analytics" || s[0].Text != privacyText("de-DE") {
+		t.Errorf("mit Mess-ID: %v", s)
+	}
+}

@@ -39,6 +39,7 @@ type module struct {
 	d    core.Deps
 	now  func() time.Time
 	mail core.Mailer // nil = SMTP aus den Settings
+	cost int         // bcrypt-Kosten der Kundenkonten; 0 = Standard, Tests setzen MinCost
 }
 
 func (*module) ID() string         { return "users" }
@@ -84,6 +85,8 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.Handle("POST /admin/konto/2fa", core.RequireRole(core.RoleAuthor, m.confirmTwoFA))
 	mux.Handle("POST /admin/konto/2fa/codes", core.RequireRole(core.RoleAuthor, m.renewCodes))
 	mux.Handle("POST /admin/konto/2fa/aus", core.RequireRole(core.RoleAuthor, m.disableTwoFA))
+	// Kundenkonto unter /konto (Session 5.9), nur mit Konto-Bereichen anderer Module.
+	m.mountAccount(mux)
 }
 
 // ---- core.SecondFactor ----

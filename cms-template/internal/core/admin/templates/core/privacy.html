@@ -1,0 +1,41 @@
+{{with .Data}}<p class="notice notice-info" role="note"><strong>Hinweis:</strong> {{.Disclaimer}}</p>
+{{with .Error}}<p class="err" role="alert" id="privacy-error">{{.}}</p>{{end}}
+{{with .Result}}{{if .Blockers}}<div class="notice notice-warn" role="alert" id="privacy-blocked"><p><strong>Anonymisieren ist noch nicht möglich.</strong> Erst diese Punkte erledigen:</p>
+<ul>{{range .Blockers}}<li>{{.}}</li>{{end}}</ul></div>
+{{else}}<div class="notice notice-ok" role="status"><p><strong>Die Daten sind anonymisiert.</strong></p>
+{{if .Done}}<ul>{{range .Done}}<li>{{.}}</li>{{end}}</ul>{{else}}<p>Zu dieser Adresse waren keine Daten gespeichert.</p>{{end}}
+{{if .Kept}}<p>Aufbewahrt (gesetzliche Pflicht):</p><ul>{{range .Kept}}<li>{{.}}</li>{{end}}</ul>{{end}}</div>{{end}}{{end}}
+
+<section class="card" aria-labelledby="auskunft-h">
+<h2 id="auskunft-h">Auskunft (Art. 15 DSGVO)</h2>
+<p class="hint">Lädt alle Daten, die dieses CMS zu einer E-Mail-Adresse speichert, als JSON-Datei herunter – Bestellungen, Widerrufe, Belege, Kundenkonto. Daten bei Zahlungs- und Versanddienstleistern (z. B. Stripe) sind dort anzufragen.</p>
+<form method="post" action="/admin/datenschutz/auskunft">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+	<label for="export-email">E-Mail-Adresse</label>
+	<input id="export-email" name="email" type="email" value="{{.Email}}" maxlength="254" autocomplete="off" required{{if .Error}} aria-invalid="true" aria-describedby="privacy-error"{{end}}>
+	<button type="submit">Auskunft herunterladen</button>
+</form>
+</section>
+
+<section class="card" aria-labelledby="anon-h">
+<h2 id="anon-h">Löschen bzw. Anonymisieren (Art. 17 DSGVO)</h2>
+<p class="hint">Ersetzt Name, Anschrift und E-Mail-Adresse in Bestellungen und Widerrufen, löscht Download-Links, nicht versendete Mails und ein Kundenkonto. <strong>Rechnungen, Rechnungskorrekturen und Buchungsdaten bleiben unverändert</strong> – sie sind 7 Jahre aufzubewahren (§ 132 BAO) und werden danach automatisch um den Empfänger bereinigt. Solange zur Adresse Bestellungen, Widerrufe oder Erstattungen offen sind, ist Anonymisieren gesperrt.</p>
+<form method="post" action="/admin/datenschutz/anonymisieren">
+	<input type="hidden" name="csrf" value="{{$.CSRF}}">
+	<label for="anon-email">E-Mail-Adresse</label>
+	<input id="anon-email" name="email" type="email" value="{{.Email}}" maxlength="254" autocomplete="off" required>
+	<label for="anon-confirm">E-Mail-Adresse zur Bestätigung erneut eingeben</label>
+	<input id="anon-confirm" name="confirm" type="email" maxlength="254" autocomplete="off" required aria-describedby="anon-confirm-hint">
+	<p class="hint" id="anon-confirm-hint">Das lässt sich nicht rückgängig machen.</p>
+	<button type="submit" class="btn-danger">Daten anonymisieren</button>
+</form>
+</section>
+
+<section class="card" aria-labelledby="snippets-h">
+<h2 id="snippets-h">Textbausteine für die Datenschutzerklärung</h2>
+<p class="hint">Bausteine zu den Funktionen dieser Website. Prüfen, anpassen (Platzhalter in eckigen Klammern) und in die <a href="/admin/rechtliches#register">Datenschutzerklärung</a> übernehmen – den Inhalt verantwortet der Betreiber.</p>
+{{range $i, $s := .Snippets}}<label for="snippet-{{$i}}">{{$s.Title}}</label>
+<textarea id="snippet-{{$i}}" rows="10" readonly>{{$s.Text}}</textarea>
+{{end}}
+</section>
+{{end}}

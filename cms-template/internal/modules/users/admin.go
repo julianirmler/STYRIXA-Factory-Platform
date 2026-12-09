@@ -40,19 +40,21 @@ const (
 )
 
 var actionLabels = map[string]string{
-	core.ActLogin:         "Angemeldet",
-	core.ActLogout:        "Abgemeldet",
-	core.ActLoginFailed2F: "Falscher Bestätigungscode",
-	core.ActPasswordReset: "Passwort neu festgelegt",
-	actInvited:            "Benutzer eingeladen",
-	actInviteRenewed:      "Einladung erneuert",
-	actRoleChanged:        "Rolle geändert",
-	actDeleted:            "Benutzer gelöscht",
-	act2FAEnabled:         "2FA eingerichtet",
-	act2FADisabled:        "2FA abgeschaltet",
-	act2FAReset:           "2FA zurückgesetzt",
-	actRecoveryUsed:       "Wiederherstellungscode verwendet",
-	actRecoveryRenew:      "Neue Wiederherstellungscodes",
+	core.ActLogin:            "Angemeldet",
+	core.ActLogout:           "Abgemeldet",
+	core.ActLoginFailed2F:    "Falscher Bestätigungscode",
+	core.ActPasswordReset:    "Passwort neu festgelegt",
+	actInvited:               "Benutzer eingeladen",
+	actInviteRenewed:         "Einladung erneuert",
+	actRoleChanged:           "Rolle geändert",
+	actDeleted:               "Benutzer gelöscht",
+	act2FAEnabled:            "2FA eingerichtet",
+	act2FADisabled:           "2FA abgeschaltet",
+	act2FAReset:              "2FA zurückgesetzt",
+	actRecoveryUsed:          "Wiederherstellungscode verwendet",
+	actRecoveryRenew:         "Neue Wiederherstellungscodes",
+	core.ActPrivacyExport:    "Datenauskunft erstellt",
+	core.ActPrivacyAnonymize: "Daten anonymisiert",
 }
 
 func trimCode(s string) string { return strings.Join(strings.Fields(s), "") }

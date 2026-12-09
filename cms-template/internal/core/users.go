@@ -50,6 +50,10 @@ func CreateInvitedUser(ctx context.Context, db *sql.DB, email, role string) (int
 // (Einladung, ttl = InviteTTL) auf Basis von site.url. Ältere offene Links des
 // Kontos verfallen.
 func NewPasswordLink(ctx context.Context, db *sql.DB, settings Settings, userID int64, ttl time.Duration) (string, error) {
+	return newPasswordLink(ctx, db, settings, userID, ttl, PathReset)
+}
+
+func newPasswordLink(ctx context.Context, db *sql.DB, settings Settings, userID int64, ttl time.Duration, path string) (string, error) {
 	base, err := settings.Get(ctx, KeySiteURL)
 	if err != nil {
 		return "", err
@@ -74,7 +78,7 @@ func NewPasswordLink(ctx context.Context, db *sql.DB, settings Settings, userID 
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	return strings.TrimRight(base, "/") + PathReset + "?token=" + url.QueryEscape(token), nil
+	return strings.TrimRight(base, "/") + path + "?token=" + url.QueryEscape(token), nil
 }
 
 // SetUserRole ändert die Rolle und beendet alle Sessions des Kontos (die
