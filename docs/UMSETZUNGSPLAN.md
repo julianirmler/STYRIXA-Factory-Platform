@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **61 Sessions** (vorher 58, 47, 44, 34; +3 interaktive Hilfe „Lotse“ am 11.12.2026; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **64 Sessions** (vorher 61, 58, 47, 44, 34; +3 Factory online mit Test/Produktiv und +3 interaktive Hilfe „Lotse“ am 11.12.2026; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -429,7 +429,7 @@ Anforderungskatalog mit Quellen: [`docs/shop/RECHTSRAHMEN-AT.md`](shop/RECHTSRAH
     - **Kunden-Doku:** `docs/kunden/SHOP-CHECKLISTE.md` aus der Betreiber-Checkliste und allen Betreiberpflichten des Katalogs, mit Liste der Testbestellungen im Stripe-Testmodus.
     - **Release `v0.5.0` steht noch aus.** Es folgt erst nach den manuellen Testbestellungen im echten Stripe-Testmodus (EPS/PayPal, Liste in `docs/kunden/SHOP-CHECKLISTE.md`). Auf Entscheidung des Nutzers vom 09.12.2026 beginnt Phase E trotzdem schon jetzt; „Aktuelle Phase“ in `CLAUDE.md` steht seit E.1 auf Phase E.
 
-## Phase E – Erweiterungen für Websites (11 Sessions + L.1–L.3 Hilfe, nach Phase 5, vor K)
+## Phase E – Erweiterungen für Websites (11 Sessions + F.1–F.3 Factory online + L.1–L.3 Hilfe, nach Phase 5, vor K)
 
 Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08.12.2026. Details, Regeln und offene Fragen: [`docs/phasen/PHASE-E.md`](phasen/PHASE-E.md).
 
@@ -444,7 +444,16 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
     - **factory-ui:** Badge „Sofort verfügbar“ / „Wird für dich gebaut (ca. 3–5 Min.)“, Button „Paket bauen lassen“, Wartekarte mit `<progress>`, Schrittliste und `aria-live`-Status, danach automatisch „Weiter zur Auslieferung“; Logik in `src/lib/build.js` mit Tests. Im Browser gegen ein lokales Fake-GitHub geprüft (1280 und 360 px, kein waagrechtes Scrollen); Fehlerzustand nur per Test.
     - **Nicht geprüft:** echte Läufe von `build.yml`/`release.yml` auf GitHub (Dispatch mit echtem Token, Upload ans Release, Commit nach `builds/bestellt.json` – braucht Schreibrecht des Workflows auf `main`, bei Branch-Schutz anpassen) und Reproduzierbarkeit zwischen zwei GitHub-Runnern. Vor `v0.5.0`/erster Bestellung einmal per Hand auslösen: `gh workflow run build.yml -f version=<tag> -f modules=media,users`.
     - `make matrix` kompiliert weiterhin **alle** gültigen Kombinationen (CI-Prüfung); bei vielen neuen Modulen ggf. später auf Stichproben umstellen.
-**Interaktive Hilfe „Lotse“ vor E.2** (Entscheidung 11.12.2026): Anleitungen, Kontexthilfe und geführte Touren für CMS-Admin und Factory. Ab L.1 liefert jede Session, die Admin-Seiten oder Factory-Schritte ändert, die Hilfe mit; Abdeckungstests erzwingen das. Reihenfolge: E.1 ✓ → **L.1** → **L.2** → **L.3** → E.2 … E.11.
+**Factory online mit Test- und Produktivsystem vor L.1** (Entscheidung 11.12.2026, ADR-017): test-factory.styrixa.at und factory.styrixa.at auf dem VPS. Reihenfolge: E.1 ✓ → **F.1** → **F.2** → **F.3** → L.1 → L.2 → L.3 → E.2 … E.11.
+
+- [ ] 🟣 **F.1** Factory: vorläufige Anmeldung (ein Admin-Konto, argon2id, TOTP-Pflicht, Sperre nach Fehlversuchen, sichere Sitzung) und Betriebsarten `--env local|test|prod` (Test: Banner, kein Build bei Bedarf)
+  - *Abnahme:* ohne Sitzung 401; Start ohne Admin-Konto verweigert; Test startet nicht mit Build-Token; keine Geheimnisse im Log
+- [ ] **F.2** Factory als signiertes Paket (UI eingebettet), CI-Kanäle `factory-edge` (main) und `factory-v*` (Tag), `factory-api update` mit Signaturprüfung, Health-Check und Rollback; Test per Timer automatisch, Produktiv per Befehl
+  - *Abnahme:* manipuliertes Paket abgelehnt; kaputtes Paket → automatischer Rollback
+- [ ] **F.3** Einrichtung am VPS: zwei Plesk-Abonnements, DNS (nur A), Let's Encrypt, nginx-Proxy 8091/8090, systemd mit Linger, Admin-Konten, Betriebs-Doku
+  - *Abnahme:* beide Adressen per HTTPS mit Login + 2FA; Update des CMS auf styrixa.at aus der Produktiv-Factory; Test aktualisiert sich selbst
+
+**Interaktive Hilfe „Lotse“ vor E.2** (Entscheidung 11.12.2026): Anleitungen, Kontexthilfe und geführte Touren für CMS-Admin und Factory. Ab L.1 liefert jede Session, die Admin-Seiten oder Factory-Schritte ändert, die Hilfe mit; Abdeckungstests erzwingen das. Reihenfolge siehe oben (nach F.3).
 
 - [ ] **L.1** Lotse im CMS I: Kern-Schnittstelle `HelpSource` (Hilfe je Modul per `embed`), „?“-Hilfe zur aktuellen Seite, Hilfe-Center `/admin/hilfe` mit Suche und Rollenfilter, Baustein „Hinweis zum Feld“, Artikel für alle bestehenden Admin-Seiten
   - *Abnahme:* jede Admin-Route hat einen Artikel (Test); ohne JavaScript bedienbar; Hilfe nicht gebauter Module nicht im Binary; CSP unverändert
@@ -494,7 +503,7 @@ Entscheidung: ADR-014. Optionales Modul, in der Factory als **„KI-Assistent“
 
 *6.0 und 6.0b wurden am 03.12.2026 als **D.1** (CMS-Admin) und **D.2** (Factory) in Phase 5 vor 5.2 vorgezogen.*
 
-- [ ] **6.1** Kundenkonten per Magic-Link (ADR-011), Projekte (mehrere CMS pro Kunde)
+- [ ] **6.1** Kundenkonten per Magic-Link (ADR-011), Projekte (mehrere CMS pro Kunde); ersetzt für Kunden die vorläufige Anmeldung aus F.1 (Admin-Konto bleibt)
 - [ ] **6.2** Gespeicherte Deploy-Ziele (Fingerprints ja, Passwörter nein), verschlüsselte Deploy-Keys
 - [ ] 🟣 **6.3** Selbst-Update im CMS (ADR-006): Release-Manifest lesen, Signatur prüfen, Binary tauschen (Server- und CGI-Modus)
 - [ ] **6.4** Abrechnung per Stripe Checkout – **entfällt**, solange die Factory nur für STYRIXA-Kunden mit Freischaltung von Hand läuft (ADR-011)

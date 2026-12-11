@@ -3,7 +3,7 @@
 Diese Datei wird über `CLAUDE.md` geladen – seit 09.12.2026 auf Entscheidung des Nutzers schon vor dem Release `v0.5.0` (das nach den manuellen Stripe-Testbestellungen folgt). Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
 
 **Ziel:** Das CMS deckt die häufigsten Wünsche für Firmen-, Vereins- und Dienstleister-Websites ab: **Formulare, Mehrsprachigkeit, Mitgliederbereich, Veranstaltungen, Termine/Buchungen, Newsletter-Anmeldung**. Alles ohne Code-Plugins (Entscheidung 08.12.2026, ADR-016). Damit weitere Module die Factory nicht sprengen, werden Pakete künftig **bei Bedarf gebaut** (ADR-015).
-**Umfang:** 11 Sessions plus 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
+**Umfang:** 11 Sessions plus 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → F.1 → F.2 → F.3 → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
 
 ## Ausgangslage (nach Phase 5)
 
@@ -38,6 +38,76 @@ Vorhanden – benutzen, nicht neu bauen:
 - **factory-ui:** Wartezustand mit Fortschritt im D.2-Design; bei Fehler verständliche Meldung, kein technischer Text.
 - **Selbst-Update (Vorgriff auf 6.3):** Da jede je bestellte Kombination in `builds/bestellt.json` steht, baut jedes neue Release sie mit – Update-Pakete fehlen nie.
 - `CLAUDE.md` („Was das ist“) und Phase-0-/Phase-2-Doku auf ADR-015 anpassen.
+
+## Session F.1 – Factory: vorläufige Anmeldung und Betriebsarten 🟣 Opus
+
+**Abnahme:**
+- Mit `--env test|prod` antworten alle `/api/*`-Routen ohne gültige Sitzung mit 401. Ausgenommen sind nur Anmeldung, Abmeldung und `/healthz`.
+- Der Start mit `--env test|prod` ohne angelegtes Admin-Konto wird verweigert.
+- Nach 5 Fehlversuchen ist das Konto 15 Minuten gesperrt (Test). Danach gilt ein Rate-Limit je IP.
+- `--env test` startet nicht, wenn ein Build-Token gesetzt ist.
+- Passwörter, TOTP-Geheimnisse, Sitzungs-IDs und Deploy-Zugangsdaten erscheinen in keinem Log (Test durchsucht die Log-Ausgabe).
+- `--env local` (Standard) verhält sich wie bisher.
+
+- **ADR-017 umsetzen.** Die factory-api lauscht weiter nur auf `127.0.0.1`. Öffentlich erreichbar ist sie nur über den nginx-Proxy von Plesk.
+- **Ein Admin-Konto.**
+  - Angelegt wird es am Server mit `factory-api admin create`. Das Passwort wird verdeckt abgefragt und steht nie als Argument oder in einer Umgebungsvariable.
+  - Gespeichert wird der Hash mit argon2id (`golang.org/x/crypto`, bereits erlaubt) in `<data>/admin.json` (0600).
+  - 2FA per TOTP ist Pflicht. Beim Anlegen erscheint der QR-Code im Terminal (Text-QR) oder der Schlüssel als Text.
+  - Der TOTP-Code wird bewusst **kopiert, nicht importiert**: Die Logik stammt aus `cms-template/internal/modules/users/totp.go`, liegt aber in einem anderen Go-Modul.
+- **Sitzung.**
+  - Cookie mit `Secure`, `HttpOnly` und `SameSite=Strict`, Laufzeit 12 Stunden, nur serverseitig gespeichert.
+  - CSRF-Schutz für alle POST-Anfragen per `http.CrossOriginProtection`.
+  - Abmelden löscht die Sitzung.
+- **Betriebsarten.** `--env` steuert:
+  - **local:** wie bisher, ohne Anmeldung, nur 127.0.0.1.
+  - **test:** Anmeldung Pflicht, oranges Banner „Testsystem“ in der UI, **Build bei Bedarf aus**, also nur vorgebaute Pakete. `noindex` gilt in beiden Online-Betriebsarten.
+  - **prod:** Anmeldung Pflicht, Build bei Bedarf mit Token aus der Umgebungsvariable.
+- **Proxy.** `X-Forwarded-For` und `X-Forwarded-Proto` werden nur ausgewertet, wenn die Anfrage von 127.0.0.1 kommt. Ausgewertet werden sie für das Rate-Limit und das Cookie-Flag `Secure`.
+- **Sicherheits-Header.** Strenge CSP ohne externe Quellen, `frame-ancestors 'none'`, HSTS nur in test und prod.
+- **UI.** Anmeldeseite im D.2-Design: Code als **ein** Feld mit `autocomplete="one-time-code"`, Abmelden-Button in der Kopfzeile. Hilfetext dazu im Sinne des Lotsen.
+- **Ersetzt wird die vorläufige Anmeldung durch 6.1** (Kundenkonten per Magic-Link). Das Admin-Konto bleibt dann als Betreiber-Zugang bestehen.
+
+## Session F.2 – Factory als signiertes Paket, Server holt Updates selbst
+
+**Abnahme:**
+- Bei jedem Push auf `main` baut CI das Paket `factory-edge`, bei jedem Tag `factory-v*` ein Release.
+- Das Paket enthält **ein** Programm: factory-api mit eingebettetem UI (`go:embed` des `dist`-Ordners), für linux/amd64 und linux/arm64. Es ist reproduzierbar und signiert.
+- `factory-api update` lehnt ein manipuliertes Paket oder eine falsche Signatur ab (Test).
+- Wird das neue Programm nicht gesund (`/healthz`), wird automatisch die vorherige Version wieder aktiv (Test mit absichtlich kaputtem Paket).
+- **CI** (neuer Workflow `factory-release.yml`):
+  - `main` überschreibt das Vorab-Release `factory-edge`, ein Tag erzeugt `factory-vX.Y.Z`.
+  - Signatur mit demselben ed25519-Schlüssel wie die CMS-Pakete. Der öffentliche Schlüssel ist ins Programm eingebaut.
+  - CMS-Releases und Factory-Releases bleiben getrennt (eigene Tag-Präfixe). Der Release-Katalog der Factory ignoriert `factory-*`.
+- **`factory-api update --channel edge|stable`:**
+  1. lädt das Paket von GitHub (ohne Token, öffentliche Releases) und prüft Signatur und SHA-256,
+  2. legt es unter `releases/<zeit>/` ab und stellt `current` um,
+  3. startet den eigenen systemd-Dienst neu und wartet auf den Health-Check,
+  4. behält 3 Versionen und schaltet bei Fehler zurück.
+
+  Gleiche Version wie installiert → nichts tun. Die Muster aus `internal/deploy/ssh.go` (Release-Ordner, Rollback) wiederverwenden.
+- **Test** aktualisiert sich automatisch über einen `systemd --user`-Timer alle 15 Minuten (Kanal `edge`). **Produktiv** nur per Befehl (Kanal `stable`). Vorlagen für Unit und Timer liegen unter `deploy/factory/`.
+- Keine Server-Zugangsdaten bei GitHub. Der Server holt die Pakete, GitHub liefert nur aus.
+
+## Session F.3 – Einrichtung auf dem VPS (gemeinsam, am Server)
+
+**Abnahme:**
+- https://test-factory.styrixa.at und https://factory.styrixa.at sind mit gültigem Zertifikat erreichbar, ohne Anmeldung nur die Login-Seite.
+- Die Anmeldung mit 2FA funktioniert. Das Testsystem zeigt das Banner und bietet keine neuen Builds an.
+- Aus der Produktiv-Factory gelingt ein Update des CMS auf styrixa.at.
+- Der Timer im Testsystem holt einen neuen `main`-Stand ohne Eingriff.
+
+Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur er ein, nie im Chat.
+- **Plesk:** zwei Abonnements mit eigenem Systembenutzer (`test-factory.styrixa.at`, `factory.styrixa.at`).
+  - DNS: nur A-Record auf die VPS-IP, **kein AAAA** (Erfahrung aus 2.3).
+  - Let's Encrypt für beide.
+  - nginx-Proxy auf `127.0.0.1:8091` (Test) bzw. `127.0.0.1:8090` (Produktiv), mit `proxy_set_header X-Forwarded-For/-Proto`.
+- **Je Benutzer:**
+  - `loginctl enable-linger`, Ordner `~/factory/{releases,data,cache}`
+  - Umgebungsdatei `~/factory/factory.env` (0600), **nur Produktiv** mit `STYRIXA_BUILD_TOKEN` (fein abgestuft, `actions:write`)
+  - systemd-Unit; Test zusätzlich mit Timer
+- Erste Installation per `factory-api update`, danach `factory-api admin create` für beide Systeme (getrennte Passwörter, getrennte 2FA-Einträge).
+- Betriebs-Doku `docs/betrieb/FACTORY-SERVER.md`: Aufbau, Update Test/Produktiv, Rollback von Hand, Admin-Passwort zurücksetzen, Token erneuern, Logs ansehen.
 
 ## Session L.1 – Lotse im CMS I: Grundlage, Kontexthilfe, Hilfe-Center
 
@@ -168,6 +238,9 @@ Vorhanden – benutzen, nicht neu bauen:
 ## Abnahme Phase E (alles muss erfüllt sein)
 
 - [x] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher (echte GitHub-Actions-Läufe noch nicht geprüft, siehe Plan)
+- [ ] F.1 Factory-Anmeldung mit 2FA, Betriebsarten local/test/prod
+- [ ] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback
+- [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest
 - [ ] L.2 Lotse: Touren, Erste Schritte, leere Zustände
 - [ ] L.3 Lotse in der Factory: Tour, Entscheidungshilfe, Glossar, Fehlerhilfe

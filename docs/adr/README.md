@@ -18,6 +18,7 @@ Leitlinie für alle Entscheidungen: **die günstigste Lösung, die das Risiko vo
 | 012 | PHP-Brücke für Webspaces ohne CGI (z. B. easyname) | ✅ entschieden 26.11.2026, Umsetzung Session 2.4 – vorbehaltlich Hoster-Probe |
 | 015 | Builds bei Bedarf statt aller Kombinationen | ✅ entschieden 08.12.2026, umgesetzt in E.1 (09.12.2026) |
 | 016 | Erweiterungen ohne Code-Plugins | ✅ entschieden 08.12.2026, Umsetzung Phase E |
+| 017 | Factory online: Test- und Produktivsystem | ✅ entschieden 11.12.2026, Umsetzung F.1–F.3 |
 
 ---
 
@@ -192,3 +193,15 @@ Erlaubte Abhängigkeiten: `modernc.org/sqlite`, `golang.org/x/crypto`. Sonst nur
 - **Newsletter über externen Dienst:** Das CMS sammelt Anmeldungen mit Double-Opt-in und übergibt bestätigte Kontakte per HTTPS an einen Versanddienst mit Sitz in der EU; Versand, Abmeldung und Statistik macht der Dienst. Eigener Massenversand über das SMTP des Hosters wird gedrosselt und landet oft im Spam.
 
 **Warum:** Deckt alle gewünschten Funktionen mit vorhandenen Bausteinen ab, ohne neue Abhängigkeit und ohne Sicherheitsrisiko durch fremden Code; ADR-015 hält die Factory dabei handhabbar.
+
+## 017 – Factory online: Test- und Produktivsystem
+
+**Anlass:** 11.12.2026 – die Factory soll unter **factory.styrixa.at** (Produktiv) und **test-factory.styrixa.at** (Test) laufen, nicht mehr nur lokal am Mac.
+
+**Entscheidung:**
+- **Vorläufige Anmeldung bis 6.1.** Ein Admin-Konto mit argon2id-Passwort und Pflicht-2FA (TOTP), Sperre nach Fehlversuchen, Rate-Limit, sichere Sitzung. Ohne Anmeldung ist in test und prod nur die Login-Seite erreichbar. 6.1 (Magic-Link, ADR-011) ersetzt das für Kunden, das Admin-Konto bleibt als Betreiber-Zugang. Bisher galt: factory-api nur auf `127.0.0.1`, bis es Kunden-Logins gibt. Das gilt weiter für den Prozess selbst; öffentlich ist sie nur über den nginx-Proxy und nur mit Anmeldung.
+- **Server holt Updates selbst.** CI baut die Factory als signiertes Einzelprogramm (UI eingebettet), Kanal `edge` von `main`, `stable` von Tags `factory-v*`. Der Server lädt, prüft die Signatur, schaltet um und rollt bei Fehler zurück. Das Testsystem aktualisiert sich automatisch, das Produktivsystem nur per Befehl. Bei GitHub liegen keine Server-Zugangsdaten.
+- **Testsystem ohne Build bei Bedarf.** Nur vorgebaute Pakete. Kein Build-Token am Testsystem, damit Test-Bestellungen weder `builds/bestellt.json` noch echte Releases verändern.
+- Beide Systeme auf dem bestehenden VPS, je als eigenes Plesk-Abonnement mit eigenem Systembenutzer.
+
+**Warum:** Günstigste Lösung, die die Factory sicher online bringt, ohne 6.1 vorzuziehen und ohne zusätzlichen Server. Die Trennung über Systembenutzer und das fehlende Token im Test verhindern, dass Tests das Produktivsystem berühren.
