@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **64 Sessions** (vorher 61, 58, 47, 44, 34; +3 Factory online mit Test/Produktiv und +3 interaktive Hilfe „Lotse“ am 11.12.2026; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **65 Sessions** (vorher 64, 61, 58, 47, 44, 34; +1 Themes mit Demo-Inhalten am 11.12.2026; +3 Factory online mit Test/Produktiv und +3 interaktive Hilfe „Lotse“ am 11.12.2026; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -480,6 +480,8 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
   - *Abnahme:* Slot-Berechnung tabellengetrieben inkl. Sommerzeit; keine Doppelbuchung
 - [ ] **E.10** Newsletter (`mod_newsletter`): Anmeldung mit Double-Opt-in im CMS, Übergabe an externen EU-Dienst, Abgleich der Abmeldungen, Datenschutz-Textbaustein
   - *Abnahme:* erst nach Bestätigung beim Dienst (Fake-Server-Test); API-Schlüssel nie im Log
+- [ ] **T.1** Themes mit Demo-Inhalten (Starterpaket): Ordner `content/` im Theme-ZIP (Seiten im Editor.js-Format, Menü-Reihenfolge, Bilder mit Alt-Text, Design-Tokens), freiwilliger Import mit Vorschau, nie überschreiben, „Demo-Inhalte entfernen“, Bilder über die Browser-Verkleinerung, Pflichtseiten nie im Paket; Kern-Schnittstellen `ContentImporter`/`MediaImporter`; Skill `styrixa-theme` und Beispiel-Theme mit Demo-Inhalten
+  - *Abnahme:* Theme hochladen → Import → Website sieht fertig aus; bestehende Seiten unverändert; Negativ-Suite inkl. Raw-HTML, externer Bilder und Pflichtseiten im Paket; Isolationstest ohne Content/Media
 - [ ] **E.11** Theme-Spezifikation v1.1, Factory-Texte, Kunden-Doku, Smoke-Test, Release `v0.6.0`
   - *Abnahme:* v1-Themes weiter gültig; Smoke-Test mit Formular, Sprache, Anmeldung, Buchung
 

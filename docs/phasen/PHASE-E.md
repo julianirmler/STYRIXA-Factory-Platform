@@ -3,7 +3,7 @@
 Diese Datei wird über `CLAUDE.md` geladen – seit 09.12.2026 auf Entscheidung des Nutzers schon vor dem Release `v0.5.0` (das nach den manuellen Stripe-Testbestellungen folgt). Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
 
 **Ziel:** Das CMS deckt die häufigsten Wünsche für Firmen-, Vereins- und Dienstleister-Websites ab: **Formulare, Mehrsprachigkeit, Mitgliederbereich, Veranstaltungen, Termine/Buchungen, Newsletter-Anmeldung**. Alles ohne Code-Plugins (Entscheidung 08.12.2026, ADR-016). Damit weitere Module die Factory nicht sprengen, werden Pakete künftig **bei Bedarf gebaut** (ADR-015).
-**Umfang:** 11 Sessions plus 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → F.1 → F.2 → F.3 → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
+**Umfang:** 11 Sessions plus 1 Session „Themes mit Demo-Inhalten“, 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → F.1 → F.2 → F.3 → L.1 → L.2 → L.3 → E.2 → … → E.10 → T.1 → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
 
 ## Ausgangslage (nach Phase 5)
 
@@ -231,10 +231,40 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - Kein Versand und keine Kampagnen-Verwaltung im CMS – das macht der Dienst (ADR-016).
 - Textbaustein für die Datenschutzerklärung (Auftragsverarbeiter), Hinweis im Admin auf den AV-Vertrag als Betreiberpflicht.
 
+## Session T.1 – Themes mit Demo-Inhalten (Starterpaket)
+
+**Abnahme:**
+- Ein Theme-ZIP mit Ordner `content/` bringt Seiten, Menü-Reihenfolge, Bilder und Design-Einstellungen mit. Nach dem Hochladen sieht die Website ohne weitere Arbeit fertig aus.
+- Der Import ist **freiwillig**: Beim Aktivieren gibt es die Frage „Demo-Inhalte übernehmen?“, nie vorausgewählt.
+- Bestehende Seiten werden **nie überschrieben**. Belegte Adressen bekommen eine Nummer angehängt (`kontakt-2`), und vor dem Import zeigt eine Vorschau, was entsteht.
+- „Demo-Inhalte entfernen“ löscht mit einem Klick alle importierten Seiten und Bilder, die seitdem **nicht bearbeitet** wurden, und nennt die übrigen.
+- Die Negativ-Suite aus 4.6 gilt weiter. Neue Negativfälle:
+  - Raw-HTML in Blöcken
+  - externe Bild-Adressen
+  - Bilder mit falschen Magic Bytes
+  - mehr als 30 Seiten bzw. 40 Bilder
+  - Pflichtseiten im Paket
+- Ohne `mod_content` wird `content/` ignoriert, ohne `mod_media` werden die Bilder übersprungen, beides mit Hinweis. Ein Isolationstest prüft das.
+- **Format (Theme-Spezifikation v1.1, additiv):**
+  - `content/site.json`: Seitenliste mit Titel, Slug, Elternseite, Reihenfolge, Startseite ja/nein, optional SEO-Titel und -Beschreibung.
+  - `content/pages/<slug>.json`: Inhalt im Editor.js-Format des CMS (nur Blocktypen aus 3.2, Raw-HTML verboten).
+  - `content/media/`: JPEG/PNG/WebP mit `media.json` für Alt-Text und Ordner.
+  - Design-Tokens stehen wie bisher in `theme.json` und werden beim Import als Design-Einstellungen übernommen (mit der Kontrastprüfung aus 4.5).
+  - **Nie im Paket:** Pflichtseiten, Impressum, Betreiberangaben, Benutzer, Shop-Einstellungen. Bei passenden Slugs (z. B. `impressum`, `agb`) lehnt die Prüfung ab.
+- **Ablauf:**
+  - Die Prüfung läuft beim Hochladen wie in 4.6.
+  - Der Import selbst läuft im Browser des Admins, Schritt für Schritt per htmx mit Fortschrittsanzeige. Bilder durchlaufen dieselbe **Verkleinerung im Browser** wie normale Uploads (ADR-001, keine Bildverarbeitung am Server). Seiten gehen durch den Sanitizer aus 3.1.
+  - Jede importierte Seite bekommt eine Revision „Aus Theme ‹Name› ‹Version› übernommen“ und die Markierung „Demo“ in der Seitenliste.
+  - **Kern-Schnittstellen** `ContentImporter` (Content) und `MediaImporter` (Media). Das Theme-Modul kennt die anderen Module nicht.
+- **Veröffentlichen:** siehe offene Frage. Ohne Entscheidung gilt: Auf einer Website ohne eigene veröffentlichte Seiten werden Demo-Seiten veröffentlicht, sonst als Entwurf angelegt.
+- **Limits:** siehe offene Frage. Ohne Entscheidung gilt die bisherige Grenze von 20 MB für das ganze ZIP.
+- **Skill `styrixa-theme`** und Beispiel-Theme bekommen einen Ordner `content/` mit Startseite, Über uns, Leistungen, Kontakt (mit Formular-Block aus E.2) und passenden Bildern. Die Theme-Prüfung meldet fehlende Alt-Texte als Warnung.
+- Lotse-Artikel „Theme mit Demo-Inhalten“ und Changelog-Eintrag gehören dazu.
+
 ## Session E.11 – Theme-Spezifikation v1.1, Factory, Abnahme
 
 **Abnahme:** Theme-Spezifikation v1.1 dokumentiert und von der Theme-Prüfung (4.6) unterstützt, v1-Themes weiterhin gültig; Skill `styrixa-theme` beschreibt v1.1; Factory zeigt die neuen Funktionen mit verständlichen Texten (Mitgliederbereich als Teil von „Benutzer“, Veranstaltungen & Termine, Newsletter); Smoke-Test um Formular, Sprachwechsel, Veranstaltungs-Anmeldung und Buchung erweitert; `make check` und CI grün.
-- Theme-Daten v1.1: `.Lang`, `.Languages`, `.Translations`, `.Event`, `.Events`, Formular-Template; Beispiel-Theme ergänzen.
+- Theme-Daten v1.1: `.Lang`, `.Languages`, `.Translations`, `.Event`, `.Events`, Formular-Template, Ordner `content/` für Demo-Inhalte (T.1); Beispiel-Theme ergänzen.
 - Kunden-Doku: je Funktion eine Seite unter `docs/kunden/` (Einrichten, Datenschutz-Hinweise, Betreiberpflichten).
 - Release `v0.6.0`.
 
@@ -258,6 +288,7 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - [ ] E.8 Anmeldungen ohne Überbuchung, Warteliste, Storno
 - [ ] E.9 Terminbuchung mit korrekter Slot-Berechnung
 - [ ] E.10 Newsletter mit Double-Opt-in und externem Dienst
+- [ ] T.1 Themes mit Demo-Inhalten: freiwilliger Import, nie überschreiben, entfernbar
 - [ ] E.11 Theme-Spezifikation v1.1, Factory-Texte, Smoke-Test, `v0.6.0`
 
 ## Abschluss jeder Session
@@ -275,3 +306,6 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - E.8/E.9: Bezahlte Veranstaltungen und Termine über den Shop (nur mit `mod_shop`, als Dienstleistung mit Widerrufsregeln) in v1 oder später?
 - E.9: Mehrere Mitarbeiter/Räume mit eigenen Kalendern in v1 oder später?
 - E.10: Welche Newsletter-Dienste anbinden – Brevo, rapidmail oder beide? (Beide mit Sitz/Datenhaltung in der EU; vor der Session aktuelle API-Doku prüfen.)
+- T.1: Demo-Seiten **veröffentlichen oder als Entwurf** anlegen? (Vorschlag: auf einer leeren Website veröffentlichen, sonst Entwurf.)
+- T.1: Größengrenze für Themes mit Demo-Inhalten – bei 20 MB bleiben oder z. B. 50 MB, nur für den Ordner `content/media/`?
+- T.1: Auch **Demo-Produkte** für Shop-Themes (nur mit `mod_shop`, ohne Preise/Steuerklassen, als Entwurf) – in v1 oder später?
