@@ -3,7 +3,7 @@
 Diese Datei wird über `CLAUDE.md` geladen – seit 09.12.2026 auf Entscheidung des Nutzers schon vor dem Release `v0.5.0` (das nach den manuellen Stripe-Testbestellungen folgt). Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
 
 **Ziel:** Das CMS deckt die häufigsten Wünsche für Firmen-, Vereins- und Dienstleister-Websites ab: **Formulare, Mehrsprachigkeit, Mitgliederbereich, Veranstaltungen, Termine/Buchungen, Newsletter-Anmeldung**. Alles ohne Code-Plugins (Entscheidung 08.12.2026, ADR-016). Damit weitere Module die Factory nicht sprengen, werden Pakete künftig **bei Bedarf gebaut** (ADR-015).
-**Umfang:** 11 Sessions in der Reihenfolge E.1 → E.11, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
+**Umfang:** 11 Sessions plus 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
 
 ## Ausgangslage (nach Phase 5)
 
@@ -25,6 +25,7 @@ Vorhanden – benutzen, nicht neu bauen:
 - **Zeit:** Termine in UTC speichern, in `Europe/Vienna` (bzw. Site-Zeitzone) anzeigen; Sommerzeit-Wechsel in Tests.
 - **Themes:** neue Theme-Daten nur **additiv** (Theme-Spezifikation v1.1); bestehende v1-Themes laufen unverändert, für neue Seitentypen gibt es Kern-Rückfall-Templates.
 - **Mobile First** und WCAG AA für alle neuen öffentlichen Templates und Admin-Seiten (Bausteine aus D.1).
+- **Hilfe gehört zur Funktion (ab L.1):** Jede Session, die Admin-Seiten oder Factory-Schritte anlegt oder ändert, liefert die Lotse-Artikel, Feldhinweise und Tour-Schritte im selben Commit mit. Die Abdeckungstests aus L.1–L.3 schlagen sonst fehl.
 
 ---
 
@@ -37,6 +38,47 @@ Vorhanden – benutzen, nicht neu bauen:
 - **factory-ui:** Wartezustand mit Fortschritt im D.2-Design; bei Fehler verständliche Meldung, kein technischer Text.
 - **Selbst-Update (Vorgriff auf 6.3):** Da jede je bestellte Kombination in `builds/bestellt.json` steht, baut jedes neue Release sie mit – Update-Pakete fehlen nie.
 - `CLAUDE.md` („Was das ist“) und Phase-0-/Phase-2-Doku auf ADR-015 anpassen.
+
+## Session L.1 – Lotse im CMS I: Grundlage, Kontexthilfe, Hilfe-Center
+
+**Abnahme:** Jede registrierte Admin-Route hat einen Hilfe-Artikel (Test zählt die Routen gegen die Artikel, fehlend = Fehler). Der „?“-Button öffnet die Hilfe zur aktuellen Seite ohne Seitenwechsel (htmx) und funktioniert ohne JavaScript als Link ins Hilfe-Center. Die Suche findet Artikel auch mit Umlauten bzw. ae/oe/ue. Nicht gebaute Module bringen keine Hilfe ins Binary (Isolationstest). Admin-CSP unverändert.
+- **Name:** „Lotse“ (Kopfzeile: Button „?“ mit Beschriftung „Hilfe“, Hilfe-Center „Lotse – Hilfe & Anleitungen“).
+- **Kern-Schnittstelle `HelpSource`:** Module liefern Artikel und Touren per `embed` aus `internal/modules/<id>/help/`, der Kern liefert seine eigenen (Übersicht, Anmeldung/2FA, Einstellungen, Rechtliches). Kein Modul kennt die Hilfe eines anderen.
+- **Artikel-Format:** HTML-Fragment mit Kopfzeilen (ID, Titel, Routen-Muster, Stichwörter, Mindestrolle). Kein Markdown-Parser, keine Abhängigkeit. Ein Test schickt jeden Artikel durch den Sanitizer aus 3.1 (nur erlaubte Tags, keine externen Adressen).
+- **Oberfläche (Bausteine aus D.1):** Hilfe-Seitenleiste rechts, mobil als Vollbild-Dialog mit Schließen-Button und Escape. Hilfe-Center `/admin/hilfe` mit Kategorien je Modul, Suche serverseitig über Titel, Stichwörter und Text, Artikel nach Rolle gefiltert (ein Autor sieht keine Admin-Themen).
+- **Feldhilfe:** neuer Baustein „Hinweis zum Feld“ (`aria-describedby`, längere Erklärung aufklappbar per `<details>`). Pflicht für erklärungsbedürftige Felder: Kurzantwort, Alt-Text, SEO-Felder, UID, Firmenbuchnummer, AStG, Kleinunternehmer, OSS, Steuerklasse, Lieferzeit, Widerrufsausschluss, Garantie, Download-Zustimmung.
+- **Inhalte:** alle bestehenden Admin-Seiten (Kern, Content, Media, SEO, Users, Design, Themes, Shop). Kurze Sätze, Anrede wie im übrigen Admin, jede Anleitung als nummerierte Schritte, bei Rechts- und Steuerthemen der Hinweis aus R-SYS-3.
+
+## Session L.2 – Lotse im CMS II: Touren und Erste Schritte
+
+**Abnahme:** Die Willkommens-Tour startet beim ersten Login eines Benutzers einmal, ist überspringbar und im Hilfe-Center jederzeit neu startbar. Touren sind vollständig tastaturbedienbar (Tab, Pfeile, Escape), halten den Fokus im Hinweis, sagen Schritte per `aria-live` an und funktionieren bei 360 px. Test: jedes Tour-Ziel (`data-lotse="…"`) kommt im gerenderten Template vor (fehlendes Ziel = Fehler). Fortschritt je Benutzer in der DB, CGI-tauglich.
+- **Tour-Skript:** eigenes eingebettetes JavaScript (ca. 200 Zeilen, keine Bibliothek, keine Inline-Skripte). Ziele über stabile `data-lotse`-Attribute statt CSS-Klassen. Ein Schritt erklärt ein Element, optional mit „Probieren Sie es aus“ (wartet auf den Klick). Ohne JavaScript erscheint die Tour als Artikel mit nummerierten Schritten.
+- **Touren:**
+  - Willkommen: Navigation, Übersicht, „Zu erledigen“, Hilfe
+  - erste Seite anlegen und veröffentlichen
+  - Editor-Blöcke und Kurzantwort
+  - Medien und Alt-Text
+  - Logo und Farben
+  - SEO-Felder
+  - **Shop einrichten:** folgt der Bereitschaftsprüfung aus 5.1 Punkt für Punkt
+  - Bestellung bearbeiten
+  - Benutzer anlegen und 2FA
+- **„Erste Schritte“ auf der Übersicht:** Liste aus dem echten Zustand (Logo gesetzt, Betreiberangaben vollständig, erste Seite veröffentlicht, 2FA aktiv, mit Shop: Bereitschaft grün). Sie verschwindet, wenn alles erledigt ist oder der Benutzer sie ausblendet.
+- **Leere Zustände** (keine Seiten, Medien, Produkte, Bestellungen): Erklärung, Haupt-Button und Link zur passenden Tour.
+- Migration `core_help_progress` (Benutzer, Tour, Status, Zeitstempel); die Daten erscheinen im Auskunfts-Export aus 5.9.
+
+## Session L.3 – Lotse in der Factory
+
+**Abnahme:**
+- Beim ersten Besuch erscheint eine Tour durch Zusammenstellen → Ausliefern → Installieren. Der Fortschritt steht im `localStorage` mit `try/catch`; ohne Speicher erscheint sie einfach erneut.
+- Jedes Modul, jede Auslieferungsart und jedes Eingabefeld hat Kontexthilfe.
+- `node --test` prüft zwei Dinge: jede Modul-ID aus `modules.json` hat einen Hilfetext, und jedes Tour-Ziel existiert.
+- Keine externen Anfragen. Bedienbar bei 360 px und per Tastatur.
+- **Hilfetexte** in `factory-ui/src/help/` (JSON, nach Modul-ID bzw. Feld), dargestellt mit den Bausteinen aus D.2. Gleiches Tour-Prinzip wie L.2 (`data-lotse`), als React-Komponente ohne neue Abhängigkeit.
+- **Entscheidungshilfe „Wo soll mein CMS laufen?“:** wenige Fragen (eigener Server? Webspace mit CGI? nur ausprobieren?) → Empfehlung SSH, FTPS oder Download, verknüpft mit dem Hoster-Check.
+- **Glossar:** SSH, SFTP/FTPS, Fingerprint und Schlüsseltypen, CGI, Port, Proxy, Let's Encrypt, Einrichtungs-Code, Paket/Kombination, Build bei Bedarf.
+- **Fehlerhilfe:** bekannte Deploy-Fehler mit konkreter Abhilfe. Dazu gehören die Erfahrungen aus 2.3 (falsche Plattform, Fingerprint passt nicht – ECDSA statt ED25519, `systemctl --user` ohne `libpam-systemd`, Plesk-Proxy, alte DNS-/IPv6-Einträge) und Verbindung abgelehnt bzw. keine Schreibrechte. Der Fehlercode der factory-api wählt den passenden Hilfetext.
+- Links auf die Kunden-Doku (`docs/kunden/`) statt doppelter Texte.
 
 ## Session E.2 – Formulare I: Kern und öffentliche Ausgabe
 
@@ -126,6 +168,9 @@ Vorhanden – benutzen, nicht neu bauen:
 ## Abnahme Phase E (alles muss erfüllt sein)
 
 - [x] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher (echte GitHub-Actions-Läufe noch nicht geprüft, siehe Plan)
+- [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest
+- [ ] L.2 Lotse: Touren, Erste Schritte, leere Zustände
+- [ ] L.3 Lotse in der Factory: Tour, Entscheidungshilfe, Glossar, Fehlerhilfe
 - [ ] E.2 Formular-Kern mit Spamschutz, Block im Editor
 - [ ] E.3 Formular-Admin, Export, Löschfristen, DSGVO-Anbindung
 - [ ] E.4 Mehrsprachigkeit im Kern, bestehende Adressen unverändert
