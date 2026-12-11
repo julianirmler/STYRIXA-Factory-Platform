@@ -448,7 +448,7 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
 
 - [ ] 🟣 **F.1** Factory: vorläufige Anmeldung (ein Admin-Konto, argon2id, TOTP-Pflicht, Sperre nach Fehlversuchen, sichere Sitzung) und Betriebsarten `--env local|test|prod` (Test: Banner, kein Build bei Bedarf)
   - *Abnahme:* ohne Sitzung 401; Start ohne Admin-Konto verweigert; Test startet nicht mit Build-Token; keine Geheimnisse im Log
-- [ ] **F.2** Factory als signiertes Paket (UI eingebettet), CI-Kanäle `factory-edge` (main) und `factory-v*` (Tag), `factory-api update` mit Signaturprüfung, Health-Check und Rollback; Test per Timer automatisch, Produktiv per Befehl
+- [ ] **F.2** Factory als signiertes Paket (UI eingebettet), CI-Kanäle `factory-edge` (main) und `factory-v*` (Tag), `factory-api update` mit Signaturprüfung, Health-Check und Rollback; Test per Timer automatisch, Produktiv per Befehl; Changelog „Neuigkeiten“ aus `CHANGELOG.md` (Test mit „Unveröffentlicht“, Produktiv nur Releases), Tag ohne Changelog-Abschnitt bricht ab
   - *Abnahme:* manipuliertes Paket abgelehnt; kaputtes Paket → automatischer Rollback
 - [ ] **F.3** Einrichtung am VPS: zwei Plesk-Abonnements, DNS (nur A), Let's Encrypt, nginx-Proxy 8091/8090, systemd mit Linger, Admin-Konten, Betriebs-Doku
   - *Abnahme:* beide Adressen per HTTPS mit Login + 2FA; Update des CMS auf styrixa.at aus der Produktiv-Factory; Test aktualisiert sich selbst

@@ -88,6 +88,11 @@ Vorhanden – benutzen, nicht neu bauen:
   Gleiche Version wie installiert → nichts tun. Die Muster aus `internal/deploy/ssh.go` (Release-Ordner, Rollback) wiederverwenden.
 - **Test** aktualisiert sich automatisch über einen `systemd --user`-Timer alle 15 Minuten (Kanal `edge`). **Produktiv** nur per Befehl (Kanal `stable`). Vorlagen für Unit und Timer liegen unter `deploy/factory/`.
 - Keine Server-Zugangsdaten bei GitHub. Der Server holt die Pakete, GitHub liefert nur aus.
+- **Changelog „Neuigkeiten“** (Wunsch 11.12.2026): `CHANGELOG.md` im Repo-Wurzelordner wird ins Programm eingebettet und unter „Neuigkeiten“ in der Factory angezeigt (Link in der Kopfzeile, Bausteine aus D.2, mobil lesbar).
+  - Eigener kleiner Leser für genau dieses Format: Überschriften `## [Version] – Datum`, Gruppen `### Neu/Geändert/Behoben/Sicherheit`, Aufzählungen, Bereich `[CMS]`/`[Shop]`/`[Factory]`/`[Betrieb]` als Badge. Kein Markdown-Parser, keine Abhängigkeit; Ausgabe über `html/template` (escaped).
+  - **Testsystem** zeigt zusätzlich den Abschnitt „Unveröffentlicht“, **Produktivsystem** nur veröffentlichte Releases. Filter nach Bereich.
+  - **CI-Prüfung:** Ein Tag `vX.Y.Z` oder `factory-vX.Y.Z` schlägt fehl, wenn `CHANGELOG.md` keinen Abschnitt mit genau dieser Version enthält; der Abschnitt wird als Text des GitHub-Releases übernommen.
+  - *Abnahme zusätzlich:* Leser-Test mit der echten `CHANGELOG.md`; Test- und Produktiv-Ansicht unterscheiden sich nur im Abschnitt „Unveröffentlicht“; Tag ohne Changelog-Abschnitt lässt `release.yml` fehlschlagen.
 
 ## Session F.3 – Einrichtung auf dem VPS (gemeinsam, am Server)
 
@@ -239,7 +244,7 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 
 - [x] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher (echte GitHub-Actions-Läufe noch nicht geprüft, siehe Plan)
 - [ ] F.1 Factory-Anmeldung mit 2FA, Betriebsarten local/test/prod
-- [ ] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback
+- [ ] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback, Changelog „Neuigkeiten“
 - [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest
 - [ ] L.2 Lotse: Touren, Erste Schritte, leere Zustände

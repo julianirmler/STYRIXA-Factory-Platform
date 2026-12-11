@@ -59,6 +59,7 @@ Vor jedem Commit: **`make check`** (gofmt, Tests, CGO-Prüfung, Build aller gül
 - Tests: Tabellengetrieben; Integrationstests gegen echte Protokolle (siehe FTP/SSH-Tests in `factory-api/internal/deploy`); Handler mit `httptest`; ein Smoke-Test statt Browser-Tests (ADR-010).
 - **Mobile First:** Jede Oberfläche (Factory-UI, CMS-Admin, Kern-Templates, Rückfall-Themes) ist responsiv. Basis-CSS gilt für 360 px Breite, größere Bildschirme werden per `min-width`-Media-Queries erweitert (768 px, 1024 px); Raster mit `auto-fit`/`minmax`, keine festen Seitenbreiten, Klickflächen ≥ 44 px, kein waagrechtes Scrollen außer in Tabellen-Boxen.
 - **Hilfe („Lotse“, ab Session L.1):** Neue oder geänderte Admin-Seiten und Factory-Schritte bringen ihre Hilfe-Artikel, Feldhinweise und Tour-Schritte (`data-lotse`) im selben Commit mit; Hilfetexte liegen im jeweiligen Modul (`help/`) bzw. in `factory-ui/src/help/`.
+- **Changelog:** Jede Session trägt ihre für Kunden sichtbaren Änderungen in `CHANGELOG.md` unter „Unveröffentlicht“ ein (Gruppen Neu/Geändert/Behoben/Sicherheit, Bereich `[CMS]`/`[Shop]`/`[Factory]`/`[Betrieb]`, kurz und verständlich). Beim Release wird der Abschnitt in die Version umbenannt.
 - Commits klein, eine Session = ein oder wenige Commits, Betreff im Imperativ.
 
 ## Arbeitsweise pro Session

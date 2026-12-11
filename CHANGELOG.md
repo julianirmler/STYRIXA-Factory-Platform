@@ -1,0 +1,82 @@
+# Changelog
+
+Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die Factory zeigt diese Datei unter „Neuigkeiten“ an: das Testsystem mit dem Abschnitt „Unveröffentlicht“, das Produktivsystem nur veröffentlichte Releases.
+
+**Regeln:**
+- Jede Session trägt ihre Änderungen unter „Unveröffentlicht“ ein. Ein Release benennt den Abschnitt in `## [vX.Y.Z] – JJJJ-MM-TT` um, bei Factory-Releases `## [factory-vX.Y.Z] – JJJJ-MM-TT`.
+- Gruppen: **Neu**, **Geändert**, **Behoben**, **Sicherheit**. Jeder Punkt beginnt mit dem Bereich in eckigen Klammern: `[CMS]`, `[Shop]`, `[Factory]` oder `[Betrieb]`.
+- Kurz und für Kunden verständlich: was sich für sie ändert, nicht wie es gebaut ist.
+
+## [Unveröffentlicht]
+
+### Neu
+- [Shop] Rechtsrahmen nach österreichischem und EU-Recht:
+  - Betreiberangaben und automatisch erzeugtes Impressum
+  - Pflichtseiten mit vorbefüllter Widerrufsbelehrung und Muster-Formular
+  - Bereitschaftsprüfung: Die Kasse bleibt gesperrt, solange etwas fehlt
+- [Shop] Produkte und Kategorien:
+  - Varianten, Lager, Preisverlauf, Grundpreis, Lieferzeit
+  - Altersgrenze, Herstellergarantie, Speditionsware
+  - private Download-Dateien bis 300 MB
+- [Shop] Katalog- und Produktseiten mit Preisangaben, 30-Tage-Tiefstpreis, EU-Gewährleistungshinweis und Garantielabel
+- [Shop] Steuern für alle EU-Länder mit OSS, einheitlichen Bruttopreisen, Kleinunternehmerregelung und OSS-Export als CSV
+- [Shop] Warenkorb und Kasse nach § 8 FAGG:
+  - Button „zahlungspflichtig bestellen“
+  - Zustimmungen mit Zeitstempel
+  - Zahlung per Stripe oder Vorkasse
+- [Shop] Bestellbestätigung mit PDF „Vertragsunterlagen“ und Download-Links, die signiert sind und ablaufen
+- [Shop] Widerrufsbutton nach § 13a FAGG mit sofortiger Eingangsbestätigung und Posteingang im Admin
+- [Shop] Rechnungen und Gutschriften nach UStG, Erstattung per Klick
+- [Shop] Kundenkonto, Auskunft und Anonymisierung nach DSGVO
+- [CMS] Neue Admin-Oberfläche: Mobile First, Burger-Menü am Handy, „Zu erledigen“ auf der Übersicht
+- [Factory] Neues Design in drei Schritten (Zusammenstellen, Ausliefern, Installieren) mit Schnellstart-Vorlagen
+- [Factory] Build bei Bedarf: Seltene Modul-Kombinationen werden bei der ersten Bestellung gebaut und signiert
+
+## [v0.4.0] – 2026-12-02
+
+### Neu
+- [CMS] Seiten mit Block-Editor, HTML-Modus, automatischem Speichern, Vorschau und Versionen
+- [CMS] Übersicht mit cookiefreier Besucherzählung
+- [CMS] Mediathek mit Ordnern, Alt-Texten und Verkleinerung im Browser
+- [CMS] SEO: Meta-Felder, Sitemap, robots.txt, Weiterleitungen, Google Search Console
+- [CMS] GEO: strukturierte Daten (JSON-LD), `llms.txt`, Hinweis auf eine Kurzantwort zu Beginn der Seite
+- [CMS] Benutzer mit Rollen, Zwei-Faktor-Anmeldung und Aktivitätsprotokoll
+- [CMS] Design mit Farben, lokalen Schriften und Logo
+- [CMS] Eigene Themes als ZIP mit Sicherheitsprüfung, Aktivierung und Rückkehr zur vorigen Version
+- [CMS] Google Analytics 4 nur mit Einwilligung (standardmäßig aus)
+
+### Geändert
+- [CMS] Geringerer Speicherbedarf im Server-Modus
+
+### Sicherheit
+- [CMS] Content-Security-Policy auf allen öffentlichen Seiten
+
+## [v0.3.0] – 2026-11-26
+
+### Neu
+- [Factory] Oberfläche zum Zusammenstellen, Herunterladen und Ausliefern per SSH oder FTPS
+- [Factory] Echte Auslieferung auf einen VPS, geprüft mit easyname Cloud Server und Plesk
+
+### Behoben
+- [Factory] FTPS-Auslieferung bei easyname
+- [Factory] verständliche Meldung bei leeren Zugangsdaten
+- [Factory] Hinweis auf fehlendes `libpam-systemd`
+
+## [v0.2.0] – 2026-11-25
+
+### Neu
+- [Factory] Release-Katalog mit Signaturprüfung, Paketauswahl und Download
+
+## [v0.1.0] – 2026-11-25
+
+### Neu
+- [CMS] Kern-CMS:
+  - SQLite-Datenbank und Einrichtungsassistent mit Einmal-Code
+  - Anmeldung mit Schutz vor zu vielen Versuchen und Passwort-Reset per Mail
+  - Admin-Oberfläche und öffentliche Seiten
+  - Hintergrundaufgaben und Statusprüfung
+
+## [v0.0.1] – 2026-11-25
+
+### Neu
+- [Betrieb] Erstes signiertes Test-Release mit Signaturprüfung im CMS
