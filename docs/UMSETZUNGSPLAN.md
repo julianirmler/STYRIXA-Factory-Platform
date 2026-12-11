@@ -427,6 +427,13 @@ Anforderungskatalog mit Quellen: [`docs/shop/RECHTSRAHMEN-AT.md`](shop/RECHTSRAH
     - **Abweichung:** Testbestellungen im **echten Stripe-Testmodus inkl. EPS und PayPal** sind nicht gelaufen (brauchen ein Stripe-Testkonto mit Schlüsseln und Webhook). Sie stehen als manuelle Abnahme in `docs/kunden/SHOP-CHECKLISTE.md` und sind vor dem Release `v0.5.0` nachzuholen.
     - **Smoke-Test** um `TestSmokeShop` erweitert (Binary mit `mod_media mod_shop`): Betreiberangaben und alle Pflichtseiten über den Admin, E-Mail-Einstellungen, Versandart, Vorkasse, Produkt mit Variante → Bereitschaft grün → als Besucher Warenkorb, Kasse, „zahlungspflichtig bestellen“, Danke-Seite mit Bankdaten → Admin „Zahlung eingegangen“, „Als versendet markieren“, Rechnung. `make smoke` startet beide Tests; `startSmokeServer` gemeinsam.
     - **Kunden-Doku:** `docs/kunden/SHOP-CHECKLISTE.md` aus der Betreiber-Checkliste und allen Betreiberpflichten des Katalogs, mit Liste der Testbestellungen im Stripe-Testmodus.
+    - **Manuelle Stripe-Abnahme, Stand 11.12.2026** (lokales Test-CMS mit allen Modulen, Stripe-Sandbox, `stripe listen`):
+      - ✅ Karte/Stripe: 2 Bestellungen bezahlt per Webhook, versendet, Rechnungen 2026-000001/-000002 (20 % AT)
+      - ✅ Vorkasse: Bestellung angelegt, „Zahlung eingegangen“
+      - ✅ Widerruf W-1 über „Vertrag widerrufen“ mit sofortiger Eingangsbestätigung, Erstattung über Stripe, Rechnungskorrektur RK-2026-000001, `charge.refunded` erkannt (noop)
+      - ✅ Altersbestätigung, Download-Zustimmungen, Rechtstext-Fassungen im Snapshot, Download-Links nach Zahlung
+      - ⬜ offen: EPS und PayPal ausdrücklich, Ware mit Lieferadresse DE (19 % mit OSS), Bestellung nur Dienstleistung, **Mailversand** (GMX-SMTP-Anmeldung scheiterte – mit anderem Postfach prüfen)
+      - Erkenntnis für die Doku/Lotse: `stripe listen` braucht ab CLI 1.56 `--events …`; das `whsec_…` aus `stripe listen` muss im CMS stehen (sonst 400 „ungültige Webhook-Signatur“); abgelehnte Ereignisse mit `stripe events resend` nachholen; die CLI-Anmeldung läuft ab.
     - **Release `v0.5.0` steht noch aus.** Es folgt erst nach den manuellen Testbestellungen im echten Stripe-Testmodus (EPS/PayPal, Liste in `docs/kunden/SHOP-CHECKLISTE.md`). Auf Entscheidung des Nutzers vom 09.12.2026 beginnt Phase E trotzdem schon jetzt; „Aktuelle Phase“ in `CLAUDE.md` steht seit E.1 auf Phase E.
 
 ## Phase E – Erweiterungen für Websites (11 Sessions + F.1–F.3 Factory online + L.1–L.3 Hilfe, nach Phase 5, vor K)
