@@ -31,6 +31,12 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 - [CMS] Neue Admin-Oberfläche: Mobile First, Burger-Menü am Handy, „Zu erledigen“ auf der Übersicht
 - [Factory] Neues Design in drei Schritten (Zusammenstellen, Ausliefern, Installieren) mit Schnellstart-Vorlagen
 - [Factory] Build bei Bedarf: Seltene Modul-Kombinationen werden bei der ersten Bestellung gebaut und signiert
+- [Factory] Anmeldung mit Passwort und Zwei-Faktor-Code für die Online-Factory; Testsystem mit Hinweis-Banner, ohne neue Builds
+- [Betrieb] Betriebsarten `--env local|test|prod` und Admin-Konto per `factory-api admin create`
+
+### Sicherheit
+- [Factory] Online nur mit Anmeldung erreichbar; Sperre nach 5 Fehlversuchen für 15 Minuten, Begrenzung je IP-Adresse
+- [Factory] Strenge Sicherheits-Header (CSP, HSTS), Schutz vor fremden Formularen, nicht in Suchmaschinen
 
 ## [v0.4.0] – 2026-12-02
 

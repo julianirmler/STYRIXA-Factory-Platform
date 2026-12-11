@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AlertTriangle, Check, Clock, Copy, ExternalLink, Loader2, Lock, RotateCcw, Shield, X } from "lucide-react";
+import { AlertTriangle, Check, Clock, Copy, ExternalLink, Loader2, Lock, LogOut, RotateCcw, Shield, X } from "lucide-react";
 import { getBuild, getCatalog, selectPackage, startBuild, streamDeploy as apiStreamDeploy } from "./lib/api.js";
 import {
   availability,
@@ -12,6 +12,7 @@ import {
   isBuilding,
 } from "./lib/build.js";
 import { normalize, toggle as toggleSelection } from "./lib/selection.js";
+import { ENV_TEXT } from "./lib/auth.js";
 import { formatSize, moduleLabel, moduleMeta, targetMeta } from "./lib/moduleMeta.js";
 import { activePreset, groupModules, presetSelection, PRESETS } from "./lib/presets.js";
 import {
@@ -46,21 +47,22 @@ const SELECT_DEBOUNCE_MS = 150;
 const MAX_KEY_BYTES = 64 * 1024;
 
 /* ------------------------------ Bausteine ------------------------------ */
-const btnPrimary =
+export const btnPrimary =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-base font-semibold text-white no-underline hover:bg-accent-hover hover:text-white disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600";
 const btnSecondary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-ink no-underline hover:border-slate-400 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
-const inputCls =
+export const inputCls =
   "min-h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2.5 text-base font-normal text-ink disabled:bg-slate-100";
-const card = "rounded-2xl border border-line bg-white";
-const h1Cls = "mb-2 font-display text-[28px] leading-tight font-bold tracking-tight outline-none md:text-4xl";
-const leadCls = "max-w-[640px] text-[17px] leading-relaxed text-slate-600";
+export const card = "rounded-2xl border border-line bg-white";
+export const h1Cls = "mb-2 font-display text-[28px] leading-tight font-bold tracking-tight outline-none md:text-4xl";
+export const leadCls = "max-w-[640px] text-[17px] leading-relaxed text-slate-600";
 const h2Small = "mb-3 text-[15px] font-semibold text-slate-700";
 
 const CheckIcon = ({ className = "h-4 w-4" }) => <Check aria-hidden="true" className={className} strokeWidth={2.5} />;
 
 /* --------------------------- Hauptkomponente --------------------------- */
-export default function StyrixaFactoryConfigurator() {
+// env: Betriebsart der factory-api (local/test/prod); onLogout nur online.
+export default function StyrixaFactoryConfigurator({ env = "local", onLogout }) {
   // Katalog
   const [catalog, setCatalog] = useState(null); // {release, modules, targets}
   const [catalogError, setCatalogError] = useState(null);
@@ -343,7 +345,7 @@ export default function StyrixaFactoryConfigurator() {
   /* ---- Lade- und Fehlerzustand des Katalogs ---- */
   if (!catalog) {
     return (
-      <Shell>
+      <Shell env={env} onLogout={onLogout}>
         <main className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-32 text-center">
           {catalogError ? (
             <>
@@ -372,7 +374,7 @@ export default function StyrixaFactoryConfigurator() {
       : "";
 
   return (
-    <Shell step={view} locked={depLocked} canGo={(n) => n < view} onStep={goTo}>
+    <Shell env={env} onLogout={onLogout} step={view} locked={depLocked} canGo={(n) => n < view} onStep={goTo}>
       <main className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 pt-6 pb-12 md:px-8 md:pt-10 md:pb-14 lg:flex-row lg:items-start">
         {view === 1 && (
           <>
@@ -660,9 +662,14 @@ export default function StyrixaFactoryConfigurator() {
 }
 
 /* ------------------------- Rahmen ------------------------- */
-function Shell({ step, locked, canGo, onStep, children }) {
+export function Shell({ env = "local", onLogout, step, locked, canGo, onStep, children }) {
   return (
     <div className="min-h-screen bg-surface font-sans text-ink antialiased">
+      {ENV_TEXT[env] && (
+        <div role="note" className="bg-orange-400 px-4 py-2 text-center text-sm font-semibold text-ink md:px-8">
+          {ENV_TEXT[env]}
+        </div>
+      )}
       <header className="on-dark bg-ink px-4 text-white md:px-8">
         <div className="mx-auto flex min-h-16 max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 py-2">
           <div className="flex items-center gap-2.5">
@@ -712,6 +719,15 @@ function Shell({ step, locked, canGo, onStep, children }) {
                 })}
               </ol>
             </nav>
+          )}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className={`${step ? "" : "ml-auto "}inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white`}
+            >
+              <LogOut aria-hidden="true" className="h-4 w-4" /> Abmelden
+            </button>
           )}
         </div>
       </header>
@@ -1036,7 +1052,7 @@ function Progress({ phase, logs, error }) {
   );
 }
 
-function ErrorBox({ children }) {
+export function ErrorBox({ children }) {
   return (
     <p role="alert" className="flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 p-3 text-sm text-red-800">
       <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

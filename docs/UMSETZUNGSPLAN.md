@@ -453,8 +453,54 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
     - `make matrix` kompiliert weiterhin **alle** gültigen Kombinationen (CI-Prüfung); bei vielen neuen Modulen ggf. später auf Stichproben umstellen.
 **Factory online mit Test- und Produktivsystem vor L.1** (Entscheidung 11.12.2026, ADR-017): test-factory.styrixa.at und factory.styrixa.at auf dem VPS. Reihenfolge: E.1 ✓ → **F.1** → **F.2** → **F.3** → L.1 → L.2 → L.3 → E.2 … E.11.
 
-- [ ] 🟣 **F.1** Factory: vorläufige Anmeldung (ein Admin-Konto, argon2id, TOTP-Pflicht, Sperre nach Fehlversuchen, sichere Sitzung) und Betriebsarten `--env local|test|prod` (Test: Banner, kein Build bei Bedarf)
+- [x] 🟣 **F.1** Factory: vorläufige Anmeldung (ein Admin-Konto, argon2id, TOTP-Pflicht, Sperre nach Fehlversuchen, sichere Sitzung) und Betriebsarten `--env local|test|prod` (Test: Banner, kein Build bei Bedarf)
   - *Abnahme:* ohne Sitzung 401; Start ohne Admin-Konto verweigert; Test startet nicht mit Build-Token; keine Geheimnisse im Log
+  - *Erledigt 2026-12-11, Abweichungen/Entscheidungen:*
+    - **Neues Paket `factory-api/internal/auth`:**
+      - TOTP und der QR-Encoder sind aus `cms-template/internal/modules/users` **kopiert**. Der QR-Code wird im Terminal mit Unicode-Halbblöcken ausgegeben, zusätzlich der Schlüssel als Text. Die Wiederherstellungscodes entfallen; zurückgesetzt wird mit `admin create --replace`.
+      - argon2id mit RFC 9106 (64 MiB, t=3, p=4) im PHC-Format. Höchstens 2 Rechnungen gleichzeitig.
+    - **Konto mit Benutzernamen** (Standard `admin`), damit Passwort-Manager funktionieren. Bei falschem Namen, Passwort oder Code kommt dieselbe Meldung, und alle drei werden immer geprüft. Ein TOTP-Code gilt nur einmal.
+    - **`admin create`:**
+      - Das Passwort wird zweimal verdeckt abgefragt, mindestens 12 Zeichen. Verdeckt wird per `stty -echo` (Standardbibliothek statt `golang.org/x/term`, kein ADR nötig).
+      - Gespeichert wird erst nach einem gültigen Bestätigungscode.
+      - `--issuer` trennt Test und Produktiv in der Authenticator-App.
+      - `admin.json` mit Rechten weiter als 0600 verweigert den Start.
+    - **Sitzungen:**
+      - im Speicher und als SHA-256 der ID in `<data>/sessions.json`, damit sie den Neustart beim F.2-Update überstehen
+      - höchstens 20 Sitzungen, absolute Laufzeit 12 h
+      - `--replace` löscht die Datei
+      - `Secure` ist in test/prod **immer** gesetzt; `X-Forwarded-Proto` von 127.0.0.1 zählt nur in local
+    - **Sperre und Rate-Limit:**
+      - Nach 5 Fehlversuchen ist das Konto 15 Min. gesperrt. Unabhängig davon gelten höchstens 10 Fehlversuche je IP in 15 Min. (429).
+      - Beides liegt nur im Speicher. Jeder Versuch wird vorab gezählt, sodass parallele Anfragen die Grenze nicht überholen.
+      - Hinter dem Proxy zählt der **rechte** Eintrag von `X-Forwarded-For`, und nur von Loopback.
+    - **Betriebsarten:**
+      - `--env test|prod` verweigert den Start ohne Konto und mit einer Nicht-Loopback-`--addr`.
+      - `test` verweigert den Start mit `STYRIXA_BUILD_TOKEN`.
+      - `prod` ohne Token startet mit Warnung.
+      - Neue Flags `--data` (Standard `./data`). Neue Endpunkte `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/session` (ohne Sitzung 401 mit `{env}` für Banner und Anmeldeseite).
+    - **Header:**
+      - API-CSP `default-src 'none'; frame-ancestors 'none'` (das UI behält `ui.CSP`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`
+      - online zusätzlich HSTS (ohne `includeSubDomains`), `X-Robots-Tag: noindex, nofollow`, `/robots.txt`
+      - CSRF per `http.CrossOriginProtection` vor allen Routen
+    - **factory-ui:**
+      - Anmelde-Schranke in `main.jsx` und `Login.jsx` mit einem Code-Feld (`one-time-code`, numerisch) und Hilfe als `<details>`
+      - Banner „Testsystem“ über der Kopfzeile, „Abmelden“ in der Kopfzeile
+      - Ein 401 bei späteren Anfragen führt zurück zur Anmeldung. Logik in `src/lib/auth.js` mit Tests.
+    - **Tests:**
+      - `TestAPIRequiresSession`: alle `/api/*`-Routen in test/prod
+      - `TestStartRefused`
+      - `TestLockout`, `TestIPRateLimit` (mit falscher Uhr bzw. XFF von außen)
+      - Sitzung: Ablauf, Abmelden, Neustart, Code-Replay
+      - `TestCrossOriginRejected`, `TestSecurityHeaders`
+      - `TestNoSecretsInLog`: echter HTTP-Server, `slog` und `ErrorLog` im Puffer, Konto über `CreateAdmin`, Fehl-Login, Login, Deploy mit Passwort und Schlüssel, Abmelden. Per Mutation geprüft, dass ein Leck von Passwort bzw. Sitzungs-ID gefunden wird.
+    - **Im Browser geprüft** (lokal, `--env test` mit echtem Konto aus `admin create`):
+      - Banner auf der Anmeldeseite, Anmeldung mit TOTP, Katalog geladen, Abmelden führt zurück zur Anmeldung (API wieder 401)
+      - falscher Code mit Meldung, Code-Feld geleert
+      - 375 und 1280 px ohne waagrechtes Scrollen, Bedienelemente ≥ 44 px, keine CSP-Fehler
+      - Cookie für JavaScript unsichtbar, im Server-Log weder Passwort noch Geheimnis
+    - **Nicht geprüft:** hinter dem echten nginx-Proxy von Plesk (F.3) und Safari.
+    - **Für F.3:** nginx soll `proxy_set_header X-Forwarded-For $remote_addr;` und `X-Forwarded-Proto $scheme` setzen, und `--data` sollte nach `~/factory/data` zeigen.
 - [ ] **F.2** Factory als signiertes Paket (UI eingebettet), CI-Kanäle `factory-edge` (main) und `factory-v*` (Tag), `factory-api update` mit Signaturprüfung, Health-Check und Rollback; Test per Timer automatisch, Produktiv per Befehl; Changelog „Neuigkeiten“ aus `CHANGELOG.md` (Test mit „Unveröffentlicht“, Produktiv nur Releases), Tag ohne Changelog-Abschnitt bricht ab
   - *Abnahme:* manipuliertes Paket abgelehnt; kaputtes Paket → automatischer Rollback
 - [ ] **F.3** Einrichtung am VPS: zwei Plesk-Abonnements, DNS (nur A), Let's Encrypt, nginx-Proxy 8091/8090, systemd mit Linger, Admin-Konten, Betriebs-Doku

@@ -273,7 +273,7 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 ## Abnahme Phase E (alles muss erfüllt sein)
 
 - [x] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher (echte GitHub-Actions-Läufe noch nicht geprüft, siehe Plan)
-- [ ] F.1 Factory-Anmeldung mit 2FA, Betriebsarten local/test/prod
+- [x] F.1 Factory-Anmeldung mit 2FA, Betriebsarten local/test/prod (Abweichungen siehe Plan)
 - [ ] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback, Changelog „Neuigkeiten“
 - [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest

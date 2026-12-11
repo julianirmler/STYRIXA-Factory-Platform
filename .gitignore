@@ -19,3 +19,6 @@ factory-ui**/dist/
 # Schlüssel – niemals committen
 *.secret
 .cache-factory/
+# Admin-Konto und Sitzungen der factory-api (Standard --data ./data)
+/factory-api/data/
+/factory-api/cache/

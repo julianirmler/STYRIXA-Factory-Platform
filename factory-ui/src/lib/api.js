@@ -10,8 +10,14 @@ export class ApiError extends Error {
   }
 }
 
+/** Wird ausgelöst, sobald die API 401 meldet (Sitzung abgelaufen, F.1). */
+export const UNAUTHORIZED_EVENT = "factory:unauthorized";
+
 async function check(res) {
   if (res.ok) return res;
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
   const text = (await res.text().catch(() => "")).trim();
   throw new ApiError(res.status, text || `Anfrage fehlgeschlagen (HTTP ${res.status})`);
 }
