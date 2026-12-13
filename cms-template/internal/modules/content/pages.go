@@ -308,11 +308,12 @@ type revision struct {
 	AuthorEmail string
 	SavedAt     int64
 	Auto        bool
+	Note        string
 }
 
 // revisions liefert die Revisionen einer Seite, neueste zuerst (ohne Body).
 func (s *store) revisions(ctx context.Context, id int64) ([]revision, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id, r.title, r.format, IFNULL(u.email, ''), r.saved_at, r.autosave
+	rows, err := s.db.QueryContext(ctx, `SELECT r.id, r.title, r.format, IFNULL(u.email, ''), r.saved_at, r.autosave, r.note
 		FROM content_revisions r LEFT JOIN core_users u ON u.id = r.author_id
 		WHERE r.page_id = ? ORDER BY r.id DESC LIMIT 200`, id)
 	if err != nil {
@@ -322,7 +323,7 @@ func (s *store) revisions(ctx context.Context, id int64) ([]revision, error) {
 	var out []revision
 	for rows.Next() {
 		var r revision
-		if err := rows.Scan(&r.ID, &r.Title, &r.Format, &r.AuthorEmail, &r.SavedAt, &r.Auto); err != nil {
+		if err := rows.Scan(&r.ID, &r.Title, &r.Format, &r.AuthorEmail, &r.SavedAt, &r.Auto, &r.Note); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

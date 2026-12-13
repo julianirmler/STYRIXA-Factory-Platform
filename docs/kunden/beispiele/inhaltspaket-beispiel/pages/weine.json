@@ -1,0 +1,8 @@
+{
+  "blocks": [
+    { "type": "paragraph", "data": { "text": "Unsere Weine wachsen auf kalkreichen Böden in steilen Lagen. Wir lesen <b>von Hand</b> und bauen schonend aus." } },
+    { "type": "header", "data": { "text": "Sorten", "level": 2 } },
+    { "type": "list", "data": { "style": "unordered", "items": [ { "content": "Sauvignon Blanc", "items": [] }, { "content": "Welschriesling", "items": [] } ] } },
+    { "type": "image", "data": { "file": { "url": "media/weingarten.jpg" }, "caption": "Unsere Lage im Herbst", "alt": "Weingarten im Herbst" } }
+  ]
+}

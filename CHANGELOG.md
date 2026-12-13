@@ -10,6 +10,7 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 ## [Unveröffentlicht]
 
 ### Neu
+- [CMS] Content-Import unter Themes: fertige Seiten und Bilder als Inhaltspaket (ZIP, Markdown oder Editor-Format) übernehmen – mit Vorschau, immer als Entwurf, ohne etwas zu überschreiben, und mit „Import rückgängig machen“
 - [Factory] Auslieferung per SSH ohne eigenes Schlüssel-Programm: „Schlüssel für mich erzeugen“ legt im Browser einen neuen Schlüssel an, zeigt die Zeile für den Server mit Plesk-Anleitung und bietet den privaten Schlüssel zum Sichern an – die Factory speichert ihn nicht
 - [Factory] „Neuigkeiten“ in der Kopfzeile: alle Änderungen an CMS und Factory, filterbar nach Bereich; das Testsystem zeigt zusätzlich, was noch nicht veröffentlicht ist
 - [Betrieb] Die Factory ist ein einziges signiertes Programm mit eingebauter Oberfläche und aktualisiert sich selbst (`factory-api update --channel edge|stable`): Signatur prüfen, umschalten, bei Fehler automatisch zurück auf die vorige Version

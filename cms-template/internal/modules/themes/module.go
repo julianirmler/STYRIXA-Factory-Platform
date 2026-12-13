@@ -34,6 +34,7 @@ var static embed.FS
 type module struct {
 	d   core.Deps
 	st  *store
+	im  *importStore         // Content-Import (T.1)
 	has func(id string) bool // Modul im Binary? (core.Has; in Tests ersetzt)
 }
 
@@ -62,6 +63,7 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	m.d = d
 	if d.DB != nil {
 		m.st = &store{db: d.DB, dir: filepath.Join(d.DataDir, "themes"), now: time.Now}
+		m.im = &importStore{db: d.DB, dir: filepath.Join(d.DataDir, "content-import"), now: time.Now}
 	}
 	// Alles nur für Admins (Standard des Kerns; adminOnly prüft zusätzlich).
 	mux.HandleFunc("GET /admin/themes", m.adminOnly(m.home))
@@ -72,6 +74,16 @@ func (m *module) Mount(mux *http.ServeMux, d core.Deps) {
 	mux.HandleFunc("POST /admin/themes/builtin", m.adminOnly(m.builtin))
 	mux.HandleFunc("POST /admin/themes/delete", m.adminOnly(m.delete))
 	mux.HandleFunc("GET /admin/themes/{id}/{version}/screenshot", m.adminOnly(m.screenshot))
+	// Content-Import (Session T.1)
+	mux.HandleFunc("GET /admin/themes/import", m.adminOnly(m.importHome))
+	mux.HandleFunc("POST /admin/themes/import", m.adminOnly(m.importUpload))
+	mux.HandleFunc("GET /admin/themes/import/{id}", m.adminOnly(m.importShow))
+	mux.HandleFunc("POST /admin/themes/import/{id}/start", m.adminOnly(m.importStart))
+	mux.HandleFunc("POST /admin/themes/import/{id}/discard", m.adminOnly(m.importDiscard))
+	mux.HandleFunc("POST /admin/themes/import/{id}/step", m.adminOnly(m.importStep))
+	mux.HandleFunc("GET /admin/themes/import/{id}/image/{seq}", m.adminOnly(m.importImageFile))
+	mux.HandleFunc("POST /admin/themes/import/{id}/image/{seq}", m.adminOnly(m.importImage))
+	mux.HandleFunc("POST /admin/themes/import/{id}/undo", m.adminOnly(m.importUndo))
 	// Öffentlich: nur Dateien unter assets/ (Templates und theme.json nie).
 	mux.HandleFunc("GET /theme/{id}/{version}/{file...}", m.serveAsset)
 }

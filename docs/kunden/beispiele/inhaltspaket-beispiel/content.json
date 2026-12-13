@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "Weingut Muster",
+  "version": "1.0.0",
+  "language": "de-AT",
+  "pages": [
+    {
+      "slug": "start",
+      "title": "Willkommen am Weingut Muster",
+      "home": true,
+      "order": 0,
+      "seo": { "title": "Weingut Muster – Wein aus der Südsteiermark", "description": "Familienweingut in der Südsteiermark: Weine, Verkostungen und Ab-Hof-Verkauf." },
+      "answer": { "question": "Was bietet das Weingut Muster?", "answer": "Wir keltern Weine aus eigenen Lagen und laden zu Verkostungen und zum Ab-Hof-Verkauf ein." }
+    },
+    { "slug": "weine", "title": "Unsere Weine", "order": 1 },
+    { "slug": "sauvignon-blanc", "title": "Sauvignon Blanc", "parent": "weine", "order": 1 },
+    { "slug": "welschriesling", "title": "Welschriesling", "parent": "weine", "order": 2 },
+    { "slug": "kontakt", "title": "Kontakt & Anfahrt", "order": 2 }
+  ]
+}

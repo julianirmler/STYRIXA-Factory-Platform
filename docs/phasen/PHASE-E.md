@@ -283,6 +283,7 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - [x] F.1 Factory-Anmeldung mit 2FA, Betriebsarten local/test/prod (Abweichungen siehe Plan)
 - [x] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback, Changelog „Neuigkeiten“ (echte GitHub-Läufe und Update am VPS folgen mit F.3, siehe Plan)
 - [x] D.3 Deploy-Schlüssel in der Factory erzeugen (13.12.2026 eingeschoben, Details im Plan)
+- [x] T.1 Content-Import unter Themes (Abweichungen siehe Plan)
 - [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest
 - [ ] L.2 Lotse: Touren, Erste Schritte, leere Zustände

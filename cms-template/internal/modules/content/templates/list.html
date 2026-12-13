@@ -29,7 +29,7 @@
 	<tbody>
 	{{- range .Data.Pages}}
 		<tr>
-			<td{{with .Depth}} class="indent-{{.}}"{{end}}>{{if .Depth}}<span class="tree-mark" aria-hidden="true">└</span>{{end}}<a class="row-title" href="/admin/content/pages/{{.ID}}">{{.Title}}</a>{{if .Home}}<span class="tag tag-accent">Startseite</span>{{end}}{{if .Legal}}<span class="tag">Pflichtseite</span>{{end}}</td>
+			<td{{with .Depth}} class="indent-{{.}}"{{end}}>{{if .Depth}}<span class="tree-mark" aria-hidden="true">└</span>{{end}}<a class="row-title" href="/admin/content/pages/{{.ID}}">{{.Title}}</a>{{if .Home}}<span class="tag tag-accent">Startseite</span>{{end}}{{if .Legal}}<span class="tag">Pflichtseite</span>{{end}}{{if .Imported}}<span class="tag">Import</span>{{end}}</td>
 			<td><span class="badge{{if eq .State "published"}} badge-ok{{else if eq .State "pending"}} badge-warn{{end}}">{{.Status}}</span></td>
 			<td><code class="muted">{{.Path}}</code></td>
 			<td class="muted" title="{{.Updated}}">{{.Changed}}</td>

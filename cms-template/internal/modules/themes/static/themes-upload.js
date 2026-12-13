@@ -1,4 +1,4 @@
-// STYRIXA – Themes: ZIP-Upload (Session 4.6). Per fetch mit CSRF im Header
+// STYRIXA – Themes: ZIP-Upload (Session 4.6) und Content-Paket (T.1). Per fetch mit CSRF im Header
 // X-CSRF-Token (Phasenregel 4: nie als Formularfeld, sonst liest der Kern den
 // ganzen Body vor dem Größenlimit). Fehler kommen als deutsche Meldung.
 (function () {
@@ -30,6 +30,11 @@
 				}).then(function (data) {
 					if (!res.ok) {
 						throw new Error(data.error || "Hochladen fehlgeschlagen.");
+					}
+					if (data.url) { // Content-Import (T.1): weiter zur Vorschau
+						status.textContent = "Das Paket ist geprüft. Die Vorschau wird geöffnet …";
+						window.location.href = data.url;
+						return;
 					}
 					status.textContent = "„" + data.name + "“ " + data.version + " ist installiert. Seite wird neu geladen …";
 					window.location.reload();

@@ -20,6 +20,9 @@ type inputError string
 
 func (e inputError) Error() string { return string(e) }
 
+// UserMessage implementiert core.UserMessager (Content-Import, T.1).
+func (e inputError) UserMessage() string { return string(e) }
+
 const (
 	errRedirectChain = inputError("Ketten sind nicht erlaubt: Das Ziel wird selbst weitergeleitet. Bitte direkt auf das endgültige Ziel leiten.")
 	errRedirectUsed  = inputError("Ketten sind nicht erlaubt: Eine andere Weiterleitung zeigt bereits auf diese Adresse.")

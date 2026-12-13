@@ -32,6 +32,7 @@ type pageRow struct {
 	Depth               int    // 0 = oberste Ebene
 	State               string // stPublished, stDraft, stPending
 	Legal               bool   // Pflichtseite im Register
+	Imported            bool   // aus einem Content-Paket (T.1)
 	ParentID            int64
 	Slug                string
 	PublicURL           string
@@ -85,7 +86,8 @@ type revRow struct {
 	Title      string
 	HTML       bool
 	Auto       bool
-	Current    bool // neueste Revision = Entwurf im Editor
+	Note       string // z. B. „Importiert aus …“ (T.1)
+	Current    bool   // neueste Revision = Entwurf im Editor
 	Published  bool
 	PreviewURL string
 	RestoreURL string
@@ -222,7 +224,7 @@ func (m *module) renderList(w http.ResponseWriter, r *http.Request, code int, v 
 			continue
 		}
 		pr := row(p.page)
-		pr.State, pr.Legal, pr.Changed = p.state(), p.Legal, core.RelativeDay(time.Unix(p.UpdatedAt, 0), now)
+		pr.State, pr.Legal, pr.Imported, pr.Changed = p.state(), p.Legal, p.Imported, core.RelativeDay(time.Unix(p.UpdatedAt, 0), now)
 		if pr.State == stPending {
 			pr.Status = "Änderungen offen"
 		}
@@ -328,7 +330,7 @@ func (m *module) renderEdit(w http.ResponseWriter, r *http.Request, id int64, co
 	for i, rv := range revs {
 		rid := strconv.FormatInt(rv.ID, 10)
 		rows = append(rows, revRow{ID: rv.ID, Saved: fmtTime(rv.SavedAt), Author: rv.AuthorEmail, Title: rv.Title,
-			HTML: rv.Format == FormatHTML, Auto: rv.Auto, Current: i == 0, Published: rv.ID == p.PubRev,
+			HTML: rv.Format == FormatHTML, Auto: rv.Auto, Note: rv.Note, Current: i == 0, Published: rv.ID == p.PubRev,
 			PreviewURL: base + "/preview?rev=" + rid, RestoreURL: base + "/revisions/" + rid + "/restore",
 			CanRestore: admin || rv.Format != FormatHTML})
 	}

@@ -1,0 +1,102 @@
+<div data-styrixa-template="themes-import-detail" class="themes import">
+<p><a href="/admin/themes/import">← Alle Importe</a></p>
+{{$v := .Data}}
+{{with $v.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+
+<section class="card" aria-labelledby="import-head-h">
+	<h2 id="import-head-h">{{$v.Import.Name}} <span class="hint">{{$v.Import.Version}}</span></h2>
+	<p>Status: <strong>{{if eq $v.Import.Status "checked"}}Geprüft – noch nichts angelegt{{else if eq $v.Import.Status "running"}}Import läuft{{else if eq $v.Import.Status "done"}}Importiert{{else}}Rückgängig gemacht{{end}}</strong>
+	· hochgeladen {{$v.Import.CreatedAt.Format "02.01.2006 15:04"}}</p>
+
+	{{if or $v.Import.Warnings $v.Notes}}
+	<ul class="notice notice-warn import-notes">
+		{{range $v.Import.Warnings}}<li>{{.}}</li>{{end}}
+		{{range $v.Notes}}<li>{{.}}</li>{{end}}
+	</ul>
+	{{end}}
+	{{with $v.Import.Result}}
+	<ul class="notice notice-info import-notes">{{range .}}<li>{{.}}</li>{{end}}</ul>
+	{{end}}
+
+	{{if eq $v.Import.Status "checked"}}
+	<div class="import-actions">
+		<form method="post" action="{{$v.Base}}/start">
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<button type="submit">Import starten</button>
+		</form>
+		<form method="post" action="{{$v.Base}}/discard">
+			<input type="hidden" name="csrf" value="{{.CSRF}}">
+			<button type="submit" class="btn-secondary">Verwerfen</button>
+		</form>
+	</div>
+	{{end}}
+
+	{{if $v.Running}}
+	<div class="import-run" data-import-run data-base="{{$v.Base}}" data-images="{{range $i, $s := $v.PendingImg}}{{if $i}},{{end}}{{$s}}{{end}}">
+		{{if $v.PendingImg}}
+		<p><label for="import-img-bar">Bilder</label>
+		<progress id="import-img-bar" max="{{len $v.PendingImg}}" value="0" data-import-img-bar>0 von {{len $v.PendingImg}}</progress></p>
+		<p role="status" aria-live="polite" data-import-img-status>Bilder werden im Browser verkleinert und hochgeladen …</p>
+		<noscript><p class="err">Für den Import der Bilder wird JavaScript benötigt (Verkleinerung im Browser).</p></noscript>
+		{{end}}
+		<div id="import-pages" class="import-progress"{{if not $v.PendingImg}} hx-post="{{$v.Base}}/step" hx-trigger="load" hx-swap="outerHTML"{{else}} hx-post="{{$v.Base}}/step" hx-trigger="stx-import-pages" hx-swap="outerHTML"{{end}}>
+			<p><label for="import-pages-bar">Seiten</label>
+			<progress id="import-pages-bar" max="{{$v.PagesTotal}}" value="{{$v.PagesDone}}">{{$v.PagesDone}} von {{$v.PagesTotal}}</progress></p>
+			<p role="status" aria-live="polite">{{if $v.PendingImg}}Seiten folgen nach den Bildern.{{else}}Seiten werden angelegt …{{end}}</p>
+		</div>
+	</div>
+	{{end}}
+
+	{{if $v.CanUndo}}
+	<form method="post" action="{{$v.Base}}/undo" class="import-actions">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<button type="submit" class="btn-danger" aria-describedby="import-undo-hint">Import rückgängig machen</button>
+		<p class="hint" id="import-undo-hint">Löscht alle Seiten und Bilder dieses Imports, die seitdem nicht bearbeitet, veröffentlicht oder verwendet wurden. Alles andere bleibt und wird aufgelistet.</p>
+	</form>
+	{{end}}
+</section>
+
+<section class="card" aria-labelledby="import-pages-h">
+	<h2 id="import-pages-h">Seiten ({{len $v.Pages}})</h2>
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Titel</th><th scope="col">Adresse</th><th scope="col">Elternseite</th><th scope="col">Stand</th></tr></thead>
+		<tbody>
+		{{range $v.Pages}}
+			<tr>
+				<td>{{if .Link}}<a class="row-title" href="{{.Link}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{if .Home}}<span class="tag tag-accent">Startseite</span>{{end}}<br><span class="hint">{{.Source}}</span></td>
+				<td><code class="muted">/{{.Path}}</code>{{if .Renamed}} <span class="tag">neue Nummer</span>{{end}}</td>
+				<td>{{with .Parent}}{{.}}{{else}}<span class="muted">oberste Ebene</span>{{end}}</td>
+				<td>{{template "import-item" .State}}</td>
+			</tr>
+		{{end}}
+		</tbody>
+	</table>
+	</div>
+</section>
+
+{{if $v.Images}}
+<section class="card" aria-labelledby="import-images-h">
+	<h2 id="import-images-h">Bilder ({{len $v.Images}})</h2>
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Datei</th><th scope="col">Alt-Text</th><th scope="col">Ordner</th><th scope="col">Stand</th></tr></thead>
+		<tbody>
+		{{range $v.Images}}
+			<tr>
+				<td>{{.Source}}</td>
+				<td>{{if .Alt}}{{.Alt}}{{else}}<span class="muted">dekorativ (kein Alt-Text)</span>{{end}}</td>
+				<td>{{with .Folder}}{{.}}{{else}}<span class="muted">Medien</span>{{end}}</td>
+				<td>{{if and (not $v.Media) (eq .State "pending")}}wird übersprungen{{else}}{{template "import-item" .State}}{{end}}</td>
+			</tr>
+		{{end}}
+		</tbody>
+	</table>
+	</div>
+</section>
+{{end}}
+</div>
+{{define "import-item"}}{{if eq . "pending"}}wird angelegt{{else if eq . "done"}}angelegt{{else if eq . "skipped"}}übersprungen{{else if eq . "removed"}}gelöscht{{else if eq . "kept"}}behalten{{end}}{{end}}
+<link rel="stylesheet" href="{{asset "themes/themes.css"}}">
+{{if $v.Running}}{{range extensions "media-picker"}}{{if not .Style}}<script src="{{.URL}}" defer></script>{{end}}{{end}}
+<script src="{{asset "themes/themes-import.js"}}" defer></script>{{end}}

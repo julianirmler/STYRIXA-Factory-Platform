@@ -7,6 +7,7 @@
  *
  * window.StyrixaMediaUpload.upload(file, {alt, decorative, folderId, csrf, onStatus})
  *   → Promise<Bild>  (Bild = {id, name, url, thumb, alt, width, height, variants})
+ * window.StyrixaMediaUpload.variants(blob) → Promise<[{blob, width}]> (ohne Hochladen)
  */
 (function () {
 	"use strict";
@@ -76,6 +77,24 @@
 		});
 	}
 
+	// variantsOf: wie beim Upload, aber für ein Blob ohne Hochladen
+	// (Content-Import, Session T.1) → Promise<[{blob, width}]>.
+	function variantsOf(blob) {
+		if (typeof createImageBitmap !== "function") {
+			return Promise.reject(new Error("Dieser Browser kann Bilder nicht verkleinern. Bitte einen aktuellen Browser verwenden."));
+		}
+		return createImageBitmap(blob, { imageOrientation: "from-image" }).then(function (bitmap) {
+			return variants(bitmap).then(function (vs) {
+				if (bitmap.close) {
+					bitmap.close();
+				}
+				return vs;
+			});
+		}, function () {
+			throw new Error("Die Datei ist kein lesbares Bild.");
+		});
+	}
+
 	function baseName(name) {
 		return String(name || "").replace(/\.[A-Za-z0-9]{1,5}$/, "").slice(0, 120);
 	}
@@ -130,5 +149,5 @@
 		});
 	}
 
-	window.StyrixaMediaUpload = { upload: upload, targetWidths: targetWidths, csrfToken: csrfToken };
+	window.StyrixaMediaUpload = { upload: upload, variants: variantsOf, targetWidths: targetWidths, csrfToken: csrfToken };
 })();

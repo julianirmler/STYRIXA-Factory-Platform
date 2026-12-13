@@ -1,0 +1,42 @@
+<div data-styrixa-template="themes-import" class="themes">
+<p><a href="/admin/themes">← Zurück zu Themes</a></p>
+{{with .Data.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+
+<section class="card" aria-labelledby="import-upload-h">
+	<h2 id="import-upload-h">Inhaltspaket hochladen</h2>
+	<p>Ein Inhaltspaket (ZIP) bringt fertige Seiten und Bilder ins CMS. Alle Seiten entstehen als <strong>Entwurf</strong>, nichts Bestehendes wird überschrieben. Vor dem Import sehen Sie eine Vorschau.</p>
+	<form data-themes-upload="{{"/admin/themes/import"}}" data-themes-upload-kind="import" enctype="multipart/form-data">
+		<label for="import-file">ZIP-Datei (STYRIXA Content-Paket v1, höchstens 50 MB)</label>
+		<input id="import-file" type="file" name="file" accept=".zip,application/zip" required aria-describedby="import-file-hint">
+		<p class="hint" id="import-file-hint">Erlaubt sind höchstens 50 Seiten (Editor-JSON oder Markdown) und 60 Bilder (JPEG, PNG, WebP). Pflichtseiten wie Impressum oder Datenschutz gehören nicht ins Paket – sie werden unter <a href="/admin/rechtliches">Rechtliches</a> gepflegt.</p>
+		<button type="submit">Hochladen und prüfen</button>
+		<p class="hint" role="status" data-themes-upload-status></p>
+	</form>
+</section>
+
+<section class="card" aria-labelledby="import-list-h">
+	<h2 id="import-list-h">Bisherige Importe</h2>
+	{{if .Data.Imports}}
+	<div class="table-box">
+	<table>
+		<thead><tr><th scope="col">Paket</th><th scope="col">Status</th><th scope="col">Hochgeladen</th><th scope="col"><span class="visually-hidden">Aktion</span></th></tr></thead>
+		<tbody>
+		{{range .Data.Imports}}
+			<tr>
+				<td><a class="row-title" href="/admin/themes/import/{{.ID}}">{{.Name}}</a> <span class="hint">{{.Version}}</span></td>
+				<td><span class="badge{{if eq .Status "done"}} badge-ok{{else if eq .Status "running"}} badge-warn{{end}}">{{template "import-status" .Status}}</span></td>
+				<td class="muted">{{.CreatedAt.Format "02.01.2006 15:04"}}</td>
+				<td class="actions"><a href="/admin/themes/import/{{.ID}}">Öffnen<span class="visually-hidden">: {{.Name}}</span></a></td>
+			</tr>
+		{{end}}
+		</tbody>
+	</table>
+	</div>
+	{{else}}
+	<p>Noch kein Inhaltspaket importiert.</p>
+	{{end}}
+</section>
+</div>
+{{define "import-status"}}{{if eq . "checked"}}Geprüft, nicht gestartet{{else if eq . "running"}}Läuft{{else if eq . "done"}}Importiert{{else if eq . "undone"}}Rückgängig gemacht{{end}}{{end}}
+<link rel="stylesheet" href="{{asset "themes/themes.css"}}">
+<script src="{{asset "themes/themes-upload.js"}}" defer></script>

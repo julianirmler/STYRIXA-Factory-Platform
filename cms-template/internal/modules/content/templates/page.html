@@ -94,7 +94,7 @@
 		<ul class="ed-revs">
 		{{- range .}}
 			<li>
-				<span class="ed-rev-what">{{if .Current}}<strong>aktueller Entwurf</strong>{{end}}{{if .Published}}{{if .Current}} · {{end}}<strong>veröffentlicht</strong>{{end}}{{if not (or .Current .Published)}}{{if .Auto}}automatisch{{else}}gespeichert{{end}}{{end}}{{if .HTML}} <span class="tag">HTML</span>{{end}}</span>
+				<span class="ed-rev-what">{{if .Current}}<strong>aktueller Entwurf</strong>{{end}}{{if .Published}}{{if .Current}} · {{end}}<strong>veröffentlicht</strong>{{end}}{{if not (or .Current .Published)}}{{if .Auto}}automatisch{{else}}gespeichert{{end}}{{end}}{{if .HTML}} <span class="tag">HTML</span>{{end}}{{with .Note}} <span class="tag">{{.}}</span>{{end}}</span>
 				<span class="ed-rev-when">{{.Saved}}{{with .Author}} · {{.}}{{end}}</span>
 				<span class="ed-rev-actions">
 					<a href="{{.PreviewURL}}" target="_blank" rel="noopener">Vorschau</a>

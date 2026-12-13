@@ -24,6 +24,7 @@ type pageState struct {
 	page
 	LatestRev int64
 	Legal     bool
+	Imported  bool // aus einem Content-Paket (T.1)
 }
 
 func (p pageState) state() string {
@@ -40,7 +41,7 @@ func (p pageState) state() string {
 func (s *store) pageStates(ctx context.Context) ([]pageState, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+pageCols+`,
 		IFNULL((SELECT MAX(r.id) FROM content_revisions r WHERE r.page_id = content_pages.id), 0),
-		EXISTS (SELECT 1 FROM content_legal l WHERE l.page_id = content_pages.id)
+		EXISTS (SELECT 1 FROM content_legal l WHERE l.page_id = content_pages.id), imported
 		FROM content_pages ORDER BY path COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
@@ -50,7 +51,7 @@ func (s *store) pageStates(ctx context.Context) ([]pageState, error) {
 	for rows.Next() {
 		var p pageState
 		if err := rows.Scan(&p.ID, &p.ParentID, &p.Slug, &p.Path, &p.Title, &p.Status, &p.IsHome, &p.PubRev,
-			&p.UpdatedAt, &p.OwnerID, &p.LatestRev, &p.Legal); err != nil {
+			&p.UpdatedAt, &p.OwnerID, &p.LatestRev, &p.Legal, &p.Imported); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

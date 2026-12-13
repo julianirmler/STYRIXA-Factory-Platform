@@ -1,12 +1,10 @@
 package themes
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"path"
 	"regexp"
@@ -113,113 +111,21 @@ type pkg struct {
 
 // checkZip prüft data vollständig bis auf die Templates (core.CheckTheme).
 func checkZip(data []byte, has func(string) bool, cmsVersion string) (*pkg, error) {
-	if len(data) > maxZipBytes {
-		return nil, fail("Die ZIP-Datei ist zu groß (höchstens 20 MB).")
-	}
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	files, prefix, err := unzip(data, themeRules)
 	if err != nil {
-		return nil, fail("Keine gültige ZIP-Datei. Bitte das Theme als .zip hochladen.")
+		return nil, err
 	}
-	if len(zr.File) > maxEntries {
-		return nil, fail("Das ZIP enthält zu viele Einträge (höchstens %d Dateien).", maxFiles)
-	}
-
-	type entry struct {
-		f    *zip.File
-		name string
-	}
-	var entries []entry
-	seen := map[string]string{}
-	var total uint64
-	for _, f := range zr.File {
-		name := f.Name
-		if name == "__MACOSX" || strings.HasPrefix(name, "__MACOSX/") {
-			continue // Metadaten des macOS-Finders: nie entpackt (Entscheidung 02.12.2026)
-		}
-		isDir := strings.HasSuffix(name, "/")
-		if err := checkPath(strings.TrimSuffix(name, "/")); err != nil {
-			return nil, err
-		}
-		mode := f.Mode()
-		if mode&fs.ModeSymlink != 0 {
-			return nil, fail("„%s“ ist ein symbolischer Link – Links sind in Themes nicht erlaubt.", name)
-		}
-		if isDir != mode.IsDir() || (!isDir && !mode.IsRegular()) {
-			return nil, fail("„%s“ ist keine normale Datei.", name)
-		}
-		if f.Flags&0x1 != 0 {
-			return nil, fail("„%s“ ist verschlüsselt – bitte ein ZIP ohne Passwort hochladen.", name)
-		}
-		key := strings.ToLower(strings.TrimSuffix(name, "/"))
-		if prev, dup := seen[key]; dup {
-			return nil, fail("„%s“ und „%s“ kommen doppelt vor (Groß-/Kleinschreibung zählt nicht).", prev, name)
-		}
-		seen[key] = name
-		if isDir {
-			continue
-		}
-		if len(entries) == maxFiles {
-			return nil, fail("Das Theme hat mehr als %d Dateien.", maxFiles)
-		}
-		total += f.UncompressedSize64
-		if total > maxUnpackedBytes {
-			return nil, fail("Das Theme ist entpackt größer als 20 MB.")
-		}
-		if f.UncompressedSize64 > bombMinBytes && f.UncompressedSize64 > maxRatio*f.CompressedSize64 {
-			return nil, fail("„%s“ ist verdächtig stark komprimiert (mehr als %d : 1) – mögliche Zip-Bombe.", name, maxRatio)
-		}
-		entries = append(entries, entry{f, name})
-	}
-
-	// Ein gemeinsamer Oberordner (zip -r <id>) wird entfernt.
-	prefix := ""
-	if _, root := seen["theme.json"]; !root {
-		for _, e := range entries {
-			top, _, ok := strings.Cut(e.name, "/")
-			if !ok || (prefix != "" && top != prefix) {
-				prefix = ""
-				break
-			}
-			prefix = top
-		}
-		if prefix == "" || seen[strings.ToLower(prefix)+"/theme.json"] == "" {
-			return nil, fail("theme.json fehlt. Sie muss im Theme-Ordner (oder in der Wurzel des ZIPs) liegen.")
-		}
-	}
-
 	p := &pkg{files: map[string][]byte{}}
-	var read int64
-	for _, e := range entries {
-		rel := strings.TrimPrefix(e.name, prefix+"/")
-		if prefix == "" {
-			rel = e.name
-		}
-		if err := checkPlace(rel); err != nil {
+	for _, f := range files {
+		if err := checkPlace(f.rel); err != nil {
 			return nil, err
 		}
-		rc, err := e.f.Open()
-		if err != nil {
-			return nil, fail("„%s“ lässt sich nicht entpacken (beschädigt oder nicht unterstütztes Verfahren).", e.name)
-		}
-		b, err := io.ReadAll(io.LimitReader(rc, int64(e.f.UncompressedSize64)+1))
-		rc.Close()
-		if err != nil {
-			return nil, fail("„%s“ ist beschädigt.", e.name)
-		}
-		if uint64(len(b)) != e.f.UncompressedSize64 {
-			return nil, fail("„%s“: Größenangabe im ZIP stimmt nicht (beschädigt oder manipuliert).", e.name)
-		}
-		read += int64(len(b))
-		if read > maxUnpackedBytes {
-			return nil, fail("Das Theme ist entpackt größer als 20 MB.")
-		}
-		if err := checkContent(rel, b); err != nil {
+		if err := checkContent(f.rel, f.data); err != nil {
 			return nil, err
 		}
-		p.files[rel] = b
+		p.files[f.rel] = f.data
+		p.bytes += int64(len(f.data))
 	}
-	p.bytes = read
-
 	if err := p.checkManifest(prefix, has, cmsVersion); err != nil {
 		return nil, err
 	}
@@ -228,7 +134,10 @@ func checkZip(data []byte, has func(string) bool, cmsVersion string) (*pkg, erro
 
 // checkPath lehnt alles ab, was den Theme-Ordner verlassen oder etwas
 // verstecken kann.
-func checkPath(name string) error {
+func checkPath(name string) error { return checkPathIn(name, "Theme-Ordner") }
+
+// checkPathIn: wie checkPath; folder benennt den Ordner in der Meldung.
+func checkPathIn(name, folder string) error {
 	switch {
 	case name == "":
 		return fail("Das ZIP enthält einen Eintrag ohne Namen.")
@@ -242,7 +151,7 @@ func checkPath(name string) error {
 	for _, seg := range strings.Split(name, "/") {
 		switch {
 		case seg == ".." || seg == ".":
-			return fail("„%s“: Pfad verlässt den Theme-Ordner (Zip-Slip) – nicht erlaubt.", name)
+			return fail("„%s“: Pfad verlässt den %s (Zip-Slip) – nicht erlaubt.", name, folder)
 		case strings.HasPrefix(seg, "."):
 			return fail("„%s“: versteckte Dateien und Ordner (z. B. .git, .DS_Store, .htaccess) sind nicht erlaubt.", name)
 		case !segmentRE.MatchString(seg):

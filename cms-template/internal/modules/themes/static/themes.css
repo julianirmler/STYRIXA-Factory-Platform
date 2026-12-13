@@ -8,3 +8,12 @@
 .themes-card.is-active { border-width: 2px; }
 .themes-card img { width: min(240px, 100%); height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); }
 .themes-card p { margin: .25rem 0; }
+
+/* Content-Import (Session T.1) */
+.import-notes { padding-left: 2rem; margin: .75rem 0; }
+.import-notes li + li { margin-top: .25rem; }
+.import-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: .75rem; }
+.import-actions form { margin: 0; }
+.import-actions button, .import-progress button { min-height: 44px; }
+.import-run progress, .import-progress progress { display: block; width: 100%; height: 1rem; margin-top: .25rem; }
+.import table td { vertical-align: top; }
