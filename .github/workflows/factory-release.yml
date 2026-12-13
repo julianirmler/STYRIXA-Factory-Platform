@@ -1,0 +1,106 @@
+# Baut die Factory als signiertes Paket (F.2, ADR-017): EIN Programm factory-api
+# mit eingebettetem factory-ui und CHANGELOG.md, für linux/amd64 und linux/arm64,
+# reproduzierbar (scripts/factory-package.sh) und mit demselben ed25519-Schlüssel
+# signiert wie die CMS-Pakete.
+#
+#   Push auf main      → überschreibt das Vorab-Release factory-edge
+#                        (Version edge-<Commit-Zeit UTC>-<Commit>; Testsystem holt es per Timer)
+#   Tag factory-vX.Y.Z → Release factory-vX.Y.Z (Version X.Y.Z; Produktiv per Befehl)
+#
+# Die Server holen die Pakete selbst (factory-api update), bei GitHub liegen keine
+# Server-Zugangsdaten. Factory-Releases werden nie als „latest“ markiert; der
+# Katalog der Factory ignoriert factory-* ohnehin.
+name: Factory-Release
+on:
+  push:
+    branches: [main]
+    tags: ["factory-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: factory-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: |
+            factory-api/go.sum
+            cms-template/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: factory-ui/package-lock.json
+
+      - name: Version und Kanal
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            v=${REF_NAME#factory-v}
+            echo "$v" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || { echo "Tag muss factory-vX.Y.Z heißen"; exit 1; }
+            echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            when=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%dT%H%M%SZ HEAD)
+            v="edge-$when-$(git rev-parse --short=12 HEAD)"
+            echo "tag=factory-edge" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Version: $v"
+
+      - name: Changelog-Abschnitt (Tag ohne Abschnitt bricht ab)
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: cd factory-api && go run ./tools/changelog "$TAG" ../CHANGELOG.md > ../release-notes.md
+
+      - name: Tests der factory-api
+        run: cd factory-api && go vet ./... && go test ./internal/news ./internal/selfupdate ./cmd/...
+
+      - name: UI bauen
+        run: cd factory-ui && npm ci && npm run build && npm test
+
+      - name: Paket bauen (linux/amd64, linux/arm64)
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: scripts/factory-package.sh "$VERSION" dist linux/amd64 linux/arm64
+
+      - name: Prüfsummen + Signatur
+        env:
+          STYRIXA_SIGNING_KEY: ${{ secrets.STYRIXA_SIGNING_KEY }}
+        run: |
+          cd dist && sha256sum styrixa-factory_*.tar.gz > SHA256SUMS && cd ..
+          [ "$(wc -l < dist/SHA256SUMS)" -eq 2 ] || { echo "Nicht beide Plattformen gebaut"; exit 1; }
+          (cd cms-template && go run ./tools/sign ../dist/SHA256SUMS)
+          # Gegenprobe mit dem öffentlichen Schlüssel, der in der factory-api steckt
+          pub=$(sed -n 's/^const ReleasePublicKey = "\(.*\)"$/\1/p' factory-api/internal/catalog/release.go)
+          (cd cms-template && go run ./tools/sign -verify -pub "$pub" ../dist/SHA256SUMS)
+
+      - name: Vorab-Release factory-edge ersetzen
+        if: github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          gh release delete factory-edge --cleanup-tag --yes 2>/dev/null || true
+          gh release create factory-edge dist/* --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "STYRIXA Factory edge ($VERSION)" \
+            --notes "Automatischer Stand von main ($GITHUB_SHA) für das Testsystem. Nicht für den Produktivbetrieb."
+
+      - name: Release factory-vX.Y.Z
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: gh release create "$TAG" dist/* --latest=false --title "STYRIXA Factory $VERSION" --notes-file release-notes.md

@@ -1,5 +1,5 @@
 # STYRIXA Factory Platform – lokale Befehle (identisch zur CI)
-.PHONY: test smoke cgo matrix repro ui check release-local
+.PHONY: test smoke cgo matrix repro ui factory check release-local
 
 # Pflichtmodule (modules.json „required“): ohne sie fehlen Seiten in den CMS-Tests.
 CMS_TAGS := mod_content mod_dashboard
@@ -37,7 +37,12 @@ ui:
 	# Einwilligungs-Logik für Google Analytics (Session 4.7)
 	node --test cms-template/internal/modules/seo/*.test.js
 
-check: test smoke cgo matrix repro ui
+# Factory als Paket (F.2): UI eingebettet, zweimal gebaut (zweiter Lauf ohne
+# Build-Cache, UI frisch gebaut) → gleiche SHA-256. Braucht npm ci (Ziel ui).
+factory:
+	scripts/factory-repro.sh linux/amd64
+
+check: test smoke cgo matrix repro ui factory
 	@test -z "$$(gofmt -l cms-template factory-api)" || (gofmt -l cms-template factory-api; echo "gofmt!"; exit 1)
 	@echo "Alles grün."
 

@@ -44,12 +44,13 @@ jobs:
         run: |
           echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "Ungültige Version"; exit 1; }
           [ -z "$MODULES" ] || echo "$MODULES" | grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' || { echo "Ungültige Modul-Liste"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.version }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
+          cache-dependency-path: cms-template/go.sum
       - name: Kombination gegen modules.json prüfen (gleicher Code wie die Matrix)
         id: check
         env:
@@ -91,18 +92,19 @@ jobs:
       matrix:
         target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.version }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ needs.check.outputs.goversion }}
+          cache-dependency-path: cms-template/go.sum
       - env:
           STYRIXA_VERSION: ${{ inputs.version }}
           MODULES: ${{ inputs.modules }}
           TARGET: ${{ matrix.target }}
         run: scripts/matrix-build.sh "$TARGET" dist -check "$MODULES"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ strategy.job-index }}
           path: dist/
@@ -111,13 +113,14 @@ jobs:
     needs: [check, build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.version }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
-      - uses: actions/download-artifact@v4
+          cache-dependency-path: cms-template/go.sum
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -148,7 +151,7 @@ jobs:
     if: ${{ !cancelled() && needs.check.result == 'success' && (needs.publish.result == 'success' || needs.check.outputs.exists == 'true') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - name: Kombination in builds/bestellt.json eintragen

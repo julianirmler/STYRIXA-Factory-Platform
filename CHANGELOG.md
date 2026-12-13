@@ -9,6 +9,14 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 
 ## [Unveröffentlicht]
 
+### Neu
+- [Factory] „Neuigkeiten“ in der Kopfzeile: alle Änderungen an CMS und Factory, filterbar nach Bereich; das Testsystem zeigt zusätzlich, was noch nicht veröffentlicht ist
+- [Betrieb] Die Factory ist ein einziges signiertes Programm mit eingebauter Oberfläche und aktualisiert sich selbst (`factory-api update --channel edge|stable`): Signatur prüfen, umschalten, bei Fehler automatisch zurück auf die vorige Version
+- [Betrieb] Vorlagen für die Dienste am Server; das Testsystem holt neue Stände alle 15 Minuten selbst, das Produktivsystem nur per Befehl
+
+### Geändert
+- [Betrieb] Der Text jedes Releases kommt aus diesem Changelog; ein Release ohne Changelog-Abschnitt wird nicht veröffentlicht
+
 ## [v0.5.0] – 2026-12-13
 
 ### Neu

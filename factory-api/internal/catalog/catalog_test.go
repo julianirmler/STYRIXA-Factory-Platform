@@ -29,20 +29,20 @@ import (
 // ---- Fake-GitHub ----
 
 type fakeGitHub struct {
-	srv  *httptest.Server
-	mu   sync.Mutex
-	tag  string
-	file map[string][]byte
-	hits atomic.Int64
+	srv *httptest.Server
+	mu  sync.Mutex
+	tag string
+	// latest: Tag, den /releases/latest meldet (leer = tag). Ein factory-*-Tag
+	// zwingt den Katalog in die Release-Liste (F.2).
+	latest string
+	file   map[string][]byte
+	hits   atomic.Int64
 }
 
 func newFakeGitHub(t *testing.T) *fakeGitHub {
 	f := &fakeGitHub{tag: "v9.9.9", file: map[string][]byte{}}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /repos/o/r/releases/latest", func(w http.ResponseWriter, r *http.Request) {
-		f.hits.Add(1)
-		f.mu.Lock()
-		defer f.mu.Unlock()
+	cms := func() map[string]any {
 		type asset struct {
 			Name string `json:"name"`
 			Size int    `json:"size"`
@@ -52,7 +52,28 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 		for n, b := range f.file {
 			as = append(as, asset{n, len(b), f.srv.URL + "/dl/" + n})
 		}
-		json.NewEncoder(w).Encode(map[string]any{"tag_name": f.tag, "assets": as})
+		return map[string]any{"tag_name": f.tag, "assets": as}
+	}
+	mux.HandleFunc("GET /repos/o/r/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		f.hits.Add(1)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if f.latest != "" {
+			json.NewEncoder(w).Encode(map[string]any{"tag_name": f.latest, "assets": []any{}})
+			return
+		}
+		json.NewEncoder(w).Encode(cms())
+	})
+	mux.HandleFunc("GET /repos/o/r/releases", func(w http.ResponseWriter, r *http.Request) {
+		f.hits.Add(1)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		json.NewEncoder(w).Encode([]any{
+			map[string]any{"tag_name": "factory-edge", "prerelease": true},
+			map[string]any{"tag_name": "factory-v1.0.0"},
+			map[string]any{"tag_name": "v99.0.0", "draft": true},
+			cms(),
+		})
 	})
 	mux.HandleFunc("GET /dl/{name}", func(w http.ResponseWriter, r *http.Request) {
 		f.hits.Add(1)
@@ -193,6 +214,30 @@ func TestPublicKeyMatchesCMS(t *testing.T) {
 	m := regexp.MustCompile(`const ReleasePublicKey = "([^"]+)"`).FindSubmatch(b)
 	if m == nil || string(m[1]) != ReleasePublicKey {
 		t.Fatalf("ReleasePublicKey weicht vom CMS ab: %q", m)
+	}
+}
+
+// F.2: Factory-Releases (factory-v*, factory-edge) liegen im selben Repository.
+// Meldet GitHub eines davon als „latest“, nimmt der Katalog das neueste CMS-Release.
+func TestCatalogIgnoresFactoryReleases(t *testing.T) {
+	pub, priv := newKey(t)
+	f := newFakeGitHub(t)
+	publish(t, f, priv, releaseOpts{})
+	f.latest = "factory-v1.0.0"
+	c := &Catalog{Repo: "o/r", APIBase: f.srv.URL, PublicKey: pub, CacheDir: t.TempDir(), HTTP: f.srv.Client()}
+	if err := c.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if tag, _, _, _ := c.Modules(context.Background()); tag != "v9.9.9" {
+		t.Errorf("Tag %q, erwartet v9.9.9", tag)
+	}
+	for _, tt := range []struct {
+		tag  string
+		want bool
+	}{{"v0.5.0", true}, {"v1", true}, {"factory-v1.0.0", false}, {"factory-edge", false}, {"vx", false}, {"", false}} {
+		if got := isCMSRelease(tt.tag); got != tt.want {
+			t.Errorf("isCMSRelease(%q) = %v", tt.tag, got)
+		}
 	}
 }
 

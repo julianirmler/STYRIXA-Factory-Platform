@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AlertTriangle, Check, Clock, Copy, ExternalLink, Loader2, Lock, LogOut, RotateCcw, Shield, X } from "lucide-react";
+import { AlertTriangle, Check, Clock, Copy, ExternalLink, Loader2, Lock, LogOut, Newspaper, RotateCcw, Shield, X } from "lucide-react";
 import { getBuild, getCatalog, selectPackage, startBuild, streamDeploy as apiStreamDeploy } from "./lib/api.js";
 import {
   availability,
@@ -13,6 +13,8 @@ import {
 } from "./lib/build.js";
 import { normalize, toggle as toggleSelection } from "./lib/selection.js";
 import { ENV_TEXT } from "./lib/auth.js";
+import { NEWS_HASH } from "./lib/news.js";
+import News from "./News.jsx";
 import { formatSize, moduleLabel, moduleMeta, targetMeta } from "./lib/moduleMeta.js";
 import { activePreset, groupModules, presetSelection, PRESETS } from "./lib/presets.js";
 import {
@@ -69,6 +71,17 @@ export default function StyrixaFactoryConfigurator({ env = "local", onLogout }) 
   const [catalogTry, setCatalogTry] = useState(0);
 
   const [step, setStep] = useState(1);
+
+  // Hash-Ansicht (#neuigkeiten): Link in der Kopfzeile, Zurück-Taste schließt sie.
+  const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
+  useEffect(() => {
+    const onHash = () => {
+      setHash(window.location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [selected, setSelected] = useState(() => new Set(["seo", "media"]));
   const [target, setTarget] = useState("linux/amd64");
   const [notice, setNotice] = useState(null);
@@ -342,10 +355,19 @@ export default function StyrixaFactoryConfigurator({ env = "local", onLogout }) 
     setTimeout(() => deployBtnRef.current?.focus(), 0);
   }
 
+  /* ---- Neuigkeiten (F.2): eigene Ansicht über #neuigkeiten, der Zustand der Factory bleibt erhalten ---- */
+  if (hash === NEWS_HASH) {
+    return (
+      <Shell env={env} onLogout={onLogout} news="current">
+        <News />
+      </Shell>
+    );
+  }
+
   /* ---- Lade- und Fehlerzustand des Katalogs ---- */
   if (!catalog) {
     return (
-      <Shell env={env} onLogout={onLogout}>
+      <Shell env={env} onLogout={onLogout} news>
         <main className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-32 text-center">
           {catalogError ? (
             <>
@@ -374,7 +396,7 @@ export default function StyrixaFactoryConfigurator({ env = "local", onLogout }) 
       : "";
 
   return (
-    <Shell env={env} onLogout={onLogout} step={view} locked={depLocked} canGo={(n) => n < view} onStep={goTo}>
+    <Shell env={env} onLogout={onLogout} news step={view} locked={depLocked} canGo={(n) => n < view} onStep={goTo}>
       <main className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 pt-6 pb-12 md:px-8 md:pt-10 md:pb-14 lg:flex-row lg:items-start">
         {view === 1 && (
           <>
@@ -662,7 +684,8 @@ export default function StyrixaFactoryConfigurator({ env = "local", onLogout }) 
 }
 
 /* ------------------------- Rahmen ------------------------- */
-export function Shell({ env = "local", onLogout, step, locked, canGo, onStep, children }) {
+// news: Link „Neuigkeiten“ in der Kopfzeile (nur nach der Anmeldung); "current" auf der Seite selbst.
+export function Shell({ env = "local", onLogout, news, step, locked, canGo, onStep, children }) {
   return (
     <div className="min-h-screen bg-surface font-sans text-ink antialiased">
       {ENV_TEXT[env] && (
@@ -720,14 +743,27 @@ export function Shell({ env = "local", onLogout, step, locked, canGo, onStep, ch
               </ol>
             </nav>
           )}
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              className={`${step ? "" : "ml-auto "}inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white`}
-            >
-              <LogOut aria-hidden="true" className="h-4 w-4" /> Abmelden
-            </button>
+          {(news || onLogout) && (
+            <div className={`${step ? "" : "ml-auto "}flex flex-wrap items-center gap-1`}>
+              {news && (
+                <a
+                  href={NEWS_HASH}
+                  aria-current={news === "current" ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium no-underline hover:bg-white/10 hover:text-white ${news === "current" ? "bg-white/10 text-white" : "text-slate-200"}`}
+                >
+                  <Newspaper aria-hidden="true" className="h-4 w-4" /> Neuigkeiten
+                </a>
+              )}
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white"
+                >
+                  <LogOut aria-hidden="true" className="h-4 w-4" /> Abmelden
+                </button>
+              )}
+            </div>
           )}
         </div>
       </header>

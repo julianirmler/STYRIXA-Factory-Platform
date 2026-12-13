@@ -228,3 +228,10 @@ func shellQuote(s string) string {
 func releaseID(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
 
 var reRelease = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z$`)
+
+// ReleaseID und IsReleaseID: Namensschema der Release-Ordner, auch für das
+// Selbst-Update der Factory (F.2) – gleiche Ordnerstruktur wie beim SSH-Deploy.
+func ReleaseID(t time.Time) string { return releaseID(t) }
+
+// IsReleaseID meldet, ob name ein Release-Ordner nach ReleaseID ist.
+func IsReleaseID(name string) bool { return reRelease.MatchString(name) }

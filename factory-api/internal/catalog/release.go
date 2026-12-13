@@ -57,3 +57,21 @@ func parseSums(sums []byte) (map[string]string, error) {
 	}
 	return out, sc.Err()
 }
+
+// VerifySums prüft die ed25519-Signatur sigB64 über eine SHA256SUMS-Datei mit
+// dem öffentlichen Schlüssel pubB64 (leer = ReleasePublicKey) und liefert erst
+// danach ihre Einträge (Dateiname → hex). Genutzt vom Selbst-Update der
+// Factory (F.2), das dieselbe Vertrauenskette wie die CMS-Pakete verwendet.
+func VerifySums(pubB64 string, sums, sigB64 []byte) (map[string]string, error) {
+	if pubB64 == "" {
+		pubB64 = ReleasePublicKey
+	}
+	if err := verifySignature(pubB64, sums, sigB64); err != nil {
+		return nil, err
+	}
+	return parseSums(sums)
+}
+
+// ExtractBinary entpackt aus dem tar.gz tgz genau eine reguläre Datei name
+// nach dst (0755) und lehnt alles andere ab (weitere Einträge, Links, zu groß).
+func ExtractBinary(tgz, name, dst string) error { return extractBinary(tgz, name, dst) }

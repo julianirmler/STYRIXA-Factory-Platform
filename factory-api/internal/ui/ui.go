@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"io/fs"
 	"net/http"
 	"os"
 	"strings"
@@ -13,8 +14,11 @@ const CSP = "default-src 'self'; img-src 'self' data:; connect-src 'self'; base-
 
 // Handler liefert die Dateien aus dir aus. os.DirFS lehnt Pfade mit ".."
 // ab, Verzeichnislisten gibt es nicht. /api/ bleibt der API vorbehalten.
-func Handler(dir string) http.Handler {
-	files := http.FileServerFS(os.DirFS(dir))
+func Handler(dir string) http.Handler { return HandlerFS(os.DirFS(dir)) }
+
+// HandlerFS liefert die Dateien aus fsys aus (z. B. das eingebettete UI, Bundled).
+func HandlerFS(fsys fs.FS) http.Handler {
+	files := http.FileServerFS(fsys)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		if strings.HasPrefix(p, "/api/") || (p != "/" && strings.HasSuffix(p, "/")) {

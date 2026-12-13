@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/auth"
@@ -70,6 +71,7 @@ var apiRoutes = []struct{ method, path string }{
 	{"POST", "/api/builds"},
 	{"GET", "/api/builds/media"},
 	{"GET", "/api/session"},
+	{"GET", "/api/news"},
 	{"GET", "/api/gibt-es-nicht"},
 	{"GET", "/api"},
 }
@@ -349,4 +351,75 @@ func groupFour(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// F.2: /healthz meldet die Version nur direkt am Server (für das Selbst-Update),
+// nicht über den Proxy.
+func TestHealthzVersionOnlyDirect(t *testing.T) {
+	cfg := testConfig(t, auth.EnvTest)
+	cfg.version = "edge-20261213T101500Z-abc1234"
+	h := mustServer(t, cfg).handler
+	if rec := do(h, "GET", "/healthz", "", nil, nil); rec.Code != 200 || rec.Header().Get("X-Styrixa-Factory-Version") != cfg.version {
+		t.Errorf("direkt: %d %q", rec.Code, rec.Header().Get("X-Styrixa-Factory-Version"))
+	}
+	if rec := do(h, "GET", "/healthz", "", nil, map[string]string{"X-Forwarded-For": "203.0.113.9"}); rec.Header().Get("X-Styrixa-Factory-Version") != "" {
+		t.Error("Version über den Proxy sichtbar")
+	}
+	r := httptest.NewRequest("GET", "/healthz", nil)
+	r.RemoteAddr = "203.0.113.9:1234"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if rec.Header().Get("X-Styrixa-Factory-Version") != "" {
+		t.Error("Version für fremde Adresse sichtbar")
+	}
+}
+
+// F.2: Neuigkeiten – Testsystem mit „Unveröffentlicht“, Produktiv ohne; nur mit Sitzung.
+func TestNewsByEnv(t *testing.T) {
+	src := []byte("## [Unveröffentlicht]\n### Neu\n- [Factory] Neuigkeiten\n\n## [v1.0.0] – 2026-12-01\n### Neu\n- [CMS] Seiten\n")
+	for _, tt := range []struct {
+		env  string
+		want int
+	}{{auth.EnvTest, 2}, {auth.EnvProd, 1}, {auth.EnvLocal, 2}} {
+		cfg := testConfig(t, tt.env)
+		cfg.changelog, cfg.version = src, "1.2.3"
+		s := mustServer(t, cfg)
+		var c *http.Cookie
+		if tt.env != auth.EnvLocal {
+			c = login(t, s.handler)
+		}
+		rec := do(s.handler, "GET", "/api/news", "", c, nil)
+		var body struct {
+			Version  string
+			Releases []struct{ Version string }
+		}
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &body) != nil || len(body.Releases) != tt.want || body.Version != "1.2.3" {
+			t.Errorf("%s: %d %s", tt.env, rec.Code, rec.Body)
+		}
+	}
+}
+
+// F.2: Ohne --ui liefert der Paket-Build das eingebettete UI aus.
+func TestBundledUI(t *testing.T) {
+	cfg := testConfig(t, auth.EnvLocal)
+	cfg.uiFS = fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>STYRIXA Factory</title>")}}
+	h := mustServer(t, cfg).handler
+	rec := do(h, "GET", "/", "", nil, nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "STYRIXA Factory") || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "default-src 'self'") {
+		t.Errorf("%d %q %s", rec.Code, rec.Header().Get("Content-Security-Policy"), rec.Body)
+	}
+}
+
+// login meldet das Test-Konto an und liefert das Sitzungs-Cookie.
+func login(t *testing.T, h http.Handler) *http.Cookie {
+	t.Helper()
+	code := auth.CodeAt(testSecret, time.Now())
+	rec := do(h, "POST", auth.PathLogin, `{"name":"admin","password":"`+testPassword+`","code":"`+code+`"}`, nil, nil)
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == auth.CookieName {
+			return c
+		}
+	}
+	t.Fatalf("Anmeldung: %d %s", rec.Code, rec.Body)
+	return nil
 }

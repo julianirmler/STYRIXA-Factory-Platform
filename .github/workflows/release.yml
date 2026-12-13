@@ -4,6 +4,9 @@
 # den Vorbau aller Kombinationen aus ADR-004). Jede andere gültige Kombination baut
 # build.yml bei der ersten Bestellung nach – reproduzierbar mit derselben Go-Version
 # (Asset GOVERSION) und demselben Schlüssel.
+#
+# F.2: Ohne Abschnitt „## [<tag>] – JJJJ-MM-TT“ in CHANGELOG.md bricht das Release
+# ab, bevor gebaut wird; der Abschnitt wird zum Text des GitHub-Releases.
 name: Release
 on:
   push:
@@ -13,23 +16,38 @@ permissions:
   contents: write
 
 jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: factory-api/go.sum
+      - name: Changelog-Abschnitt für den Tag (fehlt er, bricht das Release ab)
+        env:
+          TAG: ${{ github.ref_name }}
+        run: cd factory-api && go run ./tools/changelog "$TAG" ../CHANGELOG.md
+
   build:
+    needs: changelog
     runs-on: ubuntu-latest
     strategy:
       matrix:
         target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
+          cache-dependency-path: cms-template/go.sum
       - run: scripts/matrix-build.sh ${{ matrix.target }} dist -lists ../builds/vorlagen.json,../builds/bestellt.json
         env:
           STYRIXA_VERSION: ${{ github.ref_name }}
       - name: Go-Version für Nachbauten festhalten
         if: strategy.job-index == 0
         run: go env GOVERSION > dist/GOVERSION
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ strategy.job-index }}
           path: dist/
@@ -38,11 +56,14 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
-      - uses: actions/download-artifact@v4
+          cache-dependency-path: |
+            cms-template/go.sum
+            factory-api/go.sum
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -57,4 +78,9 @@ jobs:
       - name: GitHub-Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/* --title "STYRIXA CMS ${{ github.ref_name }}" --generate-notes
+          TAG: ${{ github.ref_name }}
+        # Text aus CHANGELOG.md; --latest, weil der Katalog /releases/latest liest
+        # (Factory-Releases factory-* werden nie „latest“).
+        run: |
+          (cd factory-api && go run ./tools/changelog "$TAG" ../CHANGELOG.md) > release-notes.md
+          gh release create "$TAG" dist/* --latest --title "STYRIXA CMS $TAG" --notes-file release-notes.md

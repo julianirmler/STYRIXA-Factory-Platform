@@ -11,11 +11,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
-      - uses: actions/setup-python@v5
+          cache-dependency-path: |
+            cms-template/go.sum
+            factory-api/go.sum
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install pyftpdlib pyopenssl
@@ -36,13 +39,15 @@ jobs:
         run: make cgo
       - name: Alle Modul-Kombinationen bauen + Negativtests
         run: make matrix
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: factory-ui/package-lock.json
       - name: UI bauen und testen
         run: make ui
+      - name: Factory-Paket reproduzierbar (UI eingebettet)
+        run: make factory
 
   cross:
     needs: check
@@ -51,8 +56,9 @@ jobs:
       matrix:
         target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
+          cache-dependency-path: cms-template/go.sum
       - run: scripts/matrix-build.sh ${{ matrix.target }}

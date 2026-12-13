@@ -48,3 +48,10 @@ func IsHTTPS(r *http.Request) bool {
 	_, loop := fromLoopback(r)
 	return loop && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
+
+// IsDirect: Anfrage direkt am Server (Loopback) und nicht über den Proxy –
+// nginx setzt immer X-Forwarded-For.
+func IsDirect(r *http.Request) bool {
+	_, loop := fromLoopback(r)
+	return loop && len(r.Header.Values("X-Forwarded-For")) == 0
+}

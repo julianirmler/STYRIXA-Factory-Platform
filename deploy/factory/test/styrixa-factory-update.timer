@@ -1,0 +1,12 @@
+# Alle 15 Minuten nach einem neuen Stand von main schauen (nur Testsystem).
+[Unit]
+Description=STYRIXA Factory – Update alle 15 Minuten (Kanal edge)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

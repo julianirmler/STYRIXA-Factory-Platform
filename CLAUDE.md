@@ -47,9 +47,12 @@ cd factory-ui && npm ci && npm run dev
 
 # UI gebaut über die factory-api ausliefern
 cd factory-ui && npm run build && cd ../factory-api && go run ./cmd/factory-api --ui ../factory-ui/dist
+
+# Factory als ein Programm (UI + CHANGELOG.md eingebettet, F.2); vorher UI bauen
+scripts/factory-package.sh 1.2.3 dist linux/amd64
 ```
 
-Vor jedem Commit: **`make check`** (gofmt, Tests, CGO-Prüfung, Build aller gültigen Kombinationen, Negativtests für fehlende Abhängigkeiten, UI-Build + `node --test`). Die CI macht dasselbe zusätzlich für alle 4 Plattformen.
+Vor jedem Commit: **`make check`** (gofmt, Tests, CGO-Prüfung, Build aller gültigen Kombinationen, Negativtests für fehlende Abhängigkeiten, UI-Build + `node --test`, reproduzierbares Factory-Paket). Die CI macht dasselbe zusätzlich für alle 4 Plattformen.
 
 ## Konventionen
 

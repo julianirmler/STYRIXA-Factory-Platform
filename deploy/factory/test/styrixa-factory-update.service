@@ -1,0 +1,15 @@
+# Selbst-Update des Testsystems (Kanal edge = jeder Stand von main), gestartet vom Timer.
+# Prüft Signatur und Prüfsumme, schaltet um, startet styrixa-factory neu und schaltet
+# zurück, wenn /healthz nicht gesund wird. Gleiche Version → nichts zu tun.
+# Lädt bewusst keine factory.env: das Update braucht keine Zugangsdaten.
+[Unit]
+Description=STYRIXA Factory – Update (Kanal edge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/factory/current/factory-api update --channel edge --base %h/factory --service styrixa-factory --health http://127.0.0.1:8091/healthz
+TimeoutStartSec=15min
+UMask=0022
+NoNewPrivileges=yes

@@ -1,0 +1,22 @@
+# STYRIXA Factory – Produktivsystem (factory.styrixa.at), systemd-User-Dienst (F.2/F.3).
+# Ablage: ~/.config/systemd/user/styrixa-factory.service des Produktiv-Systembenutzers.
+# Lauscht nur auf 127.0.0.1:8090; öffentlich nur über den nginx-Proxy von Plesk (ADR-017).
+# ~/factory/factory.env (Rechte 0600) enthält STYRIXA_BUILD_TOKEN für Build bei Bedarf
+# (fein abgestuftes Token, nur „Actions: read and write“ auf dieses Repository).
+# Updates nur per Befehl: factory-api update --channel stable (kein Timer).
+[Unit]
+Description=STYRIXA Factory (Produktivsystem)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/factory/factory.env
+ExecStart=%h/factory/current/factory-api --env prod --addr 127.0.0.1:8090 --data %h/factory/data --cache %h/factory/cache
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

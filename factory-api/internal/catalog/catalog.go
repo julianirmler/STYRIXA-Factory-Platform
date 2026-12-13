@@ -224,20 +224,31 @@ func (c *Catalog) fetchRelease(ctx context.Context) (*release, error) {
 	if base == "" {
 		base = "https://api.github.com"
 	}
-	var meta struct {
-		TagName string `json:"tag_name"`
-		Assets  []struct {
-			Name string `json:"name"`
-			Size int64  `json:"size"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
-	}
-	b, err := c.get(ctx, strings.TrimRight(base, "/")+"/repos/"+c.Repo+"/releases/latest", maxReleaseJSON, true)
+	api := strings.TrimRight(base, "/") + "/repos/" + c.Repo + "/releases"
+	var meta releaseMeta
+	b, err := c.get(ctx, api+"/latest", maxReleaseJSON, true)
 	if err != nil {
 		return nil, fmt.Errorf("release: %w", err)
 	}
 	if err := json.Unmarshal(b, &meta); err != nil {
 		return nil, fmt.Errorf("release: %w", err)
+	}
+	if !isCMSRelease(meta.TagName) {
+		// F.2: Releases der Factory selbst (factory-v*, factory-edge) tragen eigene
+		// Tag-Präfixe. Ist eines davon als „latest“ markiert, gilt das neueste
+		// veröffentlichte CMS-Release (v*) aus der Liste.
+		if b, err = c.get(ctx, api+"?per_page=50", maxReleaseJSON, true); err != nil {
+			return nil, fmt.Errorf("release: %w", err)
+		}
+		var list []releaseMeta
+		if err := json.Unmarshal(b, &list); err != nil {
+			return nil, fmt.Errorf("release: %w", err)
+		}
+		i := slices.IndexFunc(list, func(m releaseMeta) bool { return !m.Draft && !m.Prerelease && isCMSRelease(m.TagName) })
+		if i < 0 {
+			return nil, errors.New("release: kein CMS-Release (v*) gefunden")
+		}
+		meta = list[i]
 	}
 	r := &release{tag: meta.TagName, assets: map[string]asset{}}
 	for _, a := range meta.Assets {
@@ -286,6 +297,23 @@ func (c *Catalog) fetchRelease(ctx context.Context) (*release, error) {
 	r.modules, r.targets = m.Modules, m.Targets
 	c.mergeExtraSums(ctx, r)
 	return r, nil
+}
+
+type releaseMeta struct {
+	TagName    string `json:"tag_name"`
+	Draft      bool   `json:"draft"`
+	Prerelease bool   `json:"prerelease"`
+	Assets     []struct {
+		Name string `json:"name"`
+		Size int64  `json:"size"`
+		URL  string `json:"browser_download_url"`
+	} `json:"assets"`
+}
+
+// isCMSRelease: CMS-Releases heißen v<Zahl>…; die Factory-Releases (factory-*)
+// liegen im selben Repository und gehören nicht in den Katalog.
+func isCMSRelease(tag string) bool {
+	return len(tag) > 1 && tag[0] == 'v' && tag[1] >= '0' && tag[1] <= '9'
 }
 
 // mergeExtraSums übernimmt die Prüfsummen nachgebauter Kombinationen

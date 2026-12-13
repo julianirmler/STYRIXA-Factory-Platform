@@ -206,4 +206,10 @@ Erlaubte Abhängigkeiten: `modernc.org/sqlite`, `golang.org/x/crypto`. Sonst nur
 - **Testsystem ohne Build bei Bedarf.** Nur vorgebaute Pakete. Kein Build-Token am Testsystem, damit Test-Bestellungen weder `builds/bestellt.json` noch echte Releases verändern.
 - Beide Systeme auf dem bestehenden VPS, je als eigenes Plesk-Abonnement mit eigenem Systembenutzer.
 
+**Umsetzung (F.2, 13.12.2026):**
+- Paket `styrixa-factory_<version>_linux_{amd64,arm64}.tar.gz` mit genau einem Programm `factory-api` (Build-Tag `bundle`: UI per `go:embed`, `CHANGELOG.md` für „Neuigkeiten“), gebaut von `scripts/factory-package.sh`, reproduzierbar (`make factory`), signiert in `SHA256SUMS` mit demselben Schlüssel wie die CMS-Pakete. Version und Kanal stehen im **signierten** Dateinamen: `edge-<Commit-Zeit UTC>-<Commit>` bzw. `X.Y.Z`.
+- Workflow `factory-release.yml`: `main` ersetzt das Vorab-Release `factory-edge`, Tags `factory-vX.Y.Z` erzeugen ein Release; beide nie „latest“. Der Katalog nimmt nur Tags `v<Zahl>…` und weicht auf die Release-Liste aus, falls doch ein `factory-*` „latest“ ist.
+- `factory-api update --channel edge|stable`: lädt ohne Token, prüft Signatur, SHA-256, Kanal, (bei stable) Tag = Version und verweigert ältere Versionen; entpackt nach `releases/<zeit>/`, prüft `factory-api version`, stellt `current` atomar um, `systemctl --user restart`, wartet auf `/healthz` mit Versions-Header (nur direkt über Loopback sichtbar). Nicht gesund → vorherige Version wieder aktiv, kaputter Ordner gelöscht, Exit-Code 1. Behält 3 Versionen, Sperrdatei gegen parallele Läufe.
+- Vorlagen `deploy/factory/` (Test mit Timer alle 15 Min., Produktiv ohne).
+
 **Warum:** Günstigste Lösung, die die Factory sicher online bringt, ohne 6.1 vorzuziehen und ohne zusätzlichen Server. Die Trennung über Systembenutzer und das fehlende Token im Test verhindern, dass Tests das Produktivsystem berühren.

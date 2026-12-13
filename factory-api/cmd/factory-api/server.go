@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/api"
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/auth"
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/catalog"
+	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/news"
+	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/selfupdate"
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/ui"
 )
 
@@ -18,6 +21,9 @@ import (
 type config struct {
 	env, addr, repo, cache, data, uiDir string
 	githubToken, buildToken             string
+	version                             string // eingebaute Version (ldflags), für /healthz und Neuigkeiten
+	changelog                           []byte // CHANGELOG.md (eingebettet oder --changelog)
+	uiFS                                fs.FS  // eingebettetes UI (Paket-Build), wenn --ui leer ist
 
 	store api.ArtifactStore // nur Tests; sonst der Katalog
 }
@@ -74,7 +80,15 @@ func newServer(cfg config) (*server, error) {
 	svc.Routes(mux)
 	cat.Routes(mux)
 	mux.Handle("POST /api/packages/{id}/deploy", &api.DeployHandler{Store: store})
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	mux.Handle("GET /api/news", news.Handler(cfg.env, cfg.version, cfg.changelog))
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		// Die Version sieht nur das Selbst-Update direkt am Server (Loopback,
+		// ohne Proxy-Header), nicht wer über nginx kommt.
+		if cfg.version != "" && auth.IsDirect(r) {
+			w.Header().Set(selfupdate.VersionHeader, cfg.version)
+		}
+		w.Write([]byte("ok"))
+	})
 	if online {
 		mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -86,6 +100,8 @@ func newServer(cfg config) (*server, error) {
 			return nil, fmt.Errorf("--ui: %w", err)
 		}
 		mux.Handle("/", ui.Handler(cfg.uiDir))
+	} else if cfg.uiFS != nil {
+		mux.Handle("/", ui.HandlerFS(cfg.uiFS))
 	}
 
 	var h http.Handler = svc.Require(mux)
