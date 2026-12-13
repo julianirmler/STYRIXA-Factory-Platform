@@ -5,7 +5,7 @@ Visuelle Übersicht: [Whiteboard „STYRIXA Factory – Umsetzungsplan“](https
 **Prinzip:** Günstigste Lösung, die das Risiko beseitigt. Erst ein Durchstich (fertiges CMS wird ausgewählt, deployt, installiert), dann die Module. Jede Session ist eine abgeschlossene Claude-Code-Aufgabe mit Tests als Abnahme und endet mit Commit und `/clear`.
 
 **Legende:** 🟣 = Opus (nur wo Sicherheit oder Architektur es verlangen), sonst Sonnet.
-**Umfang:** **65 Sessions** (vorher 64, 61, 58, 47, 44, 34; +1 Themes mit Demo-Inhalten am 11.12.2026; +3 Factory online mit Test/Produktiv und +3 interaktive Hilfe „Lotse“ am 11.12.2026; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
+**Umfang:** **65 Sessions** (vorher 64, 61, 58, 47, 44, 34; +1 Inhalte importieren am 11.12.2026, am 13.12.2026 als Content-ZIP vorgezogen; +3 Factory online mit Test/Produktiv und +3 interaktive Hilfe „Lotse“ am 11.12.2026; +11 Erweiterungen Phase E am 08.12.2026; +5 Shop nach AT/EU-Recht am 25.11.2026, +1 PHP-Brücke für easyname am 26.11.2026, +1 Google Analytics mit Einwilligung am 27.11.2026, +4 KI-Modul, +1 Factory-Redesign und +1 CMS-Admin-Redesign am 03.12.2026, beide als D.1/D.2 in Phase 5 vorgezogen), ca. **0,7–1,15 Mio. Output-Tokens**, ca. 65–110 Mio. verarbeitet (überwiegend Cache).
 
 **Startprompt für jede Session:**
 > Lies CLAUDE.md, docs/adr/README.md und docs/UMSETZUNGSPLAN.md. Setze Session X.Y um. Abnahme laut Plan, `make check` grün, Session abhaken, committen.
@@ -456,7 +456,10 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
     - **Nicht geprüft:** echte Läufe von `build.yml`/`release.yml` auf GitHub (Dispatch mit echtem Token, Upload ans Release, Commit nach `builds/bestellt.json` – braucht Schreibrecht des Workflows auf `main`, bei Branch-Schutz anpassen) und Reproduzierbarkeit zwischen zwei GitHub-Runnern. Vor `v0.5.0`/erster Bestellung einmal per Hand auslösen: `gh workflow run build.yml -f version=<tag> -f modules=media,users`.
     - **13.12.2026 auf GitHub geprüft:** `release.yml` für `v0.5.0` grün (Vorlagen, 4 Plattformen, `SHA256SUMS` signiert). `build.yml` per Hand mit `media,seo,users` ✅: Pakete + `SHA256SUMS-media-seo-users` am Release, beide Signaturen lokal gegen `ReleasePublicKey` gültig, Prüfsumme des heruntergeladenen Pakets passt, Commit `182a4d9` trägt `media-seo-users` in `builds/bestellt.json` ein (kein Branch-Schutz-Problem). **Weiter offen:** Reproduzierbarkeit zwischen zwei Runnern – prüfbar beim nächsten Release, das `media-seo-users` mitbaut (SHA-256 mit `v0.5.0` vergleichen, sofern gleicher Quellstand/`GOVERSION`, sonst per erneutem `build.yml` nach Löschen der Assets); Dispatch über die factory-api mit echtem Token folgt mit F.3.
     - `make matrix` kompiliert weiterhin **alle** gültigen Kombinationen (CI-Prüfung); bei vielen neuen Modulen ggf. später auf Stichproben umstellen.
-**Factory online mit Test- und Produktivsystem vor L.1** (Entscheidung 11.12.2026, ADR-017): test-factory.styrixa.at und factory.styrixa.at auf dem VPS. Reihenfolge: E.1 ✓ → **F.1** → **F.2** → **F.3** → L.1 → L.2 → L.3 → E.2 … E.11.
+- [ ] **T.1** Inhalte importieren (Content-ZIP, **vorgezogen**, Entscheidung 13.12.2026): eigenes Paket statt Theme-Ordner, Seiten als Editor.js-JSON oder Markdown-Teilmenge, Bilder mit Alt-Texten, Vorschau, **immer Entwurf**, nie überschreiben, „Import rückgängig machen“, Grenze 50 MB, Format-Doku `docs/kunden/INHALTSPAKET.md` mit Beispiel
+  - *Abnahme:* Beispielpaket (Markdown + JSON) → Entwürfe → veröffentlichen → Menü korrekt; Negativ-Suite inkl. Raw-HTML, externer Bilder, Pflichtseiten; Isolationstest ohne Media
+
+**Factory online mit Test- und Produktivsystem vor L.1** (Entscheidung 11.12.2026, ADR-017): test-factory.styrixa.at und factory.styrixa.at auf dem VPS. Reihenfolge: E.1 ✓ → **T.1** → **F.1** → **F.2** → **F.3** → L.1 → L.2 → L.3 → E.2 … E.11.
 
 - [x] 🟣 **F.1** Factory: vorläufige Anmeldung (ein Admin-Konto, argon2id, TOTP-Pflicht, Sperre nach Fehlversuchen, sichere Sitzung) und Betriebsarten `--env local|test|prod` (Test: Banner, kein Build bei Bedarf)
   - *Abnahme:* ohne Sitzung 401; Start ohne Admin-Konto verweigert; Test startet nicht mit Build-Token; keine Geheimnisse im Log
@@ -551,8 +554,6 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
   - *Abnahme:* Slot-Berechnung tabellengetrieben inkl. Sommerzeit; keine Doppelbuchung
 - [ ] **E.10** Newsletter (`mod_newsletter`): Anmeldung mit Double-Opt-in im CMS, Übergabe an externen EU-Dienst, Abgleich der Abmeldungen, Datenschutz-Textbaustein
   - *Abnahme:* erst nach Bestätigung beim Dienst (Fake-Server-Test); API-Schlüssel nie im Log
-- [ ] **T.1** Themes mit Demo-Inhalten (Starterpaket): Ordner `content/` im Theme-ZIP (Seiten im Editor.js-Format, Menü-Reihenfolge, Bilder mit Alt-Text, Design-Tokens), freiwilliger Import mit Vorschau, nie überschreiben, „Demo-Inhalte entfernen“, Bilder über die Browser-Verkleinerung, Pflichtseiten nie im Paket; Kern-Schnittstellen `ContentImporter`/`MediaImporter`; Skill `styrixa-theme` und Beispiel-Theme mit Demo-Inhalten
-  - *Abnahme:* Theme hochladen → Import → Website sieht fertig aus; bestehende Seiten unverändert; Negativ-Suite inkl. Raw-HTML, externer Bilder und Pflichtseiten im Paket; Isolationstest ohne Content/Media
 - [ ] **E.11** Theme-Spezifikation v1.1, Factory-Texte, Kunden-Doku, Smoke-Test, Release `v0.6.0`
   - *Abnahme:* v1-Themes weiter gültig; Smoke-Test mit Formular, Sprache, Anmeldung, Buchung
 
