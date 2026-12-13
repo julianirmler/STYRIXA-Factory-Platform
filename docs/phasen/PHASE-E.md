@@ -44,7 +44,7 @@ Vorhanden – benutzen, nicht neu bauen:
 **Entscheidungen 13.12.2026:** Inhalte kommen als **eigenes Content-ZIP**; Themes bleiben reines Layout (kein `content/` im Theme). Importierte Seiten sind **immer Entwürfe**. Grenze **50 MB** je Paket. Die Session wird **vorgezogen** und kommt als nächste (nach D.3, vor F.3).
 
 **Abnahme:**
-- Unter *Seiten → Inhalte importieren* (`/admin/content/import`, nur `admin`) lädt man ein Content-ZIP hoch. Eine **Vorschau** zeigt, welche Seiten (Titel, Adresse, Elternseite) und Bilder entstehen und was übersprungen wird. Erst „Import starten“ legt etwas an.
+- Auf der Admin-Seite *Themes → Content-Import* (`/admin/themes/import`, nur `admin`) lädt man ein Content-ZIP hoch. **Nur mit `mod_themes`** (Entscheidung 13.12.2026): ohne Themes-Modul gibt es keinen Import. Die Import-Logik liegt im Themes-Paket und legt Seiten über eine Kern-Schnittstelle `PageImporter` (Content) an – kein Modulimport. Eine **Vorschau** zeigt, welche Seiten (Titel, Adresse, Elternseite) und Bilder entstehen und was übersprungen wird. Erst „Import starten“ legt etwas an.
 - Alle Seiten entstehen als **Entwurf**. Die Revision trägt den Vermerk „Importiert aus ‹Paketname› ‹Version›“, in der Seitenliste steht die Markierung „Import“.
 - **Nichts wird überschrieben.** Belegte Adressen bekommen eine Nummer angehängt (`kontakt-2`). Reservierte Slugs und Pflichtseiten (`impressum`, `agb`, `datenschutz…`, `widerruf…` u. a.) lehnt die Prüfung mit Hinweis auf *Rechtliches* ab.
 - **„Import rückgängig machen“** löscht alle Seiten und Bilder dieses Imports, die seitdem **nicht bearbeitet** wurden, und nennt die übrigen.
@@ -56,7 +56,7 @@ Vorhanden – benutzen, nicht neu bauen:
   - mehr als 50 Seiten bzw. 60 Bilder
   - unbekannte Felder im Manifest
   Jede Ablehnung kommt mit deutscher Meldung und Dateiname.
-- Ohne `mod_media` werden Bilder übersprungen, mit Hinweis. Ein Isolationstest prüft das.
+- Ohne `mod_media` werden Bilder übersprungen, mit Hinweis. Ohne `mod_themes` ist der Import nicht im Binary. Isolationstests prüfen beides.
 - Ein Test importiert ein Beispielpaket mit Markdown und mit Editor.js-JSON. Danach sind die Seiten als Entwurf vorhanden, und nach dem Veröffentlichen erscheint das Menü in der richtigen Reihenfolge.
 - **Paketformat „STYRIXA Content-Paket v1“** (Doku für Kunden und Designer in `docs/kunden/INHALTSPAKET.md`, mit Beispiel-ZIP unter `docs/kunden/beispiele/`):
   - `content.json`: Name, Version, Sprache, Seitenliste mit Titel, Slug, Elternseite, Reihenfolge, Startseite ja/nein, optional SEO-Titel und -Beschreibung sowie Kurzantwort. Unbekannte Felder werden abgelehnt.
@@ -72,7 +72,7 @@ Vorhanden – benutzen, nicht neu bauen:
   - Bilder laufen über dieselbe **Verkleinerung im Browser** wie normale Uploads (ADR-001).
   - Seiten gehen durch den Sanitizer aus 3.1.
   - Bilder im Text werden auf die neuen Medien-Adressen umgeschrieben.
-  - Kern-Schnittstelle `MediaImporter` (Media), damit Content das Media-Modul nicht importiert.
+  - Kern-Schnittstellen `PageImporter` (Content) und `MediaImporter` (Media), damit Themes weder Content noch Media importiert.
 - **Lotse** bekommt den Artikel „Inhalte importieren“ (falls L.1 schon umgesetzt ist), außerdem gibt es einen Changelog-Eintrag.
 - Erweiterungen später: Formular-Block (nach E.2), mehrsprachige Pakete (nach E.4), Produkte (offen).
 
@@ -313,4 +313,4 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - E.8/E.9: Bezahlte Veranstaltungen und Termine über den Shop (nur mit `mod_shop`, als Dienstleistung mit Widerrufsregeln) in v1 oder später?
 - E.9: Mehrere Mitarbeiter/Räume mit eigenen Kalendern in v1 oder später?
 - E.10: Welche Newsletter-Dienste anbinden – Brevo, rapidmail oder beide? (Beide mit Sitz/Datenhaltung in der EU; vor der Session aktuelle API-Doku prüfen.)
-- ~~T.1: Theme-Ordner oder eigenes Paket, Veröffentlichen, Größe~~ **Entschieden 13.12.2026:** eigenes Content-ZIP (Themes bleiben Layout), immer Entwurf, 50 MB, vorgezogen nach E.1. Produkte im Paket: später.
+- ~~T.1: Theme-Ordner oder eigenes Paket, Veröffentlichen, Größe~~ **Entschieden 13.12.2026:** eigenes Content-ZIP (Themes bleiben Layout), immer Entwurf, 50 MB, vorgezogen nach E.1. Produkte im Paket: später. **Ort (13.12.2026):** Admin-Seite *Themes → Content-Import*, nur mit `mod_themes`.
