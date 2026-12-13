@@ -20,6 +20,7 @@ import (
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/auth"
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/catalog"
 	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/deploy"
+	"github.com/julianirmler/styrixa-factory-platform/factory-api/internal/deploy/testkey"
 )
 
 const (
@@ -287,6 +288,11 @@ func TestNoSecretsInLog(t *testing.T) {
 	dbody, _ = json.Marshal(map[string]any{"target": map[string]any{"method": "ssh", "host": "127.0.0.1", "user": "u", "appPort": 8080, "publicUrl": "https://x.at"},
 		"password": deployPass, "privateKey": deployKey})
 	post("/api/packages/fehlt_linux_amd64/deploy", string(dbody), ck)
+	// D.3: ein echter, im Browser-Format erzeugter Schlüssel (gültig, also parsbar).
+	browserKey := testkey.Browser()
+	dbody, _ = json.Marshal(map[string]any{"target": map[string]any{"method": "ssh", "host": "127.0.0.1", "user": "u", "appPort": 8080, "publicUrl": "https://x.at"},
+		"privateKey": string(browserKey)})
+	post("/api/packages/core_linux_amd64/deploy", string(dbody), ck)
 	post(auth.PathLogout, "", ck)
 	// Nach dem Abmelden: Anfrage mit der alten ID
 	post("/api/packages/core_linux_amd64/deploy", string(dbody), ck)
@@ -309,6 +315,11 @@ func TestNoSecretsInLog(t *testing.T) {
 	} {
 		if strings.Contains(logs, s) {
 			t.Errorf("%s steht im Log:\n%s", name, logs)
+		}
+	}
+	for i, l := range strings.Split(strings.TrimSpace(string(browserKey)), "\n") {
+		if !strings.HasPrefix(l, "-----") && strings.Contains(logs, l) {
+			t.Errorf("Zeile %d des Browser-Schlüssels steht im Log:\n%s", i, logs)
 		}
 	}
 	if !strings.Contains(term.String(), groupFour(b32.EncodeToString(acct.TOTPSecret))[:9]) {

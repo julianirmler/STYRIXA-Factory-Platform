@@ -3,7 +3,7 @@
 Diese Datei wird über `CLAUDE.md` geladen – seit 09.12.2026 auf Entscheidung des Nutzers schon vor dem Release `v0.5.0` (das nach den manuellen Stripe-Testbestellungen folgt). Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
 
 **Ziel:** Das CMS deckt die häufigsten Wünsche für Firmen-, Vereins- und Dienstleister-Websites ab: **Formulare, Mehrsprachigkeit, Mitgliederbereich, Veranstaltungen, Termine/Buchungen, Newsletter-Anmeldung**. Alles ohne Code-Plugins (Entscheidung 08.12.2026, ADR-016). Damit weitere Module die Factory nicht sprengen, werden Pakete künftig **bei Bedarf gebaut** (ADR-015).
-**Umfang:** 11 Sessions plus 1 Session „Inhalte importieren“, 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → T.1 → F.1 → F.2 → F.3 → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
+**Umfang:** 11 Sessions plus 1 Session „Deploy-Schlüssel“ (D.3), 1 Session „Inhalte importieren“, 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → F.1 ✓ → F.2 ✓ → D.3 ✓ → T.1 → F.3 → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
 
 ## Ausgangslage (nach Phase 5)
 
@@ -41,7 +41,7 @@ Vorhanden – benutzen, nicht neu bauen:
 
 ## Session T.1 – Inhalte importieren (Content-ZIP)
 
-**Entscheidungen 13.12.2026:** Inhalte kommen als **eigenes Content-ZIP**; Themes bleiben reines Layout (kein `content/` im Theme). Importierte Seiten sind **immer Entwürfe**. Grenze **50 MB** je Paket. Die Session wird **vorgezogen** und kommt direkt nach E.1.
+**Entscheidungen 13.12.2026:** Inhalte kommen als **eigenes Content-ZIP**; Themes bleiben reines Layout (kein `content/` im Theme). Importierte Seiten sind **immer Entwürfe**. Grenze **50 MB** je Paket. Die Session wird **vorgezogen** und kommt als nächste (nach D.3, vor F.3).
 
 **Abnahme:**
 - Unter *Seiten → Inhalte importieren* (`/admin/content/import`, nur `admin`) lädt man ein Content-ZIP hoch. Eine **Vorschau** zeigt, welche Seiten (Titel, Adresse, Elternseite) und Bilder entstehen und was übersprungen wird. Erst „Import starten“ legt etwas an.
@@ -282,6 +282,7 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - [x] E.1 Build bei Bedarf, reproduzierbar und signiert, Token sicher (echte GitHub-Läufe am 13.12.2026 geprüft; Reproduzierbarkeit zwischen Runnern und Dispatch per factory-api noch offen, siehe Plan)
 - [x] F.1 Factory-Anmeldung mit 2FA, Betriebsarten local/test/prod (Abweichungen siehe Plan)
 - [x] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback, Changelog „Neuigkeiten“ (echte GitHub-Läufe und Update am VPS folgen mit F.3, siehe Plan)
+- [x] D.3 Deploy-Schlüssel in der Factory erzeugen (13.12.2026 eingeschoben, Details im Plan)
 - [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest
 - [ ] L.2 Lotse: Touren, Erste Schritte, leere Zustände

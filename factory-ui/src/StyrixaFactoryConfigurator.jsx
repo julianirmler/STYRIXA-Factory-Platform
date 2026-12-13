@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AlertTriangle, Check, Clock, Copy, ExternalLink, Loader2, Lock, LogOut, Newspaper, RotateCcw, Shield, X } from "lucide-react";
+import { AlertTriangle, Check, Clock, Copy, Download, ExternalLink, KeyRound, Loader2, Lock, LogOut, Newspaper, RotateCcw, Shield, X } from "lucide-react";
 import { getBuild, getCatalog, selectPackage, startBuild, streamDeploy as apiStreamDeploy } from "./lib/api.js";
 import {
   availability,
@@ -27,6 +27,8 @@ import {
   pinKey,
   validateDeploy,
 } from "./lib/deployFlow.js";
+import { authorizedKeysCommand, canGenerate, generateDeployKey, KEY_FILENAME } from "./lib/sshkey.js";
+import { deployKeyHelp } from "./help/deployKey.js";
 
 /* ------------------------------------------------------------------ */
 /*  STYRIXA Factory – Zusammenstellen → Ausliefern → Installieren      */
@@ -982,12 +984,18 @@ function ConnectionForm({ delivery, dep, setDep, setD, locked }) {
   );
 }
 
-// Privater Schlüssel: Datei-Auswahl, Einfügen oder Hineinziehen. Der Inhalt bleibt
-// im Speicher dieser Seite und geht nur an die lokale factory-api.
+// Privater Schlüssel: Datei-Auswahl, Einfügen oder Hineinziehen – oder neu
+// erzeugen (D.3). Der Inhalt bleibt im Speicher dieser Seite und geht nur an
+// die factory-api; nie localStorage, nie Server-Speicher (CLAUDE.md Regel 6).
+const GENERATED_LABEL = `${KEY_FILENAME} (neu erzeugt)`;
+
 function KeyInput({ dep, setDep }) {
   const fileRef = useRef(null);
   const [problem, setProblem] = useState(null);
   const [over, setOver] = useState(false);
+  const [publicLine, setPublicLine] = useState(""); // nur die öffentliche Zeile, nicht geheim
+  const [busy, setBusy] = useState(false);
+  const loadedGenerated = dep.keyFile === GENERATED_LABEL && dep.privateKey !== "";
 
   async function load(file) {
     setProblem(null);
@@ -1001,11 +1009,32 @@ function KeyInput({ dep, setDep }) {
       setProblem("Das ist der öffentliche Schlüssel (.pub). Bitte die Datei ohne .pub wählen.");
       return;
     }
+    // Die gesicherte Datei des eben erzeugten Schlüssels: Anleitung bleibt stehen.
+    if (file.name !== KEY_FILENAME) setPublicLine("");
     setDep((d) => ({ ...d, privateKey: text, keyFile: file.name }));
+  }
+
+  async function generate() {
+    setProblem(null);
+    setBusy(true);
+    try {
+      if (!(await canGenerate())) {
+        setProblem(deployKeyHelp.unsupported);
+        return;
+      }
+      const k = await generateDeployKey();
+      setPublicLine(k.publicLine);
+      setDep((d) => ({ ...d, privateKey: k.privateKey, keyFile: GENERATED_LABEL }));
+    } catch {
+      setProblem(deployKeyHelp.unsupported);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function clear() {
     setProblem(null);
+    setPublicLine("");
     setDep((d) => ({ ...d, privateKey: "", keyFile: "" }));
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -1054,11 +1083,107 @@ function KeyInput({ dep, setDep }) {
               placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
               className={`${inputCls} font-mono text-xs`}
             />
+            <div className="flex flex-col gap-1.5 border-t border-slate-300 pt-3">
+              <button type="button" onClick={generate} disabled={busy} data-lotse="ssh-key-generate"
+                aria-describedby="key-generate-hint" className={`${btnSecondary} self-start`}>
+                {busy ? <Loader2 aria-hidden="true" className="h-[18px] w-[18px] animate-spin" /> : <KeyRound aria-hidden="true" className="h-[18px] w-[18px]" />}
+                Schlüssel für mich erzeugen
+              </button>
+              <span id="key-generate-hint" className="text-[13px] text-slate-600">{deployKeyHelp.generateHint}</span>
+            </div>
           </>
         )}
       </div>
       {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
-      <p className="text-[13px] text-slate-600">Schlüssel ohne Passphrase. Er wird nach der Übertragung aus dem Formular gelöscht.</p>
+      <p className="text-[13px] text-slate-600">{deployKeyHelp.fieldHint}</p>
+      {publicLine && (
+        <GeneratedKey publicLine={publicLine} privateKey={loadedGenerated ? dep.privateKey : ""} keyMissing={!dep.privateKey} />
+      )}
+    </div>
+  );
+}
+
+function CopyButton({ text, label = "Kopieren", describedBy }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* Zwischenablage nicht verfügbar – Text ist markierbar */
+    }
+  }
+  return (
+    <button type="button" onClick={copy} aria-describedby={describedBy} className={`${btnSecondary} shrink-0`}>
+      {copied ? <CheckIcon className="h-[18px] w-[18px]" /> : <Copy aria-hidden="true" className="h-[18px] w-[18px]" />}
+      <span aria-live="polite">{copied ? "Kopiert" : label}</span>
+    </button>
+  );
+}
+
+// Neu erzeugter Schlüssel: öffentliche Zeile mit Anleitung, privater Schlüssel
+// als Datei zum Sichern (Blob-URL, sofort wieder freigegeben).
+function GeneratedKey({ publicLine, privateKey, keyMissing }) {
+  const h = deployKeyHelp;
+  const [saved, setSaved] = useState(false);
+  function download() {
+    const url = URL.createObjectURL(new Blob([privateKey], { type: "application/octet-stream" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = KEY_FILENAME;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setSaved(true);
+  }
+  const cmd = authorizedKeysCommand(publicLine);
+  return (
+    <div className="mt-1 flex flex-col gap-4 rounded-[10px] border border-line bg-white p-3.5 md:p-4" data-lotse="ssh-key-generated">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium" id="pub-label">{h.publicLabel}</span>
+        <div className="flex flex-wrap items-start gap-2">
+          <code aria-labelledby="pub-label" className="min-w-0 flex-[1_1_240px] rounded-[10px] bg-slate-100 px-3 py-2.5 font-mono text-xs break-all select-all">
+            {publicLine}
+          </code>
+          <CopyButton text={publicLine} describedBy="pub-label" />
+        </div>
+        <span className="text-[13px] text-slate-600">{h.publicHint}</span>
+      </div>
+
+      {privateKey ? (
+        <div className="flex flex-col gap-2 rounded-[10px] border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="flex items-start gap-2 font-semibold">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /> {h.keepTitle}
+          </p>
+          <p className="leading-relaxed">{h.keep}</p>
+          <p className="leading-relaxed">{h.secret}</p>
+          <button type="button" onClick={download} data-lotse="ssh-key-download" className={`${btnSecondary} self-start`}>
+            {saved ? <CheckIcon className="h-[18px] w-[18px] text-ok" /> : <Download aria-hidden="true" className="h-[18px] w-[18px]" />}
+            {saved ? `${KEY_FILENAME} erneut herunterladen` : `${KEY_FILENAME} herunterladen`}
+          </button>
+        </div>
+      ) : (
+        keyMissing && <p className="text-[13px] text-slate-600">{h.reloadHint}</p>
+      )}
+
+      <details className="border-t border-line pt-2" open>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-700">{h.pleskTitle}</summary>
+        <ol className="mt-1 flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed">
+          {h.pleskSteps.map((st) => (
+            <li key={st}>{st}</li>
+          ))}
+        </ol>
+      </details>
+      <details className="border-t border-line pt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-700">{h.terminalTitle}</summary>
+        <p className="mt-1 text-sm leading-relaxed" id="cmd-label">{h.terminal}</p>
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          <code className="min-w-0 flex-[1_1_240px] rounded-[10px] bg-slate-100 px-3 py-2.5 font-mono text-xs break-all select-all">{cmd}</code>
+          <CopyButton text={cmd} label="Befehl kopieren" describedBy="cmd-label" />
+        </div>
+      </details>
     </div>
   );
 }
