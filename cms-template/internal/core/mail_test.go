@@ -32,6 +32,7 @@ type smtpServer struct {
 	ln       net.Listener
 	tls      *tls.Config
 	noTLS    bool // STARTTLS nicht anbieten
+	implicit bool // TLS ab Verbindungsbeginn (Port 465)
 	mu       sync.Mutex
 	auth     []string // dekodierte AUTH-PLAIN-Daten
 	authNoTL bool     // AUTH kam ohne TLS
@@ -66,12 +67,23 @@ func newTestCert(t *testing.T) (tls.Certificate, *x509.CertPool) {
 
 func startSMTP(t *testing.T, noTLS bool) (*smtpServer, *x509.CertPool) {
 	t.Helper()
+	return startSMTPMode(t, noTLS, false)
+}
+
+// startSMTPImplicit startet einen Server mit TLS ab Verbindungsbeginn (465).
+func startSMTPImplicit(t *testing.T) (*smtpServer, *x509.CertPool) {
+	t.Helper()
+	return startSMTPMode(t, true, true)
+}
+
+func startSMTPMode(t *testing.T, noTLS, implicit bool) (*smtpServer, *x509.CertPool) {
+	t.Helper()
 	cert, pool := newTestCert(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &smtpServer{ln: ln, tls: &tls.Config{Certificates: []tls.Certificate{cert}}, noTLS: noTLS}
+	s := &smtpServer{ln: ln, tls: &tls.Config{Certificates: []tls.Certificate{cert}}, noTLS: noTLS, implicit: implicit}
 	t.Cleanup(func() { ln.Close() })
 	go func() {
 		for {
@@ -93,6 +105,13 @@ func (s *smtpServer) serve(c net.Conn) {
 	r := bufio.NewReader(c)
 	reply := func(l string) { io.WriteString(c, l+"\r\n") }
 	secure := false
+	if s.implicit {
+		tc := tls.Server(c, s.tls)
+		if err := tc.Handshake(); err != nil {
+			return
+		}
+		c, r, secure = tc, bufio.NewReader(tc), true
+	}
 	reply("220 test ESMTP")
 	for {
 		line, err := r.ReadString('\n')
@@ -203,6 +222,40 @@ func TestSMTPMailerSTARTTLS(t *testing.T) {
 	dec, _ := io.ReadAll(quotedprintable.NewReader(strings.NewReader(body)))
 	if !strings.Contains(string(dec), "Grüße – äöü ß €") {
 		t.Errorf("Text: %q", dec)
+	}
+}
+
+// TestSMTPMailerImplicitTLS: Port 465 spricht TLS ab dem ersten Byte; AUTH
+// und Daten laufen verschlüsselt, ohne STARTTLS.
+func TestSMTPMailerImplicitTLS(t *testing.T) {
+	srv, pool := startSMTPImplicit(t)
+	defer func(p string) { implicitTLSPort = p }(implicitTLSPort)
+	implicitTLSPort = srv.port()
+	m := SMTPMailer{Settings: smtpSettings(t, srv.port()), TLSConfig: &tls.Config{RootCAs: pool}}
+	if err := m.Send(context.Background(), "admin@example.at", "Test", "Hallo"); err != nil {
+		t.Fatal(err)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.auth) != 1 || srv.authNoTL || len(srv.data) != 1 {
+		t.Fatalf("AUTH %q (ohne TLS: %v), Mails %d", srv.auth, srv.authNoTL, len(srv.data))
+	}
+}
+
+// TestSMTPMailerImplicitTLSUntrusted: auch auf Port 465 kein Versand bei
+// unbekanntem Zertifikat.
+func TestSMTPMailerImplicitTLSUntrusted(t *testing.T) {
+	srv, _ := startSMTPImplicit(t)
+	defer func(p string) { implicitTLSPort = p }(implicitTLSPort)
+	implicitTLSPort = srv.port()
+	m := SMTPMailer{Settings: smtpSettings(t, srv.port())}
+	if err := m.Send(context.Background(), "admin@example.at", "x", "x"); err == nil || !strings.Contains(err.Error(), "TLS") {
+		t.Fatalf("erwartet TLS-Fehler, bekam %v", err)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.auth) != 0 {
+		t.Fatal("Zugangsdaten trotz ungültigem Zertifikat gesendet")
 	}
 }
 

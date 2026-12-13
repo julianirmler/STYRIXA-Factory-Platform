@@ -19,8 +19,14 @@ import (
 //     Antwort) und ruft danach After.Run. Apache beendet den Prozess kurz darauf
 //     (SIGTERM, nach 3 s SIGKILL) – deshalb AfterBudget.
 
-// AfterBudget ist die Zeit für alle Arbeit nach einer Antwort zusammen.
+// AfterBudget ist die Zeit für alle Arbeit nach einer Antwort zusammen
+// (CGI-Modus: Apache beendet den Prozess kurz nach der Antwort).
 const AfterBudget = 2500 * time.Millisecond
+
+// ServerAfterBudget gilt im Server-Modus: Dort beendet niemand den Prozess,
+// und eine Bestellbestätigung mit PDF braucht beim Hochladen zum Mailserver
+// oft mehr als AfterBudget (Abnahme 5.10, 12.12.2026).
+const ServerAfterBudget = 30 * time.Second
 
 // maxBuffered: größere Antworten werden direkt gestreamt; dann läuft nach der
 // Anfrage nur aufgeschobene Arbeit, kein Lazy-Job (der Client wartet sonst).
@@ -75,9 +81,14 @@ func AfterResponse(next http.Handler, then func(ctx context.Context)) http.Handl
 		a := &After{}
 		bw := &bufferedWriter{w: w, head: r.Method == http.MethodHead}
 		next.ServeHTTP(bw, a.Attach(r))
+		if a.Pending() {
+			// Die Verbindung bleibt bis zum Ende der Arbeit belegt – der Browser
+			// soll für die nächste Anfrage nicht auf ihr warten.
+			w.Header().Set("Connection", "close")
+		}
 		complete := bw.finish()
 
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), AfterBudget)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), ServerAfterBudget)
 		defer cancel()
 		switch {
 		case a.Pending():

@@ -389,6 +389,7 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+PathSite, a.siteAdmin(a.saveSite))
 	mux.HandleFunc("POST "+PathSite+"/mail", a.siteAdmin(a.saveMail))
 	mux.HandleFunc("POST "+PathSite+"/mail/test", a.siteAdmin(a.testMail))
+	mux.HandleFunc("POST "+PathSite+"/cron", a.siteAdmin(a.saveCron))
 	mux.HandleFunc("GET /admin/rechtliches", a.siteAdmin(a.legal))
 	mux.HandleFunc("POST /admin/rechtliches/betreiber", a.siteAdmin(a.saveOperator))
 	mux.HandleFunc("POST /admin/rechtliches/register", a.siteAdmin(a.assignLegal))

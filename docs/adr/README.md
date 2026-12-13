@@ -70,6 +70,8 @@ Leitlinie für alle Entscheidungen: **die günstigste Lösung, die das Risiko vo
 
 **Ergänzung (Session 1.6, Nutzerentscheidung):** Der Cron-Token kommt **nur im Header** `X-Styrixa-Cron-Token` (`curl -fsS -H 'X-Styrixa-Cron-Token: …' https://…/cron`), nie in der URL – sonst landet er in den Access-Logs von Hoster und Proxy. In den Settings steht nur sein SHA-256 (`core.cron.token_sha256`); ohne Token ist `/cron` 404.
 
+**Ergänzung (Abnahme 5.10, 12.12.2026, Nutzerentscheidung):** Im **Server-Modus** bekommt die Arbeit nach einer Antwort 30 s (`core.ServerAfterBudget`), weil eine Bestellbestätigung mit PDF beim Hochladen zum Mailserver mehr als 2,5 s braucht; die Verbindung wird dann mit `Connection: close` beendet. Im **CGI-Modus** bleibt es bei 2,5 s (Apache beendet den Prozess). Dort ist der Cron-Aufruf für Shops faktisch nötig: Der Schlüssel wird im Admin unter „Website“ erzeugt, und der Shop meldet unter „Zu erledigen“, wenn Mails am Zeitlimit scheitern.
+
 ## 006 – Updates der Kunden-CMS
 
 **Entscheidung:** Das CMS liest das Manifest des neuesten GitHub-Releases, zeigt im Admin „Update verfügbar“ und tauscht sich per Klick selbst aus: Paket für die eigene Modul-Kombination laden → Signatur prüfen (öffentlicher Schlüssel im Binary) → Binary ersetzen. Server-Modus: neues Binary daneben, umbenennen, Neustart über systemd. CGI-Modus: Datei ersetzen, fertig.

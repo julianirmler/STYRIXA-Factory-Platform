@@ -19,7 +19,7 @@ const (
 	KeySiteURL    = "site.url"    // z. B. https://example.at – Basis für Links in Mails (von /install gesetzt, änderbar unter PathSite)
 
 	KeySMTPHost     = "mail.smtp.host"
-	KeySMTPPort     = "mail.smtp.port" // Standard 587 (STARTTLS)
+	KeySMTPPort     = "mail.smtp.port" // Standard 587 (STARTTLS), 465 = TLS ab Verbindungsbeginn
 	KeySMTPUser     = "mail.smtp.user"
 	KeySMTPPassword = "mail.smtp.password" // Geheimnis: nie loggen, im Admin maskieren
 	KeyMailFrom     = "mail.from"          // Absenderadresse

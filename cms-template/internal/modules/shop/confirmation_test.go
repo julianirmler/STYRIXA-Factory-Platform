@@ -569,3 +569,42 @@ func TestLabelImageFormAttributes(t *testing.T) {
 		t.Errorf("Label-Bild-Attribute fehlen oder sind kodiert")
 	}
 }
+
+// TestOutboxTimeout (Abnahme 5.10): Läuft das Zeitbudget beim Senden ab
+// (Mail mit PDF im CGI-Budget), wird der Versuch trotzdem gespeichert – als
+// Zeitlimit markiert, nicht auf „sending“ hängend – und „Zu erledigen“ rät
+// zum Cron-Aufruf bzw. mit Cron zur Prüfung von Cron und Mailserver.
+func TestOutboxTimeout(t *testing.T) {
+	e := newCheckoutEnv(t)
+	e.mail.fail = 1 // Bestellung legt den Eintrag an, erster Versuch scheitert normal
+	e.placeOrder(e.bread, "1", consentTerms)
+	e.mail.block = true
+	at := time.Now().Add(time.Hour)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if n, err := e.m.flushOutbox(ctx, 10, at); err != nil || n != 0 {
+		t.Fatalf("flush: %d %v", n, err)
+	}
+	if st := e.one(`SELECT status || '|' || attempts || '|' || last_error FROM shop_mail_outbox`); !strings.HasPrefix(st, "pending|2|"+outboxTimeoutPrefix) {
+		t.Fatalf("Eintrag nach Zeitlimit: %q", st)
+	}
+	tasks, err := e.m.orderTasks(context.Background(), at)
+	if err != nil || !hasTask(tasks, "Cron-Aufruf einrichten") {
+		t.Fatalf("Aufgabe ohne Cron fehlt: %+v %v", tasks, err)
+	}
+	if err := e.m.d.Settings.Set(context.Background(), core.KeyCronTokenHash, "abc"); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ = e.m.orderTasks(context.Background(), at)
+	if !hasTask(tasks, "Mails scheitern am Zeitlimit") || hasTask(tasks, "Cron-Aufruf einrichten") {
+		t.Fatalf("Aufgabe mit Cron: %+v", tasks)
+	}
+	// Mailserver wieder schnell: Eintrag geht hinaus, Hinweis verschwindet.
+	e.mail.block = false
+	if n, _ := e.m.flushOutbox(context.Background(), 10, at.Add(time.Hour)); n != 1 {
+		t.Fatalf("nicht gesendet: %d", n)
+	}
+	if tasks, _ = e.m.orderTasks(context.Background(), at); hasTask(tasks, "Mails scheitern am Zeitlimit") {
+		t.Error("Hinweis bleibt nach Versand")
+	}
+}

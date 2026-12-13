@@ -2,7 +2,10 @@ package core
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -145,5 +148,66 @@ func TestAdminMailSettings(t *testing.T) {
 	post(PathSite+"/mail", url.Values{"host": {""}})
 	if ok, _ := MailConfigured(ctx, st); ok {
 		t.Error("Versand nicht abgeschaltet")
+	}
+}
+
+// Cron-Aufruf (Abnahme 5.10): Schlüssel nur als Admin erzeugen, genau einmal
+// angezeigt, gespeichert nur als Hash; der Befehl funktioniert gegen /cron,
+// ein neuer Schlüssel macht den alten ungültig, Abschalten löscht ihn.
+func TestAdminCron(t *testing.T) {
+	e := newAuthEnv(t)
+	st := SettingsStore{DB: e.db}
+	tok := e.login(t, reqOpt{})
+	csrf := e.csrf(t, tok)
+	cmdRe := regexp.MustCompile(`X-Styrixa-Cron-Token: ([A-Za-z0-9_-]+)&#39; https://example\.at/cron`)
+	create := func() string {
+		t.Helper()
+		w := e.req("POST", PathSite+"/cron", url.Values{"csrf": {csrf}}, reqOpt{cookie: tok})
+		m := cmdRe.FindStringSubmatch(w.Body.String())
+		if w.Code != 200 || m == nil || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("erzeugen: %d %q\n%s", w.Code, w.Header().Get("Cache-Control"), w.Body.String())
+		}
+		return m[1]
+	}
+	if b := e.req("GET", PathSite, nil, reqOpt{cookie: tok}).Body.String(); !strings.Contains(b, "Noch kein Cron-Aufruf eingerichtet") {
+		t.Errorf("Ausgangszustand\n%s", b)
+	}
+	if w := e.req("POST", PathSite+"/cron", url.Values{"csrf": {"falsch"}}, reqOpt{cookie: tok}); w.Code != 403 {
+		t.Errorf("ohne CSRF: %d", w.Code)
+	}
+	first := create()
+	hash, _ := st.Get(context.Background(), KeyCronTokenHash)
+	if hash == "" || strings.Contains(hash, first) {
+		t.Fatalf("gespeichert: %q", hash)
+	}
+	j := &Jobs{Deps: Deps{DB: e.db, Settings: st}}
+	mux := http.NewServeMux()
+	j.Mount(mux)
+	cron := func(token string) int {
+		r := httptest.NewRequest("GET", PathCron, nil)
+		r.Header.Set(CronTokenHeader, token)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := cron(first); c != 200 {
+		t.Errorf("Cron mit Schlüssel: %d", c)
+	}
+	b := e.req("GET", PathSite, nil, reqOpt{cookie: tok}).Body.String()
+	if strings.Contains(b, first) || !strings.Contains(b, "Ein Cron-Schlüssel ist eingerichtet") {
+		t.Errorf("Schlüssel erneut angezeigt oder Status fehlt\n%s", b)
+	}
+	second := create()
+	if c := cron(first); c != 404 || cron(second) != 200 {
+		t.Errorf("alter Schlüssel %d, neuer %d", c, cron(second))
+	}
+	if w := e.req("POST", PathSite+"/cron", url.Values{"csrf": {csrf}, "off": {"1"}}, reqOpt{cookie: tok}); w.Code != 303 || cron(second) != 404 {
+		t.Errorf("abschalten: %d, Cron %d", w.Code, cron(second))
+	}
+	if _, err := e.db.Exec(`UPDATE core_users SET role = ?`, RoleEditor); err != nil {
+		t.Fatal(err)
+	}
+	if w := e.req("POST", PathSite+"/cron", url.Values{"csrf": {csrf}}, reqOpt{cookie: tok}); w.Code != 403 {
+		t.Errorf("Editor: %d", w.Code)
 	}
 }

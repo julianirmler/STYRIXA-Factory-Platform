@@ -60,11 +60,17 @@ func MailConfigured(ctx context.Context, s Settings) (bool, error) {
 // ErrMailNotConfigured: SMTP-Host oder Absender fehlen in den Settings.
 var ErrMailNotConfigured = errors.New("mail: SMTP nicht eingerichtet")
 
-const smtpTimeout = 10 * time.Second
+// smtpTimeout begrenzt eine Mail; Mails mit PDF brauchen bei langsamem
+// Upload mehrere Sekunden. Im CGI-Modus kürzt das Anfrage-Budget weiter.
+const smtpTimeout = 20 * time.Second
+
+// implicitTLSPort ist der Port mit TLS ab Verbindungsbeginn („SMTPS“,
+// RFC 8314); alle anderen Ports verlangen STARTTLS. Variable nur für Tests.
+var implicitTLSPort = "465"
 
 // SMTPMailer liest die Zugangsdaten bei jedem Versand aus den Settings
-// (mail.smtp.*) und verlangt STARTTLS – ohne TLS wird nichts gesendet,
-// schon gar kein Passwort.
+// (mail.smtp.*) und verschlüsselt immer: Port 465 mit TLS ab Verbindungsbeginn,
+// sonst STARTTLS – ohne TLS wird nichts gesendet, schon gar kein Passwort.
 type SMTPMailer struct {
 	Settings  Settings
 	TLSConfig *tls.Config // nil = Systemzertifikate; Tests setzen RootCAs
@@ -112,22 +118,6 @@ func (m SMTPMailer) SendMessage(ctx context.Context, msg Message) error {
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
 	}
-	dialer := net.Dialer{Deadline: deadline}
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
-	if err != nil {
-		return fmt.Errorf("mail: verbinden: %w", err)
-	}
-	_ = conn.SetDeadline(deadline)
-	c, err := smtp.NewClient(conn, host)
-	if err != nil {
-		conn.Close()
-		return fmt.Errorf("mail: %w", err)
-	}
-	defer c.Close()
-
-	if ok, _ := c.Extension("STARTTLS"); !ok {
-		return errors.New("mail: Server bietet kein STARTTLS an")
-	}
 	tcfg := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
 	if m.TLSConfig != nil {
 		tcfg = m.TLSConfig.Clone()
@@ -135,8 +125,36 @@ func (m SMTPMailer) SendMessage(ctx context.Context, msg Message) error {
 			tcfg.ServerName = host
 		}
 	}
-	if err := c.StartTLS(tcfg); err != nil {
-		return fmt.Errorf("mail: STARTTLS: %w", err)
+	dialer := net.Dialer{Deadline: deadline}
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
+	if err != nil {
+		return fmt.Errorf("mail: verbinden: %w", err)
+	}
+	_ = conn.SetDeadline(deadline)
+	implicit := port == implicitTLSPort
+	if implicit {
+		// Port 465: TLS ab dem ersten Byte (RFC 8314), kein STARTTLS.
+		tc := tls.Client(conn, tcfg)
+		if err := tc.HandshakeContext(ctx); err != nil {
+			conn.Close()
+			return fmt.Errorf("mail: TLS: %w", err)
+		}
+		conn = tc
+	}
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		conn.Close()
+		return fmt.Errorf("mail: %w", err)
+	}
+	defer c.Close()
+
+	if !implicit {
+		if ok, _ := c.Extension("STARTTLS"); !ok {
+			return errors.New("mail: Server bietet kein STARTTLS an")
+		}
+		if err := c.StartTLS(tcfg); err != nil {
+			return fmt.Errorf("mail: STARTTLS: %w", err)
+		}
 	}
 	if user := cfg[KeySMTPUser]; user != "" {
 		if err := c.Auth(smtp.PlainAuth("", user, cfg[KeySMTPPassword], host)); err != nil {

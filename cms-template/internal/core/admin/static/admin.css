@@ -190,6 +190,7 @@ button.link:hover { background: none; color: var(--accent-hover); }
 .search button { flex: none; width: 44px; padding: 0; }
 
 .table-box { position: relative; /* hält .visually-hidden in der Scroll-Box */ background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); overflow-x: auto; }
+.cmd-box code { display: block; padding: .75rem 1rem; white-space: nowrap; user-select: all; }
 table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .table-box table { min-width: 640px; }
 .table-box.narrow table { min-width: 420px; }

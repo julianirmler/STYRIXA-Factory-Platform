@@ -9,6 +9,8 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 
 ## [Unveröffentlicht]
 
+## [v0.5.0] – 2026-12-13
+
 ### Neu
 - [Shop] Rechtsrahmen nach österreichischem und EU-Recht:
   - Betreiberangaben und automatisch erzeugtes Impressum
@@ -33,6 +35,11 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 - [Factory] Build bei Bedarf: Seltene Modul-Kombinationen werden bei der ersten Bestellung gebaut und signiert
 - [Factory] Anmeldung mit Passwort und Zwei-Faktor-Code für die Online-Factory; Testsystem mit Hinweis-Banner, ohne neue Builds
 - [Betrieb] Betriebsarten `--env local|test|prod` und Admin-Konto per `factory-api admin create`
+- [CMS] Cron-Aufruf im Admin einrichten (Website → Zeitgesteuerte Aufgaben): Schlüssel erzeugen, Befehl für den Hoster kopieren
+
+### Geändert
+- [Shop] Bestellbestätigungen mit PDF gehen im Server-Betrieb zuverlässig hinaus (mehr Zeit für den Versand); auf Webspace weist „Zu erledigen“ auf den Cron-Aufruf hin, wenn Mails am Zeitlimit scheitern
+- [CMS] E-Mail-Versand auch über Port 465 (SSL/TLS), wie ihn viele Hoster nur anbieten – bisher nur Port 587 mit STARTTLS
 
 ### Sicherheit
 - [Factory] Online nur mit Anmeldung erreichbar; Sperre nach 5 Fehlversuchen für 15 Minuten, Begrenzung je IP-Adresse

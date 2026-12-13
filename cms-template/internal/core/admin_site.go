@@ -65,6 +65,7 @@ type siteView struct {
 	Request string // Adresse dieser Anfrage, wenn sie von der hinterlegten abweicht
 	HTTP    bool   // hinterlegt ohne Verschlüsselung
 	Mail    mailView
+	Cron    cronView
 }
 
 // siteAdmin umschließt die Handler: nur Admins, nur mit Settings.
@@ -90,6 +91,9 @@ func (a *Admin) site(w http.ResponseWriter, r *http.Request) {
 	case "test":
 		v.Mail.Notice = "Die Testmail wurde an deine Adresse gesendet."
 	}
+	if r.URL.Query().Get("cron") == "aus" {
+		v.Cron.Notice = "Der Cron-Aufruf ist abgeschaltet."
+	}
 	a.renderSite(w, r, http.StatusOK, v, true)
 }
 
@@ -113,6 +117,12 @@ func (a *Admin) renderSite(w http.ResponseWriter, r *http.Request, status int, v
 		v.Mail.Host, v.Mail.Port, v.Mail.User, v.Mail.From = mv.Host, mv.Port, mv.User, mv.From
 	}
 	v.Mail.HasPassword, v.Mail.Ready = mv.HasPassword, mv.Ready
+	if h, err := a.settings.Get(r.Context(), KeyCronTokenHash); err != nil {
+		slog.Error("admin: cron", "err", err)
+		status, v.Cron.Error = http.StatusInternalServerError, msgInternal
+	} else {
+		v.Cron.Configured = h != ""
+	}
 	// Vorschlag nur, wenn er auch gespeichert werden dürfte (Host kommt vom Client).
 	if cur, err := NormalizeSiteURL(requestScheme(r) + "://" + r.Host); err == nil && cur != strings.TrimRight(stored, "/") {
 		v.Request = cur

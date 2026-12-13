@@ -122,6 +122,11 @@ func (m *module) orderTasks(ctx context.Context, now time.Time) ([]core.Task, er
 		out = append(out, core.Task{Title: "Bestellmail nicht gesendet", Link: pathOrders, Level: core.TaskWarn, Icon: "alert",
 			Text: plural(failed, "Bestellung hat", "Bestellungen haben") + " eine Mail, die nicht zugestellt werden konnte – Mail-Einstellungen prüfen und in der Bestellung „Erneut senden“ wählen."})
 	}
+	tt, err := m.mailTimeoutTask(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, tt...)
 	missing, err := m.missingLabelImages(ctx)
 	if err != nil {
 		return nil, err
@@ -138,4 +143,31 @@ func plural(n int, one, many string) string {
 		return "1 " + one
 	}
 	return strconv.Itoa(n) + " " + many
+}
+
+// mailTimeoutTask meldet Mails, die am Zeitlimit scheitern – meist eine
+// Bestellbestätigung mit PDF auf Webspace (CGI), wo nach einer Anfrage nur
+// wenige Sekunden bleiben. Abhilfe ist der Cron-Aufruf (Admin „Website“).
+func (m *module) mailTimeoutTask(ctx context.Context) ([]core.Task, error) {
+	var n int
+	if err := m.d.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM shop_mail_outbox
+		WHERE status <> 'sent' AND last_error LIKE ?`, outboxTimeoutPrefix+"%").Scan(&n); err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, nil
+	}
+	cron := ""
+	if m.d.Settings != nil {
+		var err error
+		if cron, err = m.d.Settings.Get(ctx, core.KeyCronTokenHash); err != nil {
+			return nil, err
+		}
+	}
+	if cron == "" {
+		return []core.Task{{Title: "Cron-Aufruf einrichten", Link: core.PathSite + "#cron", Level: core.TaskWarn, Icon: "alert",
+			Text: plural(n, "Mail scheitert", "Mails scheitern") + " am Zeitlimit – Mails mit PDF brauchen länger, als der Webserver nach einem Seitenaufruf Zeit lässt. Bitte unter „Website“ einen Cron-Aufruf einrichten; dann gehen sie automatisch hinaus."}}, nil
+	}
+	return []core.Task{{Title: "Mails scheitern am Zeitlimit", Link: core.PathSite + "#mail", Level: core.TaskWarn, Icon: "alert",
+		Text: plural(n, "Mail scheitert", "Mails scheitern") + " trotz Cron-Aufruf am Zeitlimit – bitte prüfen, ob der Cron-Job beim Hoster läuft und der Mailserver erreichbar ist."}}, nil
 }

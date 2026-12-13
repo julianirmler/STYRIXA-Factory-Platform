@@ -95,7 +95,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           core.AfterResponse(handler, lazyJob(jobs)),
+		Handler:           core.AfterResponse(handler, lazyJob(jobs, core.ServerAfterBudget)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	trimBinary() // M1: nur nach dem Start gebrauchten Code aus dem Speicher (Linux)
@@ -134,13 +134,14 @@ func serveCGI(handler http.Handler, jobs *core.Jobs, db *sql.DB, mods []core.Mod
 		after.Run(ctx)
 		return
 	}
-	lazyJob(jobs)(ctx)
+	lazyJob(jobs, core.LazyBudget)(ctx)
 }
 
-// lazyJob führt höchstens einen fälligen Job aus (nach einer Antwort).
-func lazyJob(jobs *core.Jobs) func(context.Context) {
+// lazyJob führt höchstens einen fälligen Job aus (nach einer Antwort); budget
+// ist im CGI-Modus knapp (core.LazyBudget), im Server-Modus großzügig.
+func lazyJob(jobs *core.Jobs, budget time.Duration) func(context.Context) {
 	return func(ctx context.Context) {
-		if _, err := jobs.RunDue(ctx, core.LazyBudget); err != nil {
+		if _, err := jobs.RunDue(ctx, budget); err != nil {
 			slog.Error("lazy-job", "err", err)
 		}
 	}

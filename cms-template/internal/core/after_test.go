@@ -72,6 +72,44 @@ func TestAfterResponseClientNotBlocked(t *testing.T) {
 	}
 }
 
+// Server-Modus: Arbeit nach der Antwort bekommt ServerAfterBudget (Mail mit PDF
+// braucht länger als das CGI-Budget), und die Verbindung wird danach
+// geschlossen, damit der Browser nicht auf sie wartet.
+func TestAfterResponseServerBudget(t *testing.T) {
+	cases := []struct {
+		name      string
+		deferred  bool
+		wantClose bool
+	}{
+		{"aufgeschobene Arbeit", true, true},
+		{"Lazy-Job (then)", false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var left time.Duration
+			work := func(ctx context.Context) {
+				if d, ok := ctx.Deadline(); ok {
+					left = time.Until(d)
+				}
+			}
+			h := AfterResponse(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if c.deferred {
+					Defer(r, work)
+				}
+				io.WriteString(w, "ok")
+			}), work)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+			if left <= AfterBudget || left > ServerAfterBudget {
+				t.Fatalf("Budget %v, erwartet ServerAfterBudget", left)
+			}
+			if got := w.Header().Get("Connection") == "close"; got != c.wantClose {
+				t.Fatalf("Connection: close = %v, erwartet %v", got, c.wantClose)
+			}
+		})
+	}
+}
+
 // Gestreamte Antworten (Flush) sind nicht abgeschlossen – dann kein Lazy-Job.
 func TestAfterResponseStreamingSkipsJob(t *testing.T) {
 	ran := false

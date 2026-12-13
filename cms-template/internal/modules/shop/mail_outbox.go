@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -26,7 +27,12 @@ const (
 	outboxMaxAttempts = 6
 	outboxClaim       = 10 * time.Minute // so lange gilt ein Eintrag als „wird gesendet“
 	outboxNow         = 3                // Mails direkt nach der Antwort
-	outboxJob         = 20               // Mails pro Job-Lauf
+	outboxRecord      = time.Second      // Zeit, das Ergebnis eines Versuchs zu speichern
+	// outboxTimeoutPrefix markiert Versuche, die am Zeitlimit scheiterten
+	// (meist Mails mit PDF im knappen CGI-Budget) – Anlass für den Hinweis
+	// „Cron einrichten“ unter „Zu erledigen“.
+	outboxTimeoutPrefix = "Zeitlimit: "
+	outboxJob           = 20 // Mails pro Job-Lauf
 )
 
 // outboxBackoff: Wartezeit nach dem n-ten Fehlschlag.
@@ -149,6 +155,11 @@ func (m *module) sendOutbox(ctx context.Context, id int64, now time.Time) (bool,
 	if err == nil {
 		err = m.d.Mail.SendMessage(ctx, msg)
 	}
+	// Ergebnis auch dann festhalten, wenn das Zeitbudget gerade abgelaufen ist –
+	// sonst bleibt der Eintrag ohne Fehlertext auf „sending“ (bzw. eine schon
+	// gesendete Mail ginge erneut hinaus).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outboxRecord)
+	defer cancel()
 	logEvent := func(text string) error {
 		if wID.Valid {
 			_, err := m.d.DB.ExecContext(ctx, `INSERT INTO shop_withdrawal_events (withdrawal_id, data) VALUES (?, ?)`, wID.Int64, text)
@@ -172,8 +183,12 @@ func (m *module) sendOutbox(ctx context.Context, id int64, now time.Time) (bool,
 	} else {
 		next = now.Add(outboxBackoff[min(attempts, len(outboxBackoff))-1])
 	}
+	lastErr := scrubAddresses(err.Error())
+	if errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+		lastErr = outboxTimeoutPrefix + lastErr
+	}
 	_, uerr := m.d.DB.ExecContext(ctx, `UPDATE shop_mail_outbox SET status = ?, next_at = ?, last_error = ? WHERE id = ?`,
-		status, next.UTC().Format(historyLayout), truncate(scrubAddresses(err.Error()), 300), id)
+		status, next.UTC().Format(historyLayout), truncate(lastErr, 300), id)
 	if uerr == nil && status == "failed" {
 		uerr = logEvent(mailKindLabels[kind] + " konnte nicht gesendet werden")
 	}

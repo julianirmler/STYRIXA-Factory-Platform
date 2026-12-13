@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -66,15 +67,20 @@ func newCheckoutEnv(t *testing.T, extra ...core.Module) *coEnv {
 
 // fakeMailer merkt sich gesendete Mails; fail > 0 lässt so viele Versuche scheitern.
 type fakeMailer struct {
-	sent []core.Message
-	fail int
+	sent  []core.Message
+	fail  int
+	block bool // wartet bis zum Ende des Zeitbudgets (langsamer Upload)
 }
 
 func (f *fakeMailer) Send(ctx context.Context, to, subject, body string) error {
 	return f.SendMessage(ctx, core.Message{To: to, Subject: subject, Text: body})
 }
 
-func (f *fakeMailer) SendMessage(_ context.Context, msg core.Message) error {
+func (f *fakeMailer) SendMessage(ctx context.Context, msg core.Message) error {
+	if f.block {
+		<-ctx.Done()
+		return fmt.Errorf("mail: DATA: %w", ctx.Err())
+	}
 	if f.fail > 0 {
 		f.fail--
 		return errors.New("550 mailbox kunde@example.at unavailable")

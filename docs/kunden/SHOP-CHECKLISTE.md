@@ -1,6 +1,6 @@
 # Shop-Checkliste für Betreiberinnen und Betreiber
 
-Stand: 09.12.2026 · gilt für STYRIXA CMS ab Version 0.5 mit dem Modul **Shop**.
+Stand: 12.12.2026 · gilt für STYRIXA CMS ab Version 0.5 mit dem Modul **Shop**.
 
 Das CMS sorgt dafür, dass Ihr Shop die gesetzlichen Pflichten für den Verkauf an Verbraucher in Österreich und der EU **technisch** erfüllt: Pflichtangaben, Bestellbutton „zahlungspflichtig bestellen“, Widerrufsbutton, Bestätigung mit Vertragsunterlagen, Rechnungen, OSS-Export und mehr. Solange Pflichtangaben fehlen, bleibt die Kasse gesperrt – die Liste der offenen Punkte sehen Sie im Admin unter **Rechtliches** und auf der **Übersicht** („Zu erledigen“).
 
@@ -54,7 +54,8 @@ Das CMS legt die Pflichtseiten auf Wunsch aus Vorlagen an. Den Inhalt verantwort
 - [ ] Verpackungen lizenziert (Verpackungsverordnung; seit 12.08.2026 zusätzlich EU-Verpackungsverordnung PPWR); ggf. Elektro- und Batterie-Pflichten erfüllt
 - [ ] **Vorkasse**: Kontoinhaber, IBAN und BIC eingetragen
 - [ ] **Stripe** (optional): Konto eröffnet, Zahlarten (Karte, EPS, PayPal, Klarna …) im Stripe-Dashboard freigeschaltet, Webhook mit den Ereignissen `checkout.session.*` und `charge.refunded` auf die im Admin angezeigte Adresse eingerichtet
-- [ ] E-Mail-Versand unter **Website → E-Mail** eingerichtet und mit einer Testmail geprüft (ohne funktionierenden Versand keine Bestellbestätigungen)
+- [ ] E-Mail-Versand unter **Website → E-Mail** eingerichtet und mit einer Testmail geprüft (ohne funktionierenden Versand keine Bestellbestätigungen). Port 587 (STARTTLS) oder 465 (SSL/TLS), wie Ihr Anbieter es angibt
+- [ ] **Auf Webspace (CGI):** unter **Website → Zeitgesteuerte Aufgaben (Cron)** einen Cron-Schlüssel erzeugen und beim Hoster einen Cron-Job anlegen, der den angezeigten Befehl alle 5 Minuten ausführt. Ohne Cron scheitern Bestellbestätigungen mit PDF oft am Zeitlimit des Webservers („Zu erledigen“ weist darauf hin)
 
 ### Testbestellungen im Stripe-Testmodus
 

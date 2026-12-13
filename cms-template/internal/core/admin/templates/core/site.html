@@ -12,7 +12,7 @@
 
 <section class="card" id="mail" aria-labelledby="mail-h">
 	<h2 id="mail-h">E-Mail-Versand</h2>
-	<p class="hint">Für Passwort-Mails, Einladungen und – mit Shop – die Bestellbestätigung mit den Vertragsunterlagen. Die Verbindung wird immer mit STARTTLS verschlüsselt; ohne Verschlüsselung wird nichts gesendet.</p>
+	<p class="hint">Für Passwort-Mails, Einladungen und – mit Shop – die Bestellbestätigung mit den Vertragsunterlagen. Die Verbindung wird immer verschlüsselt: Port 587 mit STARTTLS oder Port 465 mit SSL/TLS (wie Ihr Anbieter es angibt); ohne Verschlüsselung wird nichts gesendet.</p>
 	{{with .Data.Mail.Error}}<p class="err" role="alert" id="mail-error">{{.}}</p>{{end}}
 	{{with .Data.Mail.Notice}}<p class="notice notice-ok" role="status">{{.}}</p>{{end}}
 	{{if not .Data.Mail.Ready}}<p class="notice notice-warn">Der E-Mail-Versand ist noch nicht eingerichtet.</p>{{end}}
@@ -32,5 +32,27 @@
 	{{if .Data.Mail.Ready}}<form method="post" action="/admin/website/mail/test">
 		<input type="hidden" name="csrf" value="{{.CSRF}}">
 		<button type="submit" class="btn-secondary">Testmail an mich senden</button>
+	</form>{{end}}
+</section>
+
+<section class="card" id="cron" aria-labelledby="cron-h">
+	<h2 id="cron-h">Zeitgesteuerte Aufgaben (Cron)</h2>
+	<p class="hint">Die Website erledigt Aufgaben wie wiederholte Mail-Versuche, Rechnungen und Aufräumarbeiten nebenbei, wenn jemand sie aufruft. Auf Webspace (CGI) bleiben dafür nur wenige Sekunden – zu wenig z. B. für eine Bestellbestätigung mit PDF. Richten Sie deshalb bei Ihrem Hoster einen Cron-Job ein, der alle 5 Minuten den unten angezeigten Befehl ausführt.</p>
+	{{with .Data.Cron.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
+	{{with .Data.Cron.Notice}}<p class="notice notice-ok" role="status">{{.}}</p>{{end}}
+	{{with .Data.Cron.Command}}
+	<p class="notice notice-ok" role="status">Der Cron-Schlüssel ist erzeugt. Kopieren Sie den Befehl jetzt – er wird nur dieses eine Mal angezeigt.</p>
+	<label for="cron-cmd">Befehl für den Cron-Job (alle 5 Minuten)</label>
+	<div class="table-box cmd-box"><code id="cron-cmd">{{.}}</code></div>
+	<p class="hint">Den Schlüssel bitte nicht weitergeben. Wer ihn kennt, kann die Aufgaben auslösen – mehr nicht.</p>
+	{{else}}{{if .Data.Cron.Configured}}<p class="notice notice-ok">Ein Cron-Schlüssel ist eingerichtet.</p>{{else}}<p class="notice notice-warn">Noch kein Cron-Aufruf eingerichtet.</p>{{end}}{{end}}
+	<form method="post" action="/admin/website/cron">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<button type="submit"{{if .Data.Cron.Configured}} class="btn-secondary"{{end}}>{{if .Data.Cron.Configured}}Neuen Cron-Schlüssel erzeugen (der alte wird ungültig){{else}}Cron-Schlüssel erzeugen{{end}}</button>
+	</form>
+	{{if .Data.Cron.Configured}}<form method="post" action="/admin/website/cron">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<input type="hidden" name="off" value="1">
+		<button type="submit" class="btn-secondary">Cron-Aufruf abschalten</button>
 	</form>{{end}}
 </section>
