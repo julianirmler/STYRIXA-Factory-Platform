@@ -9,6 +9,8 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 
 ## [Unveröffentlicht]
 
+## [v0.5.1] – 2026-12-14
+
 ### Neu
 - [CMS] Content-Import unter Themes: fertige Seiten und Bilder als Inhaltspaket (ZIP, Markdown oder Editor-Format) übernehmen – mit Vorschau, immer als Entwurf, ohne etwas zu überschreiben, und mit „Import rückgängig machen“
 - [Factory] Auslieferung per SSH ohne eigenes Schlüssel-Programm: „Schlüssel für mich erzeugen“ legt im Browser einen neuen Schlüssel an, zeigt die Zeile für den Server mit Plesk-Anleitung und bietet den privaten Schlüssel zum Sichern an – die Factory speichert ihn nicht
