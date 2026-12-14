@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
@@ -24,7 +25,9 @@ import (
 //go:embed public/account.html
 var accountFS embed.FS
 
-var accountTmpl = template.Must(template.New("account").ParseFS(accountFS, "public/account.html"))
+var accountTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("account").ParseFS(accountFS, "public/account.html"))
+})
 
 const pathAccountOrders = "/konto/bestellungen"
 
@@ -46,7 +49,7 @@ func (m *module) mountAccount(mux *http.ServeMux) {
 
 func (m *module) renderAccount(w http.ResponseWriter, r *http.Request, name, title string, data any) {
 	var b bytes.Buffer
-	if err := accountTmpl.ExecuteTemplate(&b, name, data); err != nil {
+	if err := accountTmpl().ExecuteTemplate(&b, name, data); err != nil {
 		m.fail(w, r, err)
 		return
 	}

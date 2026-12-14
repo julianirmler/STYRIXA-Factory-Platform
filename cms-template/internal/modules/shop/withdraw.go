@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -62,7 +63,9 @@ var withdrawMax = struct{ Name, Order, Email, Items, Reason int }{100, 40, 254, 
 //go:embed public/withdraw.html
 var withdrawFS embed.FS
 
-var withdrawTmpl = template.Must(template.New("withdraw").ParseFS(withdrawFS, "public/withdraw.html"))
+var withdrawTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("withdraw").ParseFS(withdrawFS, "public/withdraw.html"))
+})
 
 // withdrawInput sind die Formularfelder.
 type withdrawInput struct {
@@ -87,7 +90,7 @@ func (m *module) renderWithdrawForm(w http.ResponseWriter, r *http.Request, stat
 
 func (m *module) renderWithdraw(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
 	var b bytes.Buffer
-	if err := withdrawTmpl.ExecuteTemplate(&b, name, data); err != nil {
+	if err := withdrawTmpl().ExecuteTemplate(&b, name, data); err != nil {
 		m.fail(w, r, err)
 		return
 	}

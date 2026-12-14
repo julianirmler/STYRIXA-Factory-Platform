@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -22,7 +21,7 @@ const (
 	keyPrevious = "themes.previous"
 )
 
-var refRE = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{1,40})@([0-9A-Za-z.-]{5,40})$`)
+var refRE = lazyRE(`^([a-z0-9][a-z0-9-]{1,40})@([0-9A-Za-z.-]{5,40})$`)
 
 // ref ist eine installierte Version.
 type ref struct{ ID, Version string }
@@ -35,8 +34,8 @@ func (r ref) String() string {
 }
 
 func parseRef(s string) (ref, bool) {
-	m := refRE.FindStringSubmatch(s)
-	if m == nil || !versionRE.MatchString(m[2]) {
+	m := refRE().FindStringSubmatch(s)
+	if m == nil || !versionRE().MatchString(m[2]) {
 		return ref{}, false
 	}
 	return ref{m[1], m[2]}, true

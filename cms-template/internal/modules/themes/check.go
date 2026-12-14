@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -59,14 +58,14 @@ var allowedExt = map[string]string{
 var textExt = map[string]bool{".html": true, ".css": true, ".js": true, ".json": true, ".md": true, ".txt": true, ".svg": true}
 
 var (
-	segmentRE = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$`)
-	idRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,40}$`)
-	versionRE = regexp.MustCompile(`^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})(-[0-9A-Za-z-]{1,12}(\.[0-9A-Za-z-]{1,12}){0,2})?$`)
-	cmsReqRE  = regexp.MustCompile(`^>=\s*(\d{1,4})\.(\d{1,4})\.(\d{1,4})$`)
-	modIDRE   = regexp.MustCompile(`^[a-z]{2,20}$`)
-	familyRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 -]{0,39}$`)
-	weightRE  = regexp.MustCompile(`^[1-9]00( [1-9]00)?$`)
-	driveRE   = regexp.MustCompile(`^[A-Za-z]:`)
+	segmentRE = lazyRE(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$`)
+	idRE      = lazyRE(`^[a-z0-9][a-z0-9-]{1,40}$`)
+	versionRE = lazyRE(`^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})(-[0-9A-Za-z-]{1,12}(\.[0-9A-Za-z-]{1,12}){0,2})?$`)
+	cmsReqRE  = lazyRE(`^>=\s*(\d{1,4})\.(\d{1,4})\.(\d{1,4})$`)
+	modIDRE   = lazyRE(`^[a-z]{2,20}$`)
+	familyRE  = lazyRE(`^[A-Za-z0-9][A-Za-z0-9 -]{0,39}$`)
+	weightRE  = lazyRE(`^[1-9]00( [1-9]00)?$`)
+	driveRE   = lazyRE(`^[A-Za-z]:`)
 )
 
 // manifest ist theme.json (Spezifikation v1).
@@ -143,7 +142,7 @@ func checkPathIn(name, folder string) error {
 		return fail("Das ZIP enthält einen Eintrag ohne Namen.")
 	case strings.ContainsRune(name, '\\'):
 		return fail("„%s“: Pfade mit Backslash sind nicht erlaubt.", name)
-	case strings.HasPrefix(name, "/") || driveRE.MatchString(name):
+	case strings.HasPrefix(name, "/") || driveRE().MatchString(name):
 		return fail("„%s“: absolute Pfade sind nicht erlaubt.", name)
 	case len(name) > maxPathLen:
 		return fail("„%s…“: Pfad zu lang.", name[:40])
@@ -154,7 +153,7 @@ func checkPathIn(name, folder string) error {
 			return fail("„%s“: Pfad verlässt den %s (Zip-Slip) – nicht erlaubt.", name, folder)
 		case strings.HasPrefix(seg, "."):
 			return fail("„%s“: versteckte Dateien und Ordner (z. B. .git, .DS_Store, .htaccess) sind nicht erlaubt.", name)
-		case !segmentRE.MatchString(seg):
+		case !segmentRE().MatchString(seg):
 			return fail("„%s“: Datei- und Ordnernamen nur mit Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich.", name)
 		}
 	}
@@ -192,13 +191,13 @@ func checkPlace(rel string) error {
 
 var (
 	// externe Adressen: http(s)://host …
-	extURLRE = regexp.MustCompile(`(?i)\bhttps?://([a-z0-9.-]*)`)
+	extURLRE = lazyRE(`(?i)\bhttps?://([a-z0-9.-]*)`)
 	// … und protokoll-relative Adressen in Attributen, url(), @import, Strings.
-	relURLRE    = regexp.MustCompile(`(?i)(?:(?:src|href|action|srcset|poster|data|xlink:href)\s*=\s*["']?|url\(\s*["']?|@import\s+["']|["'` + "`" + `])\s*//[a-z0-9]`)
-	handlerRE   = regexp.MustCompile(`(?i)<[^>]*\s(on[a-z]+)\s*=`)
-	jsURLRE     = regexp.MustCompile(`(?i)javascript\s*:`)
-	scriptTagRE = regexp.MustCompile(`(?i)<script\b[^>]*>`)
-	svgBadRE    = regexp.MustCompile(`(?i)<(script|foreignObject)\b`)
+	relURLRE    = lazyRE(`(?i)(?:(?:src|href|action|srcset|poster|data|xlink:href)\s*=\s*["']?|url\(\s*["']?|@import\s+["']|["'` + "`" + `])\s*//[a-z0-9]`)
+	handlerRE   = lazyRE(`(?i)<[^>]*\s(on[a-z]+)\s*=`)
+	jsURLRE     = lazyRE(`(?i)javascript\s*:`)
+	scriptTagRE = lazyRE(`(?i)<script\b[^>]*>`)
+	svgBadRE    = lazyRE(`(?i)<(script|foreignObject)\b`)
 )
 
 // checkContent: Textdateien UTF-8 ohne externe Ressourcen und ohne
@@ -222,37 +221,37 @@ func checkContent(rel string, b []byte) error {
 	s := string(b)
 	switch ext {
 	case ".html", ".css", ".js", ".svg":
-		for _, m := range extURLRE.FindAllStringSubmatch(s, -1) {
+		for _, m := range extURLRE().FindAllStringSubmatch(s, -1) {
 			host := strings.ToLower(m[1])
 			if host == "schema.org" || host == "www.schema.org" || ((ext == ".svg" || ext == ".html") && host == "www.w3.org") {
 				continue
 			}
 			return fail("„%s“: externe Adresse „%s“ – Themes dürfen nichts von fremden Servern laden (DSGVO). Dateien bitte unter assets/ mitliefern.", rel, shorten(m[0]+"…"))
 		}
-		if m := relURLRE.FindString(s); m != "" {
+		if m := relURLRE().FindString(s); m != "" {
 			return fail("„%s“: externe Adresse („//…“) – Themes dürfen nichts von fremden Servern laden.", rel)
 		}
 	}
 	switch ext {
 	case ".html", ".svg":
-		if m := handlerRE.FindStringSubmatch(s); m != nil {
+		if m := handlerRE().FindStringSubmatch(s); m != nil {
 			return fail("„%s“: Inline-Event-Handler „%s=“ sind nicht erlaubt (Skripte nur als Datei unter assets/js/).", rel, m[1])
 		}
-		if jsURLRE.MatchString(s) {
+		if jsURLRE().MatchString(s) {
 			return fail("„%s“: „javascript:“-Adressen sind nicht erlaubt.", rel)
 		}
 	case ".css":
-		if jsURLRE.MatchString(s) {
+		if jsURLRE().MatchString(s) {
 			return fail("„%s“: „javascript:“-Adressen sind nicht erlaubt.", rel)
 		}
 	}
 	switch ext {
 	case ".svg":
-		if m := svgBadRE.FindStringSubmatch(s); m != nil {
+		if m := svgBadRE().FindStringSubmatch(s); m != nil {
 			return fail("„%s“: <%s> in SVG-Dateien ist nicht erlaubt.", rel, m[1])
 		}
 	case ".html":
-		for _, tag := range scriptTagRE.FindAllString(s, -1) {
+		for _, tag := range scriptTagRE().FindAllString(s, -1) {
 			l := strings.ToLower(tag)
 			if !strings.Contains(l, "src=") && !strings.Contains(l, "application/ld+json") {
 				return fail("„%s“: Inline-Skripte sind nicht erlaubt – bitte als Datei unter assets/js/ mit <script src=\"{{ asset \"js/…\" }}\" defer>.", rel)
@@ -309,11 +308,11 @@ func (p *pkg) checkManifest(prefix string, has func(string) bool, cmsVersion str
 	switch {
 	case m.Schema != 1:
 		return fail("theme.json: „schema“ muss 1 sein (Theme-Spezifikation v1).")
-	case !idRE.MatchString(m.ID):
+	case !idRE().MatchString(m.ID):
 		return fail("theme.json: „id“ nur Kleinbuchstaben, Ziffern und Bindestrich, 2–41 Zeichen (z. B. weingut-klassik).")
 	case prefix != "" && prefix != m.ID:
 		return fail("theme.json: „id“ (%s) muss dem Ordnernamen im ZIP (%s) entsprechen.", m.ID, prefix)
-	case !versionRE.MatchString(m.Version):
+	case !versionRE().MatchString(m.Version):
 		return fail("theme.json: „version“ muss eine SemVer-Version sein (z. B. 1.0.0).")
 	case m.Type != "website" && m.Type != "shop":
 		return fail("theme.json: „type“ muss „website“ oder „shop“ sein.")
@@ -331,7 +330,7 @@ func (p *pkg) checkManifest(prefix string, has func(string) bool, cmsVersion str
 
 	// Abhängigkeiten
 	if m.Requires.CMS != "" {
-		req := cmsReqRE.FindStringSubmatch(m.Requires.CMS)
+		req := cmsReqRE().FindStringSubmatch(m.Requires.CMS)
 		if req == nil {
 			return fail("theme.json: „requires.cms“ bitte als „>=x.y.z“ angeben.")
 		}
@@ -341,7 +340,7 @@ func (p *pkg) checkManifest(prefix string, has func(string) bool, cmsVersion str
 	}
 	mods := map[string]bool{}
 	for _, id := range m.Requires.Modules {
-		if !modIDRE.MatchString(id) {
+		if !modIDRE().MatchString(id) {
 			return fail("theme.json: unbekanntes Modul „%s“ in „requires.modules“.", shorten(id))
 		}
 		mods[id] = true
@@ -384,7 +383,7 @@ func (p *pkg) checkManifest(prefix string, has func(string) bool, cmsVersion str
 	for i, f := range m.Fonts {
 		ext := path.Ext(f.File)
 		switch {
-		case !familyRE.MatchString(f.Family):
+		case !familyRE().MatchString(f.Family):
 			return fail("theme.json, Schrift %d: „family“ nur Buchstaben, Ziffern, Leerzeichen und Bindestrich (höchstens 40 Zeichen).", i+1)
 		case !strings.HasPrefix(f.File, "assets/fonts/") || (ext != ".woff2" && ext != ".woff"):
 			return fail("theme.json, Schrift „%s“: „file“ muss eine .woff2- oder .woff-Datei unter assets/fonts/ sein.", f.Family)
@@ -406,10 +405,10 @@ func validWeight(raw json.RawMessage) bool {
 	}
 	var n int
 	if json.Unmarshal(raw, &n) == nil {
-		return weightRE.MatchString(strconv.Itoa(n))
+		return weightRE().MatchString(strconv.Itoa(n))
 	}
 	var s string
-	return json.Unmarshal(raw, &s) == nil && weightRE.MatchString(s)
+	return json.Unmarshal(raw, &s) == nil && weightRE().MatchString(s)
 }
 
 func jsonErr(err error) string {

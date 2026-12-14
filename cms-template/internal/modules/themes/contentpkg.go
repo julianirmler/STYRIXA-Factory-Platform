@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -46,7 +45,7 @@ var contentRules = zipRules{
 }
 
 var (
-	pkgSlugRE  = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	pkgSlugRE  = lazyRE(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 	languages  = map[string]bool{"de": true, "de-AT": true, "de-DE": true, "de-CH": true}
 	imageTypes = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
 )
@@ -273,7 +272,7 @@ func checkManifestHead(m contentManifest) error {
 	switch {
 	case m.Schema != 1:
 		return fail("content.json: „schema“ muss 1 sein (STYRIXA Content-Paket v1).")
-	case !versionRE.MatchString(m.Version):
+	case !versionRE().MatchString(m.Version):
 		return fail("content.json: „version“ muss eine Version wie 1.0.0 sein.")
 	case !languages[m.Language]:
 		return fail("content.json: „language“ muss de, de-AT, de-DE oder de-CH sein (mehrsprachige Pakete folgen später).")
@@ -288,7 +287,7 @@ func checkManifestHead(m contentManifest) error {
 	homes := 0
 	for _, e := range m.Pages {
 		label := "content.json, Seite „" + shorten(e.Slug) + "“"
-		if !pkgSlugRE.MatchString(e.Slug) || len(e.Slug) > 80 {
+		if !pkgSlugRE().MatchString(e.Slug) || len(e.Slug) > 80 {
 			return fail("%s: „slug“ nur Kleinbuchstaben, Ziffern und einzelne Bindestriche (höchstens 80 Zeichen).", label)
 		}
 		if err := checkText(label, "title", e.Title, 1, 200); err != nil {

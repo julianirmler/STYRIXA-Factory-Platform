@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
@@ -201,13 +202,15 @@ const downloadPageHTML = `<div class="stx-shop stx-download">
 </form>{{end}}
 </div>`
 
-var downloadTmpl = template.Must(template.New("download").Parse(downloadPageHTML))
+var downloadTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("download").Parse(downloadPageHTML))
+})
 
 func (m *module) renderDownload(w http.ResponseWriter, r *http.Request, status int, g grantInfo, msg string) {
 	var b strings.Builder
 	data := map[string]any{"Msg": msg, "Name": g.Name, "Size": humanSize(g.Size), "Left": g.Max - g.Uses, "Max": g.Max,
 		"Until": time.Unix(g.Exp, 0).UTC().Format("02.01.2006"), "Action": r.URL.Path, "CSRF": core.PublicCSRF(w, r)}
-	if err := downloadTmpl.Execute(&b, data); err != nil {
+	if err := downloadTmpl().Execute(&b, data); err != nil {
 		m.fail(w, r, err)
 		return
 	}

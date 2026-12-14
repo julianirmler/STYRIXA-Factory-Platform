@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"io"
 	"io/fs"
+	"regexp"
 	"strings"
+	"sync"
 )
 
 // Gemeinsames, sicheres Lesen eines ZIPs im Speicher für Themes (4.6) und
@@ -141,4 +143,11 @@ func unzip(data []byte, r zipRules) (files []zipFile, prefix string, err error) 
 		files = append(files, zipFile{name: e.name, rel: rel, data: b})
 	}
 	return files, prefix, nil
+}
+
+// lazyRE kompiliert einen regulären Ausdruck erst beim ersten Gebrauch. Die
+// Prüf-Ausdrücke von Theme- und Content-Upload werden sonst bei jedem Start
+// (auch jeder CGI-Anfrage) expandiert und belegen dauerhaft Speicher (M1).
+func lazyRE(expr string) func() *regexp.Regexp {
+	return sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(expr) })
 }

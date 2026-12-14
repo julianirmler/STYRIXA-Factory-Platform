@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"regexp"
 	"strings"
 )
 
@@ -23,14 +22,14 @@ type mdBlock struct {
 }
 
 var (
-	mdHeadingRE = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
-	mdOrderedRE = regexp.MustCompile(`^\d{1,4}\.\s+(.*)$`)
-	mdImageRE   = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)\s]+)\)$`)
-	mdLinkRE    = regexp.MustCompile(`\[([^\]]+)\]\(([^)\s]+)\)`)
-	mdBoldRE    = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	mdItalicRE  = regexp.MustCompile(`\*([^*\s][^*]*)\*`)
-	mdTagRE     = regexp.MustCompile(`<\s*/?\s*[A-Za-z!]`)
-	mdTableRE   = regexp.MustCompile(`^\|`)
+	mdHeadingRE = lazyRE(`^(#{1,6})\s+(.*)$`)
+	mdOrderedRE = lazyRE(`^\d{1,4}\.\s+(.*)$`)
+	mdImageRE   = lazyRE(`^!\[([^\]]*)\]\(([^)\s]+)\)$`)
+	mdLinkRE    = lazyRE(`\[([^\]]+)\]\(([^)\s]+)\)`)
+	mdBoldRE    = lazyRE(`\*\*([^*]+)\*\*`)
+	mdItalicRE  = lazyRE(`\*([^*\s][^*]*)\*`)
+	mdTagRE     = lazyRE(`<\s*/?\s*[A-Za-z!]`)
+	mdTableRE   = lazyRE(`^\|`)
 )
 
 type mdError struct {
@@ -99,13 +98,13 @@ func markdownBlocks(src string) ([]mdBlock, error) {
 			return nil, mdError{n, "Code-Blöcke werden nicht unterstützt."}
 		case strings.HasPrefix(line, "\t") || strings.HasPrefix(line, "    ") || (line != trimmed && listStyle != ""):
 			return nil, mdError{n, "Eingerückte Zeilen (Code-Blöcke oder verschachtelte Listen) werden nicht unterstützt."}
-		case mdTableRE.MatchString(trimmed):
+		case mdTableRE().MatchString(trimmed):
 			return nil, mdError{n, "Tabellen werden nicht unterstützt."}
-		case mdTagRE.MatchString(trimmed):
+		case mdTagRE().MatchString(trimmed):
 			return nil, mdError{n, "HTML wird nicht unterstützt – bitte nur die erlaubte Markdown-Schreibweise verwenden."}
 		}
 
-		if m := mdHeadingRE.FindStringSubmatch(trimmed); m != nil {
+		if m := mdHeadingRE().FindStringSubmatch(trimmed); m != nil {
 			if len(m[1]) > 3 {
 				return nil, mdError{n, "Überschriften gibt es nur mit #, ## und ###."}
 			}
@@ -132,7 +131,7 @@ func markdownBlocks(src string) ([]mdBlock, error) {
 		if strings.HasPrefix(trimmed, "***") || strings.HasPrefix(trimmed, "___") {
 			return nil, mdError{n, "Trennlinien bitte als --- schreiben."}
 		}
-		if m := mdImageRE.FindStringSubmatch(trimmed); m != nil {
+		if m := mdImageRE().FindStringSubmatch(trimmed); m != nil {
 			if err := flushAll(); err != nil {
 				return nil, err
 			}
@@ -154,7 +153,7 @@ func markdownBlocks(src string) ([]mdBlock, error) {
 		style, item := "", ""
 		if strings.HasPrefix(trimmed, "- ") {
 			style, item = "unordered", trimmed[2:]
-		} else if m := mdOrderedRE.FindStringSubmatch(trimmed); m != nil {
+		} else if m := mdOrderedRE().FindStringSubmatch(trimmed); m != nil {
 			style, item = "ordered", m[1]
 		} else if strings.HasPrefix(trimmed, "* ") || strings.HasPrefix(trimmed, "+ ") {
 			return nil, mdError{n, "Aufzählungen bitte mit „- “ beginnen."}
@@ -197,12 +196,12 @@ func mdInline(s string, line int) (string, error) {
 	if strings.Contains(s, "![") {
 		return "", mdError{line, "Bilder bitte in eine eigene Zeile schreiben: ![Alt-Text](media/datei.jpg)"}
 	}
-	if mdTagRE.MatchString(s) {
+	if mdTagRE().MatchString(s) {
 		return "", mdError{line, "HTML wird nicht unterstützt."}
 	}
 	var b strings.Builder
 	last := 0
-	for _, m := range mdLinkRE.FindAllStringSubmatchIndex(s, -1) {
+	for _, m := range mdLinkRE().FindAllStringSubmatchIndex(s, -1) {
 		b.WriteString(mdEmphasis(s[last:m[0]]))
 		text, href := s[m[2]:m[3]], s[m[4]:m[5]]
 		if !mdHrefOK(href) {
@@ -217,8 +216,8 @@ func mdInline(s string, line int) (string, error) {
 
 func mdEmphasis(s string) string {
 	s = html.EscapeString(s)
-	s = mdBoldRE.ReplaceAllString(s, "<b>$1</b>")
-	return mdItalicRE.ReplaceAllString(s, "<i>$1</i>")
+	s = mdBoldRE().ReplaceAllString(s, "<b>$1</b>")
+	return mdItalicRE().ReplaceAllString(s, "<i>$1</i>")
 }
 
 func mdHrefOK(h string) bool {

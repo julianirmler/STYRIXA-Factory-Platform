@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
 )
@@ -425,7 +426,7 @@ func (m *module) importStep(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Error = errMsg
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := stepTmpl.Execute(w, v); err != nil {
+	if err := stepTmpl().Execute(w, v); err != nil {
 		slog.Error("themes: Import-Fragment", "err", err)
 	}
 }
@@ -715,7 +716,8 @@ func tooLargeLabel(err error, label string) error {
 }
 
 // stepTmpl ist das Fortschritts-Fragment für htmx (kein Admin-Layout).
-var stepTmpl = template.Must(template.New("step").Parse(`<div id="import-pages" class="import-progress"
+var stepTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("step").Parse(`<div id="import-pages" class="import-progress"
 {{- if and .Running (not .Error)}} hx-post="{{.Base}}/step" hx-trigger="load delay:50ms" hx-swap="outerHTML"{{end}}>
 	<p><label for="import-pages-bar">Seiten</label>
 	<progress id="import-pages-bar" max="{{.PagesTotal}}" value="{{.PagesDone}}">{{.PagesDone}} von {{.PagesTotal}}</progress></p>
@@ -723,3 +725,4 @@ var stepTmpl = template.Must(template.New("step").Parse(`<div id="import-pages" 
 	{{with .Error}}<p class="err" role="alert">{{.}}</p>
 	<button type="button" hx-post="{{$.Base}}/step" hx-target="#import-pages" hx-swap="outerHTML">Erneut versuchen</button>{{end}}
 </div>`))
+})

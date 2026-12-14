@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
@@ -44,19 +45,21 @@ const (
 //go:embed public/checkout.html
 var checkoutFS embed.FS
 
-var checkoutTmpl = template.Must(template.New("checkout").Funcs(template.FuncMap{
-	"countryName": core.CountryName,
-	"addr": func(prefix, section string, a address, countries []core.Country, required bool, bad string) addrForm {
-		return addrForm{Prefix: prefix, Section: section, A: a, Countries: countries, Required: required, Bad: bad}
-	},
-	// invalid: Attribute für ein Feld mit Fehler (R-BAR-1).
-	"invalid": func(bad, field string) template.HTMLAttr {
-		if bad != "" && bad == field {
-			return ` aria-invalid="true" aria-describedby="checkout-error"`
-		}
-		return ""
-	},
-}).ParseFS(checkoutFS, "public/checkout.html"))
+var checkoutTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("checkout").Funcs(template.FuncMap{
+		"countryName": core.CountryName,
+		"addr": func(prefix, section string, a address, countries []core.Country, required bool, bad string) addrForm {
+			return addrForm{Prefix: prefix, Section: section, A: a, Countries: countries, Required: required, Bad: bad}
+		},
+		// invalid: Attribute für ein Feld mit Fehler (R-BAR-1).
+		"invalid": func(bad, field string) template.HTMLAttr {
+			if bad != "" && bad == field {
+				return ` aria-invalid="true" aria-describedby="checkout-error"`
+			}
+			return ""
+		},
+	}).ParseFS(checkoutFS, "public/checkout.html"))
+})
 
 var fallbackCart = mustRead("public/cart.html")
 
@@ -159,7 +162,7 @@ func (m *module) info(ctx context.Context, e reqEnv, opts checkoutOptions) infoD
 
 func execHTML(name string, data any) (template.HTML, error) {
 	var b bytes.Buffer
-	err := checkoutTmpl.ExecuteTemplate(&b, name, data)
+	err := checkoutTmpl().ExecuteTemplate(&b, name, data)
 	return template.HTML(b.String()), err
 }
 

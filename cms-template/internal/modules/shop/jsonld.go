@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
 )
@@ -14,7 +15,9 @@ import (
 // (PublicHead). html/template kodiert die Map im <script>-Kontext als JSON und
 // maskiert „</script>“ – kein zusammengesetzter String.
 
-var jsonLDTag = template.Must(template.New("ld").Parse(`<script type="application/ld+json">{{.}}</script>` + "\n"))
+var jsonLDTag = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("ld").Parse(`<script type="application/ld+json">{{.}}</script>` + "\n"))
+})
 
 // decimal formatiert Cent als „12.90“ (schema.org verlangt Punkt, ohne Tausender).
 func decimal(c Cents) string {
@@ -85,7 +88,7 @@ func (e reqEnv) productJSONLD(p ProductView) (template.HTML, error) {
 		ld["offers"] = offers
 	}
 	var b bytes.Buffer
-	err := jsonLDTag.Execute(&b, ld)
+	err := jsonLDTag().Execute(&b, ld)
 	return template.HTML(b.String()), err
 }
 

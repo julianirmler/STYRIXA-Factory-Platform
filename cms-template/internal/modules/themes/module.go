@@ -142,7 +142,7 @@ func (m *module) serveAsset(w http.ResponseWriter, r *http.Request) {
 	id, version, file := r.PathValue("id"), r.PathValue("version"), r.PathValue("file")
 	ext := strings.ToLower(path.Ext(file))
 	ctype, ok := allowedExt[ext]
-	if m.st == nil || !ok || ext == ".html" || !idRE.MatchString(id) || !versionRE.MatchString(version) || checkPath(file) != nil {
+	if m.st == nil || !ok || ext == ".html" || !idRE().MatchString(id) || !versionRE().MatchString(version) || checkPath(file) != nil {
 		http.NotFound(w, r)
 		return
 	}

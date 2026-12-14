@@ -12,6 +12,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/julianirmler/styrixa-cms/internal/core"
@@ -169,17 +170,19 @@ func (e reqEnv) money(c Cents) string { return core.FormatMoney(e.region, int64(
 
 // ---------- Preis-HTML ----------
 
-var priceTmpl = template.Must(template.New("price").Parse(
-	`{{define "amount"}}<span class="stx-price-line">{{if .From}}<span class="stx-price-from">ab</span> {{end}}<span class="stx-price-amount">{{.Price}}</span>` +
-		`{{with .Compare}} <span class="stx-price-compare">statt <s>{{.}}</s></span>{{end}}</span>` +
-		`{{with .Lowest}}<span class="stx-price-lowest">` + TextLowest30 + `: {{.}}</span>{{end}}` +
-		`{{with .Base}}<span class="stx-price-base">` + TextBasePrice + `: {{.}}</span>{{end}}{{end}}` +
-		`{{define "note"}}<span class="stx-price-note">{{if .Small}}` + TextSmallBusiness + `{{else}}` + TextInclVAT + `{{end}}` +
-		`{{if .Shipping}}{{if .Small}} {{else}}, {{end}}{{if .ShipURL}}zzgl. <a href="{{.ShipURL}}">Versand</a>{{else}}` + TextPlusShipping + `{{end}}{{end}}</span>{{end}}` +
-		`{{define "single"}}<div class="stx-price">{{template "amount" .}}{{template "note" .}}</div>{{end}}` +
-		`{{define "list"}}<div class="stx-price"><ul class="stx-price-variants">{{range .Variants}}<li>` +
-		`<span class="stx-price-variant">{{.Name}}</span>{{template "amount" .}}{{if not .Available}}<span class="stx-price-stock">derzeit nicht lieferbar</span>{{end}}</li>{{end}}</ul>` +
-		`{{template "note" .}}</div>{{end}}`))
+var priceTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("price").Parse(
+		`{{define "amount"}}<span class="stx-price-line">{{if .From}}<span class="stx-price-from">ab</span> {{end}}<span class="stx-price-amount">{{.Price}}</span>` +
+			`{{with .Compare}} <span class="stx-price-compare">statt <s>{{.}}</s></span>{{end}}</span>` +
+			`{{with .Lowest}}<span class="stx-price-lowest">` + TextLowest30 + `: {{.}}</span>{{end}}` +
+			`{{with .Base}}<span class="stx-price-base">` + TextBasePrice + `: {{.}}</span>{{end}}{{end}}` +
+			`{{define "note"}}<span class="stx-price-note">{{if .Small}}` + TextSmallBusiness + `{{else}}` + TextInclVAT + `{{end}}` +
+			`{{if .Shipping}}{{if .Small}} {{else}}, {{end}}{{if .ShipURL}}zzgl. <a href="{{.ShipURL}}">Versand</a>{{else}}` + TextPlusShipping + `{{end}}{{end}}</span>{{end}}` +
+			`{{define "single"}}<div class="stx-price">{{template "amount" .}}{{template "note" .}}</div>{{end}}` +
+			`{{define "list"}}<div class="stx-price"><ul class="stx-price-variants">{{range .Variants}}<li>` +
+			`<span class="stx-price-variant">{{.Name}}</span>{{template "amount" .}}{{if not .Available}}<span class="stx-price-stock">derzeit nicht lieferbar</span>{{end}}</li>{{end}}</ul>` +
+			`{{template "note" .}}</div>{{end}}`))
+})
 
 type priceData struct {
 	From                   bool
@@ -219,7 +222,7 @@ func (e reqEnv) priceHTML(p ProductView, detail bool) (template.HTML, error) {
 	}
 	d.Small, d.Shipping, d.ShipURL = e.smallBusiness, p.Type == TypePhysical, e.shippingURL
 	var b bytes.Buffer
-	err := priceTmpl.ExecuteTemplate(&b, name, d)
+	err := priceTmpl().ExecuteTemplate(&b, name, d)
 	return template.HTML(b.String()), err
 }
 
@@ -259,22 +262,24 @@ const (
 	textLabelInfo   = "Informationen zur Haltbarkeitsgarantie der EU"
 )
 
-var productTmpl = template.Must(template.New("product").Parse(
-	`<div class="stx-product-info"><ul class="stx-product-notes">` +
-		`{{if .Physical}}<li class="stx-note-delivery">{{if .Available}}Lieferzeit: {{.Delivery}}{{else}}Derzeit nicht lieferbar.{{end}}</li>{{end}}` +
-		`{{with .MinAge}}<li class="stx-note-age">Abgabe nur an Personen ab {{.}} Jahren.</li>{{end}}` +
-		`{{with .ReturnCost}}<li class="stx-note-freight">Speditionsware: Die Ware kann nicht normal mit der Post zurückgesendet werden. Die Kosten der Rücksendung betragen höchstens {{.}}{{if $.WithdrawalURL}} – wer sie trägt, steht in der <a href="{{$.WithdrawalURL}}">Widerrufsbelehrung</a>{{end}}.</li>{{end}}` +
-		`{{with .Withdrawal}}<li class="stx-note-withdrawal">{{.}}</li>{{end}}` +
-		`{{if .Physical}}<li class="stx-note-warranty">Es gilt die gesetzliche Gewährleistung: <a href="` + core.PathGuarantee + `">` + core.TextGuarantee + `</a></li>` +
-		`{{else}}<li class="stx-note-warranty">{{.Warranty}}</li>{{end}}` +
-		`</ul>{{with .Label}}<div class="stx-garan"><details><summary><img src="{{.Nested}}" width="368" height="57" alt="{{.Alt}}" style="width:min(100%,16rem);height:auto"></summary>` +
-		`<img src="{{.Full}}" width="269" height="283" alt="" style="display:block;width:min(100%,360px);height:auto"></details>` +
-		`<a href="` + urlCommercialGuara + `" rel="noopener">` + textLabelInfo + `</a></div>{{end}}` +
-		`{{with .Buy}}<form class="stx-buy" method="post" action="` + pathCart + `">` +
-		`{{if gt (len .) 1}}<label for="stx-variant">Variante</label><select id="stx-variant" name="variant">{{range .}}<option value="{{.ID}}"{{if not .Available}} disabled{{end}}>{{.Name}} – {{.Price}}{{if not .Available}} (derzeit nicht lieferbar){{end}}</option>{{end}}</select>` +
-		`{{else}}{{range .}}<input type="hidden" name="variant" value="{{.ID}}">{{end}}{{end}}` +
-		`<label for="stx-qty">Menge</label><input id="stx-qty" name="qty" type="number" min="1" max="99" value="1" inputmode="numeric" class="stx-qty">` +
-		`<button type="submit" class="stx-button">In den Warenkorb</button></form>{{end}}</div>`))
+var productTmpl = sync.OnceValue(func() *template.Template {
+	return template.Must(template.New("product").Parse(
+		`<div class="stx-product-info"><ul class="stx-product-notes">` +
+			`{{if .Physical}}<li class="stx-note-delivery">{{if .Available}}Lieferzeit: {{.Delivery}}{{else}}Derzeit nicht lieferbar.{{end}}</li>{{end}}` +
+			`{{with .MinAge}}<li class="stx-note-age">Abgabe nur an Personen ab {{.}} Jahren.</li>{{end}}` +
+			`{{with .ReturnCost}}<li class="stx-note-freight">Speditionsware: Die Ware kann nicht normal mit der Post zurückgesendet werden. Die Kosten der Rücksendung betragen höchstens {{.}}{{if $.WithdrawalURL}} – wer sie trägt, steht in der <a href="{{$.WithdrawalURL}}">Widerrufsbelehrung</a>{{end}}.</li>{{end}}` +
+			`{{with .Withdrawal}}<li class="stx-note-withdrawal">{{.}}</li>{{end}}` +
+			`{{if .Physical}}<li class="stx-note-warranty">Es gilt die gesetzliche Gewährleistung: <a href="` + core.PathGuarantee + `">` + core.TextGuarantee + `</a></li>` +
+			`{{else}}<li class="stx-note-warranty">{{.Warranty}}</li>{{end}}` +
+			`</ul>{{with .Label}}<div class="stx-garan"><details><summary><img src="{{.Nested}}" width="368" height="57" alt="{{.Alt}}" style="width:min(100%,16rem);height:auto"></summary>` +
+			`<img src="{{.Full}}" width="269" height="283" alt="" style="display:block;width:min(100%,360px);height:auto"></details>` +
+			`<a href="` + urlCommercialGuara + `" rel="noopener">` + textLabelInfo + `</a></div>{{end}}` +
+			`{{with .Buy}}<form class="stx-buy" method="post" action="` + pathCart + `">` +
+			`{{if gt (len .) 1}}<label for="stx-variant">Variante</label><select id="stx-variant" name="variant">{{range .}}<option value="{{.ID}}"{{if not .Available}} disabled{{end}}>{{.Name}} – {{.Price}}{{if not .Available}} (derzeit nicht lieferbar){{end}}</option>{{end}}</select>` +
+			`{{else}}{{range .}}<input type="hidden" name="variant" value="{{.ID}}">{{end}}{{end}}` +
+			`<label for="stx-qty">Menge</label><input id="stx-qty" name="qty" type="number" min="1" max="99" value="1" inputmode="numeric" class="stx-qty">` +
+			`<button type="submit" class="stx-button">In den Warenkorb</button></form>{{end}}</div>`))
+})
 
 type buyOption struct {
 	ID        int64
@@ -337,7 +342,7 @@ func (e reqEnv) productHTML(p Product, available bool, variants []VariantView) (
 			Alt: labelAlt(years, p.WarrantyBr, p.WarrantyMod)}
 	}
 	var b bytes.Buffer
-	err := productTmpl.Execute(&b, d)
+	err := productTmpl().Execute(&b, d)
 	return template.HTML(b.String()), err
 }
 
