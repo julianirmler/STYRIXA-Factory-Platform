@@ -9,6 +9,13 @@ Alle Änderungen an **STYRIXA CMS** und **STYRIXA Factory**, neueste zuerst. Die
 
 ## [Unveröffentlicht]
 
+### Neu
+- [CMS] Lotse – Hilfe im Admin: „Hilfe“ öffnet die Anleitung zur aktuellen Seite gleich daneben, ohne die Seite zu verlassen; das Hilfe-Center unter „Hilfe-Center“ ordnet alle Anleitungen nach Bereichen und findet sie auch mit ae/oe/ue statt Umlauten
+- [CMS] Erklärungen direkt an schwierigen Feldern (z. B. UID, Firmenbuchnummer, Kleinunternehmer, OSS, Steuerklasse, Lieferzeit, Garantie, Widerrufsausschluss, Alt-Text, SEO-Felder, Kurzantwort): ein kurzer Hinweis und „Mehr dazu“ zum Aufklappen
+
+### Geändert
+- [CMS] Der Admin-Bereich spricht Sie einheitlich mit „Sie“ an, auch auf der Anmeldeseite, bei der Einrichtung und in Einladungs- und Passwort-Mails
+
 ## [v0.5.1] – 2026-12-14
 
 ### Neu

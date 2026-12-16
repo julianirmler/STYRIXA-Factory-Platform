@@ -89,7 +89,7 @@ func (a *Admin) site(w http.ResponseWriter, r *http.Request) {
 	case "gespeichert":
 		v.Mail.Notice = "Der E-Mail-Versand ist gespeichert."
 	case "test":
-		v.Mail.Notice = "Die Testmail wurde an deine Adresse gesendet."
+		v.Mail.Notice = "Die Testmail wurde an Ihre Adresse gesendet."
 	}
 	if r.URL.Query().Get("cron") == "aus" {
 		v.Cron.Notice = "Der Cron-Aufruf ist abgeschaltet."

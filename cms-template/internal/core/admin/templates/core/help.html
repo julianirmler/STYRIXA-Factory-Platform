@@ -1,0 +1,35 @@
+<div data-styrixa-template="core-help" class="lotse-center">
+<form method="get" action="/admin/hilfe" class="search lotse-search" role="search">
+	<label for="lotse-q" class="visually-hidden">Hilfe durchsuchen</label>
+	<input id="lotse-q" name="q" type="search" value="{{.Data.Query}}" maxlength="100" placeholder="Wonach suchen Sie? z. B. Alt-Text, Rechnung, 2FA">
+	<button type="submit" class="btn-secondary" aria-label="Suchen">{{icon "search"}}</button>
+</form>
+{{- if .Data.Query}}
+<section class="card" aria-labelledby="lotse-hits-h">
+	<h2 id="lotse-hits-h">Ergebnisse für „{{.Data.Query}}“</h2>
+	{{- if .Data.Hits}}
+	<ul class="lotse-list">
+	{{- range .Data.Hits}}
+		<li><a href="/admin/hilfe/{{.ID}}">{{.Title}}</a> <span class="hint">{{.Category}}</span></li>
+	{{- end}}
+	</ul>
+	{{- else}}
+	<p>Keine Anleitung gefunden. Versuchen Sie ein anderes Wort oder sehen Sie in der <a href="/admin/hilfe">Übersicht aller Anleitungen</a> nach.</p>
+	{{- end}}
+	<p class="hint"><a href="/admin/hilfe">Suche aufheben</a></p>
+</section>
+{{- else}}
+<div class="lotse-cats">
+{{- range $i, $c := .Data.Categories}}
+<section class="card" aria-labelledby="lotse-cat-{{$i}}">
+	<h2 id="lotse-cat-{{$i}}">{{.Name}}</h2>
+	<ul class="lotse-list">
+	{{- range .Articles}}
+		<li><a href="/admin/hilfe/{{.ID}}">{{.Title}}</a></li>
+	{{- end}}
+	</ul>
+</section>
+{{- end}}
+</div>
+{{- end}}
+</div>

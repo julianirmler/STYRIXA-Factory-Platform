@@ -38,7 +38,7 @@
 		<tbody>
 		{{- range .Data.Users}}
 		<tr>
-			<td>{{.Email}}{{if .Self}} <span class="hint">(du)</span>{{end}}</td>
+			<td>{{.Email}}{{if .Self}} <span class="hint">(Sie)</span>{{end}}</td>
 			<td>{{if .Self}}{{.RoleLabel}}{{else}}
 				<form method="post" action="/admin/users/{{.ID}}/role" class="users-inline">
 					<input type="hidden" name="csrf" value="{{$.CSRF}}">

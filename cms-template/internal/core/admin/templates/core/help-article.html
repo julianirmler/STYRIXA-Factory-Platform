@@ -1,0 +1,12 @@
+<div data-styrixa-template="core-help-article" class="lotse-page">
+<p class="page-kicker"><a href="/admin/hilfe">Lotse – Hilfe &amp; Anleitungen</a> › {{.Data.Category}}</p>
+<article class="card lotse-article">
+{{.Data.Body}}
+</article>
+<p><a href="/admin/hilfe">Alle Anleitungen</a></p>
+</div>
+{{define "lotse-panel-article"}}<article class="lotse-article" data-lotse-article>
+<h2 tabindex="-1">{{.Title}}</h2>
+{{.Panel}}
+<p class="lotse-more"><a href="/admin/hilfe/{{.ID}}">Im Hilfe-Center öffnen</a> · <a href="/admin/hilfe">Alle Anleitungen</a></p>
+</article>{{end}}

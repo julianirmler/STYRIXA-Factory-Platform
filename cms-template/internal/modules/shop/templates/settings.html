@@ -96,7 +96,7 @@
 
 <section class="card" id="vorkasse" aria-labelledby="vorkasse-h">
 	<h2 id="vorkasse-h">Vorkasse (Überweisung)</h2>
-	<p>Kunden überweisen nach der Bestellung mit der Bestellnummer als Verwendungszweck. Den Zahlungseingang bestätigst du unter <a href="/admin/shop/orders">Bestellungen</a>; erst dann gilt die Bestellung als bezahlt. Unbezahlte Bestellungen werden nicht automatisch storniert.</p>
+	<p>Kunden überweisen nach der Bestellung mit der Bestellnummer als Verwendungszweck. Den Zahlungseingang bestätigen Sie unter <a href="/admin/shop/orders">Bestellungen</a>; erst dann gilt die Bestellung als bezahlt. Unbezahlte Bestellungen werden nicht automatisch storniert.</p>
 	{{if eq $d.ErrorFor "prepayment"}}<p class="err" role="alert" id="pp-error">{{$d.Error}}</p>{{end}}
 	{{$p := $d.Prepay}}
 	<form method="post" action="/admin/shop/settings/prepayment">

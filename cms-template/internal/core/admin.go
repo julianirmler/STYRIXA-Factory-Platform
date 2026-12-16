@@ -28,7 +28,7 @@ import (
 // seine eigenen Templates per embed im Modulpaket ein. Nicht gewählte Module
 // sind nicht im Binary – ihre Templates also auch nicht.
 
-//go:embed admin/static/* admin/templates/*.html admin/templates/core/*.html
+//go:embed admin/static/* admin/templates/*.html admin/templates/core/*.html admin/help/*.html
 var adminFS embed.FS
 
 // htmxFile ist die vendorte htmx-Version (siehe admin/VENDOR.md).
@@ -153,6 +153,7 @@ type Admin struct {
 	assets   map[string]*adminAsset // Dateiname ohne Hash („content-editor.js“) → Datei
 	exts     map[string][]string    // Erweiterungspunkt → Dateien „<id>/<datei>“ (AdminExtensions)
 	home     string                 // ID des Moduls mit AdminHome, "" = Kern-Startseite
+	help     *Help                  // Lotse (L.1), Index lazy
 
 	Mail Mailer // Testmail auf „Website“; nil = SMTPMailer aus den Settings
 }
@@ -172,7 +173,7 @@ type adminAsset struct {
 // NewAdmin baut die Shell aus Kern-Layout und den Templates aller Module.
 func NewAdmin(db *sql.DB, settings Settings, mods []Module) (*Admin, error) {
 	a := &Admin{mods: mods, db: db, settings: settings, pages: map[string]*adminPage{},
-		assets: map[string]*adminAsset{}}
+		assets: map[string]*adminAsset{}, help: NewHelp(mods)}
 	for _, m := range mods {
 		if _, ok := m.(AdminHome); ok {
 			if a.home != "" {
@@ -397,6 +398,8 @@ func (a *Admin) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/datenschutz", a.siteAdmin(a.privacy))
 	mux.HandleFunc("POST /admin/datenschutz/auskunft", a.siteAdmin(a.privacyExport))
 	mux.HandleFunc("POST /admin/datenschutz/anonymisieren", a.siteAdmin(a.privacyAnonymize))
+	mux.Handle("GET "+PathHelp, RequireRole(RoleAuthor, a.helpCenter))
+	mux.Handle("GET "+PathHelp+"/{id}", RequireRole(RoleAuthor, a.helpArticle))
 	mux.HandleFunc("GET "+pathAdminStatic+"{file}", a.static)
 }
 
@@ -467,10 +470,11 @@ type adminView struct {
 	StyleNonce                                string // nur bei AdminPage.StyleNonce
 	Nav                                       []adminNavView
 	Data                                      any
-	Focus                                     bool   // AdminPage.Focus
-	Role, RoleLabel                           string // Rolle des Kontos
-	Initials                                  string // aus der E-Mail, z. B. „JI“
-	TwoFA                                     bool   // zweiter Faktor eingerichtet
+	Focus                                     bool         // AdminPage.Focus
+	Role, RoleLabel                           string       // Rolle des Kontos
+	Initials                                  string       // aus der E-Mail, z. B. „JI“
+	TwoFA                                     bool         // zweiter Faktor eingerichtet
+	Help                                      *HelpArticle // Kontexthilfe der Seite (L.1); nil = Hilfe-Center
 }
 
 // htmxConfig: keine Inline-Styles (CSP), kein eval, keine Skripte aus Antworten.
@@ -516,6 +520,9 @@ func (a *Admin) Render(w http.ResponseWriter, r *http.Request, status int, p Adm
 	}
 	role := CurrentRole(ctx)
 	v.Role, v.RoleLabel = role, RoleLabel(role)
+	if art := a.help.ForPattern(r.Pattern); art != nil && RoleAtLeast(role, art.Role) {
+		v.Help = art
+	}
 	badges := a.navBadges(r)
 	for _, n := range a.nav {
 		if !RoleAtLeast(role, n.Role) {

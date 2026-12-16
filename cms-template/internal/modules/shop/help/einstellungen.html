@@ -1,0 +1,24 @@
+<!--lotse
+titel: Shop-Einstellungen: Versand und Zahlung
+routen: /admin/shop/settings
+stichwoerter: Versand, Versandart, Versandkosten, versandkostenfrei, Lieferländer, Stripe, Secret Key, Webhook, Vorkasse, Überweisung, IBAN, Zahlung
+rolle: admin
+-->
+<p>Hier legen Sie fest, wohin Sie liefern, was der Versand kostet und wie Kunden bezahlen.</p>
+<h2>Versandart anlegen</h2>
+<ol>
+<li>Geben Sie Name und optional den Versanddienstleister ein.</li>
+<li>Tragen Sie Versandkosten (brutto) und bei Bedarf „Versandkostenfrei ab“ ein.</li>
+<li>Wählen Sie die Lieferländer und speichern Sie.</li>
+</ol>
+<p>Kunden aus allen EU-Ländern dürfen bestellen; beschränken dürfen Sie nur, wohin Sie liefern.</p>
+<h2>Online-Zahlung mit Stripe</h2>
+<ol>
+<li>Kopieren Sie im Stripe-Dashboard den Secret Key (beginnt mit <code>sk_</code>).</li>
+<li>Legen Sie in Stripe einen Webhook für die hier angezeigte Adresse an und kopieren Sie dessen Secret (beginnt mit <code>whsec_</code>).</li>
+<li>Tragen Sie beides ein und klicken Sie auf „Stripe speichern“.</li>
+</ol>
+<p>Gespeicherte Schlüssel werden nie angezeigt. Leere Felder lassen sie unverändert.</p>
+<h2>Vorkasse</h2>
+<p>Mit Kontoinhaber und IBAN können Kunden per Überweisung zahlen. Den Zahlungseingang bestätigen Sie in der Bestellung.</p>
+<p><strong>Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</strong></p>

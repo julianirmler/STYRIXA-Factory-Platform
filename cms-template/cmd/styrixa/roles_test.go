@@ -35,6 +35,9 @@ var routeRoles = map[string]string{
 	"GET /admin/datenschutz":                core.RoleAdmin,
 	"POST /admin/datenschutz/auskunft":      core.RoleAdmin,
 	"POST /admin/datenschutz/anonymisieren": core.RoleAdmin,
+	// Kern: Lotse – Hilfe-Center und Kontexthilfe (Session L.1)
+	"GET /admin/hilfe":      core.RoleAuthor,
+	"GET /admin/hilfe/{id}": core.RoleAuthor,
 	// Dashboard
 	"GET /admin":     core.RoleAuthor,
 	"GET /admin/{$}": core.RoleAuthor,
@@ -200,7 +203,7 @@ func TestRouteTableComplete(t *testing.T) {
 	}
 	for r := range routeRoles {
 		_, path, _ := strings.Cut(r, " ")
-		core := strings.HasPrefix(path, "/admin/website") || strings.HasPrefix(path, "/admin/rechtliches") || strings.HasPrefix(path, "/admin/datenschutz") // Routen des Kerns
+		core := strings.HasPrefix(path, "/admin/website") || strings.HasPrefix(path, "/admin/rechtliches") || strings.HasPrefix(path, "/admin/datenschutz") || strings.HasPrefix(path, "/admin/hilfe") // Routen des Kerns
 		if !seen[r] && !core {
 			t.Errorf("Route %q steht in der Tabelle, aber in keinem Modul", r)
 		}

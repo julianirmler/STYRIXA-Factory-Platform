@@ -44,10 +44,13 @@
 	<label for="op-regno">Firmenbuchnummer (bzw. ZVR-Zahl)</label>
 	<input id="op-regno" name="register_no" value="{{.Op.RegisterNo}}" maxlength="40" placeholder="FN 123456a" aria-describedby="op-regno-hint{{if eq $f "register_no"}} legal-error{{end}}"{{if eq $f "register_no"}} aria-invalid="true"{{end}}>
 	<p class="hint" id="op-regno-hint">Pflicht für eingetragene Unternehmen (e.U., GmbH, FlexCo, OG, KG, AG).</p>
+	<details class="field-more"><summary>Mehr dazu</summary><p>Die Firmenbuchnummer steht im Firmenbuchauszug und hat die Form „FN 123456a“. Vereine tragen stattdessen ihre ZVR-Zahl aus dem Vereinsregister ein. Nicht eingetragene Einzelunternehmen lassen das Feld leer. Die Nummer erscheint im Impressum (§ 14 UGB, § 5 ECG). Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 	<label for="op-court">Firmenbuchgericht</label>
 	<input id="op-court" name="register_court" value="{{.Op.RegisterCourt}}" maxlength="100"{{if eq $f "register_court"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
 	<label for="op-uid">UID</label>
-	<input id="op-uid" name="vat_id" value="{{.Op.VATID}}" maxlength="20" placeholder="ATU12345678"{{if eq $f "vat_id"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
+	<input id="op-uid" name="vat_id" value="{{.Op.VATID}}" maxlength="20" placeholder="ATU12345678" aria-describedby="op-uid-hint{{if eq $f "vat_id"}} legal-error{{end}}"{{if eq $f "vat_id"}} aria-invalid="true"{{end}}>
+	<p class="hint" id="op-uid-hint">Umsatzsteuer-Identifikationsnummer, falls vorhanden.</p>
+	<details class="field-more"><summary>Mehr dazu</summary><p>Die UID beginnt in Österreich mit „ATU“ und acht Ziffern. Sie steht auf dem Bescheid des Finanzamts bzw. in FinanzOnline. Haben Sie eine, muss sie ins Impressum und auf jede Rechnung. Kleinunternehmer ohne UID lassen das Feld leer. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 	<label for="op-gisa">GISA-Zahl</label>
 	<input id="op-gisa" name="gisa" value="{{.GISA}}" maxlength="12" inputmode="numeric"{{if eq $f "gisa"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>
 	<label for="op-chamber">Kammer/Berufsverband</label>
@@ -61,8 +64,10 @@
 	<label for="op-line">Grundlegende Richtung (Blattlinie, optional)</label>
 	<textarea id="op-line" name="editorial_line" rows="2" maxlength="1000"{{if eq $f "editorial_line"}} aria-invalid="true" aria-describedby="legal-error"{{end}}>{{.Op.EditorialLine}}</textarea>
 
-	<fieldset>
+	<fieldset aria-describedby="op-adr-hint">
 		<legend>Alternative Streitbeilegung (AStG)</legend>
+		<p class="hint" id="op-adr-hint">Online-Händler müssen angeben, ob sie an Schlichtungsverfahren teilnehmen.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Nach dem Alternative-Streitbeilegung-Gesetz (AStG) informieren Sie Verbraucher, ob Sie bereit sind, Streitfälle vor einer Schlichtungsstelle zu klären, etwa der Internetombudsstelle. Eine Pflicht zur Teilnahme gibt es meist nicht, die Angabe selbst ist aber Pflicht. Der Text erscheint im Impressum bzw. in den AGB. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 		<label><input type="radio" name="adr" value="no"{{if eq .Op.ADR "no"}} checked{{end}}> Wir nehmen nicht an Schlichtungsverfahren teil</label>
 		<label><input type="radio" name="adr" value="yes"{{if eq .Op.ADR "yes"}} checked{{end}}> Wir nehmen an Schlichtungsverfahren teil</label>
 		<label for="op-adr-body">Schlichtungsstelle (bei Teilnahme)</label>
@@ -72,7 +77,9 @@
 	</fieldset>
 	<fieldset>
 		<legend>Schalter</legend>
-		<label><input type="checkbox" name="small_business" value="1"{{if .Op.SmallBusiness}} checked{{end}}> Kleinunternehmer (keine USt-Ausweisung)</label>
+		<label><input type="checkbox" name="small_business" value="1"{{if .Op.SmallBusiness}} checked{{end}} aria-describedby="op-small-hint"> Kleinunternehmer (keine USt-Ausweisung)</label>
+		<p class="hint" id="op-small-hint">Nur ankreuzen, wenn Sie die Kleinunternehmerregelung nutzen.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Mit der Kleinunternehmerregelung (§ 6 Abs. 1 Z 27 UStG) verrechnen Sie keine Umsatzsteuer, solange Ihr Jahresumsatz unter der gesetzlichen Grenze bleibt. Shop und Rechnungen weisen dann keine Umsatzsteuer aus und tragen den nötigen Hinweis; der One-Stop-Shop ist nicht verfügbar. Überschreiten Sie die Grenze, nehmen Sie den Haken heraus. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 		<label><input type="checkbox" name="micro_enterprise" value="1"{{if .Op.MicroEnterprise}} checked{{end}}> Kleinstunternehmen nach BaFG (weniger als 10 Beschäftigte und höchstens 2 Mio. € Umsatz oder Bilanzsumme)</label>
 		<p class="hint">Die Shop-Seiten bleiben auch für Kleinstunternehmen barrierefrei; die Barrierefreiheitserklärung bleibt Pflichtseite.</p>
 	</fieldset>

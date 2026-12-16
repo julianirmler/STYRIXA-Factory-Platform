@@ -32,6 +32,7 @@ var adminIcons = map[string]string{
 	"close":            "M6 6l12 12M18 6L6 18",
 	"check":            "M5 12l5 5L20 7",
 	"dot":              "M12 10a2 2 0 1 0 0 4a2 2 0 0 0 0-4z",
+	"help":             "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
 }
 
 // adminIcon liefert ein dekoratives Inline-SVG (aria-hidden). Die Pfade sind

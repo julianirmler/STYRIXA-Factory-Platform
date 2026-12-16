@@ -60,7 +60,8 @@
 			<input id="name" name="name" maxlength="120" value="{{.Name}}">
 			<label for="alt">Alt-Text <span class="label-note">– beschreibt das Bild für Screenreader und Google</span></label>
 			<textarea id="alt" name="alt" maxlength="250" rows="2" placeholder="Was zeigt das Bild?" aria-describedby="alt-hint">{{.Alt}}</textarea>
-			<p class="hint" id="alt-hint">Neuer Alt-Text gilt für neu eingefügte Bilder; bereits eingefügte Bild-Blöcke behalten ihren Text.</p>
+			<p class="hint" id="alt-hint">Beschreiben Sie kurz, was das Bild zeigt. Neuer Alt-Text gilt für neu eingefügte Bilder; bereits eingefügte Bild-Blöcke behalten ihren Text.</p>
+			<details class="field-more"><summary>Mehr dazu</summary><p>Screenreader lesen den Alt-Text blinden Menschen vor, Suchmaschinen verstehen damit das Bild. Gut: „Team der Tischlerei vor der Werkstatt“. Lassen Sie „Bild von“ weg. Ist das Bild reine Dekoration, setzen Sie stattdessen den Haken „Dekoratives Bild“.</p></details>
 			<label class="check"><input type="checkbox" name="decorative" value="1"{{if .Decorative}} checked{{end}}>Dekoratives Bild (kein Alt-Text nötig)</label>
 			<label for="folder_id">Ordner</label>
 			<select id="folder_id" name="folder_id">

@@ -29,6 +29,7 @@
 			{{range $d.Types}}<option value="{{.Value}}"{{if eq .Value $p.Type}} selected{{end}}>{{.Label}}</option>{{end}}
 		</select>
 		<p class="hint" id="p-type-hint">Der Typ bestimmt die Pflichtangaben: Lieferzeit und Garantie bei Waren, Dateien bei Downloads.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p><strong>Download-Zustimmung:</strong> Bei Downloads verlangt das Gesetz, dass Kunden der sofortigen Bereitstellung zustimmen und bestätigen, dass sie damit ihr Widerrufsrecht verlieren (§ 18 Abs. 1 Z 11 FAGG). Die Kasse holt beide Zustimmungen mit Zeitstempel ein; Sie sehen sie in der Bestellung. Bei Dienstleistungen fragt die Kasse, ob die Leistung vor Ende der Widerrufsfrist beginnen soll. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 		<label for="p-brand">Marke</label>
 		<input id="p-brand" name="brand" value="{{$p.Brand}}" maxlength="100">
 		<label for="p-summary">Kurzbeschreibung</label>
@@ -56,7 +57,7 @@
 		{{- end}}
 		</ul>
 		{{if $d.Picker}}<button type="button" class="btn-secondary" data-shop-image-add hidden>{{icon "image"}}Bild aus der Mediathek</button>
-		<p class="hint">Das erste Bild ist das Hauptbild. Alternativtexte pflegst du in der <a href="/admin/media">Mediathek</a>.</p>
+		<p class="hint">Das erste Bild ist das Hauptbild. Alternativtexte pflegen Sie in der <a href="/admin/media">Mediathek</a>.</p>
 		<noscript><p class="hint">Bilder auswählen und sortieren braucht JavaScript.</p></noscript>
 		{{else}}<p class="hint">Ohne Mediathek gibt es keine Produktbilder.</p>{{end}}
 	</section>
@@ -66,6 +67,7 @@
 		<label for="p-delivery">Lieferzeit in Tagen (nur Waren)</label>
 		<input id="p-delivery" name="delivery_days" type="number" min="1" max="{{$d.DeliveryMax}}" value="{{$p.DeliveryDay}}" inputmode="numeric" aria-describedby="p-delivery-hint">
 		<p class="hint" id="p-delivery-hint">Höchstens {{$d.DeliveryMax}} Tage – ohne andere Vereinbarung muss in dieser Frist geliefert werden (§ 7a KSchG).</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Die Lieferzeit steht auf der Produktseite und in der Bestellbestätigung. Geben Sie eine Frist an, die Sie sicher einhalten. Liefern Sie später, darf der Kunde eine Nachfrist setzen und danach vom Vertrag zurücktreten. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 
 		<label for="p-age">Altersgrenze</label>
 		<select id="p-age" name="min_age" aria-describedby="p-age-hint">
@@ -78,6 +80,7 @@
 			<label for="p-warranty">Kostenlose Herstellergarantie in Monaten</label>
 			<input id="p-warranty" name="warranty_months" type="number" min="0" max="600" value="{{$p.Warranty}}" inputmode="numeric" aria-describedby="p-warranty-hint">
 			<p class="hint" id="p-warranty-hint">0 = keine. Mehr als {{$d.LabelMinimum}} Monate (in Halbjahresschritten) zeigt das EU-Garantielabel – nur, wenn der Hersteller die Garantie kostenlos gewährt.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Die Herstellergarantie ist ein freiwilliges Versprechen des Herstellers. Die gesetzliche Gewährleistung (zwei Jahre) gilt immer zusätzlich und wird im Shop automatisch angezeigt. Tragen Sie nur eine Garantie ein, die der Hersteller ohne Aufpreis gewährt; Marke und Modell erscheinen dann im EU-Garantielabel. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 			<label for="p-wbrand">Marke laut Hersteller</label>
 			<input id="p-wbrand" name="warranty_brand" value="{{$p.WarrantyBr}}" maxlength="100">
 			<label for="p-wmodel">Modell laut Hersteller</label>
@@ -102,6 +105,7 @@
 			{{range $d.Exclusions}}<option value="{{.Code}}"{{if eq .Code $p.Exclusion}} selected{{end}}>{{.Label}} ({{.Law}})</option>{{end}}
 		</select>
 		<p class="hint" id="p-excl-hint">Nur wählen, wenn der Grund wirklich zutrifft. Bei Downloads und Dienstleistungen holt die Kasse die nötige Zustimmung ein – dafür hier nichts wählen.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Das Widerrufsrecht entfällt nur in den gesetzlich genannten Fällen (§ 18 FAGG), z. B. bei Waren nach Kundenwunsch, schnell verderblichen Waren oder versiegelten Hygieneartikeln nach dem Öffnen. Ein zu Unrecht gewählter Ausschluss ist unwirksam und kann abgemahnt werden. Im Zweifel „Kein Ausschluss“ wählen. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 	</section>
 
 	{{if $d.Categories}}
@@ -217,10 +221,11 @@
 		</select>
 		<p class="hint" id="p-status-hint">Aktive Produkte erscheinen im Shop. Archivierte bleiben für alte Bestellungen erhalten.</p>
 		<label for="p-tax">Steuerklasse</label>
-		<select id="p-tax" name="tax_class" form="product-form"{{if not $d.IsAdmin}} disabled aria-describedby="p-tax-hint"{{end}}>
+		<select id="p-tax" name="tax_class" form="product-form" aria-describedby="p-tax-hint"{{if not $d.IsAdmin}} disabled{{end}}>
 			{{range $d.TaxClasses}}<option value="{{.Value}}"{{if eq .Value $p.TaxClass}} selected{{end}}>{{.Label}}</option>{{end}}
 		</select>
-		{{if not $d.IsAdmin}}<p class="hint" id="p-tax-hint">Steuerklasse und Leistungsort ändern Administratoren.</p>{{end}}
+		<p class="hint" id="p-tax-hint">Bestimmt den Umsatzsteuersatz{{if not $d.IsAdmin}}; Steuerklasse und Leistungsort ändern Administratoren{{end}}.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Die meisten Waren haben den Normalsatz. Ermäßigte Sätze gelten nur für gesetzlich genannte Waren und Leistungen, z. B. viele Lebensmittel oder Bücher; die genaue Einordnung kann je Land verschieden sein. Die Sätze je Land pflegen Sie unter <a href="/admin/shop/taxes">Steuern</a>. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 		{{if eq $p.Type "service"}}<label class="check"><input type="checkbox" name="electronic" value="1" form="product-form"{{if $p.Electronic}} checked{{end}}{{if not $d.IsAdmin}} disabled{{end}} aria-describedby="p-electronic-hint">Elektronisch erbracht</label>
 		<p class="hint" id="p-electronic-hint">Z. B. Online-Kurs oder Web-Abo ohne persönliche Leistung: Mit OSS gilt dann der Steuersatz im Land des Kunden. Sonst gilt der Satz am Sitz des Shops.</p>{{end}}
 		<div class="form-actions"><button type="submit" form="product-form">Produkt speichern</button></div>

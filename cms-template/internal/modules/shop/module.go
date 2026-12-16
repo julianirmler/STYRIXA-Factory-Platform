@@ -23,6 +23,11 @@ var migrations embed.FS
 //go:embed templates/*.html
 var templates embed.FS
 
+// Hilfe-Artikel für den Lotsen (Session L.1).
+//
+//go:embed help/*.html
+var help embed.FS
+
 type module struct {
 	d     core.Deps
 	store PaymentStore
@@ -42,6 +47,13 @@ func (*module) Migrations() fs.FS {
 	sub, _ := fs.Sub(migrations, "migrations")
 	return sub
 }
+
+func (*module) Help() fs.FS {
+	sub, _ := fs.Sub(help, "help")
+	return sub
+}
+
+func (*module) HelpCategory() string { return "Shop" }
 
 func (*module) Templates() fs.FS {
 	sub, _ := fs.Sub(templates, "templates")

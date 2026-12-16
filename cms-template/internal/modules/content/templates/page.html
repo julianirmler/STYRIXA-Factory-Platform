@@ -11,6 +11,7 @@
 	{{- if $live}}
 	<span id="editor-status" class="ed-save" role="status" aria-live="polite">Zuletzt geändert {{.Data.Page.Updated}}</span>
 	{{- end}}
+	{{template "stx-help" .}}
 	<div class="ed-actions">
 		{{- if $ed.AllowRaw}}
 		<form method="post" action="{{$ed.PageURL}}/format" class="ed-mode" data-save-first{{if $ed.HTMLMode}} data-confirm="Zurück zum Block-Editor? Der HTML-Inhalt wird nicht in Blöcke umgewandelt – der Block-Editor beginnt leer. Der HTML-Stand bleibt unter „Versionen“ wiederherstellbar."{{end}}>

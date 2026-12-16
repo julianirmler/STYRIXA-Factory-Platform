@@ -27,6 +27,7 @@
 		<input type="hidden" name="csrf" value="{{$.CSRF}}">
 		<label class="check"><input type="checkbox" name="oss" value="1"{{if $d.Rule.OSS}} checked{{end}} aria-describedby="oss-hint">Im Bestimmungsland versteuern (OSS)</label>
 		<p class="hint" id="oss-hint">Nur einschalten, wenn der Shop beim Finanzamt für OSS registriert ist. Der Shop schaltet nie selbst um.</p>
+		<details class="field-more"><summary>Mehr dazu</summary><p>Verkaufen Sie an Privatkunden in anderen EU-Ländern, gilt ab 10.000 € Jahresumsatz mit solchen Verkäufen (EU-weit zusammengerechnet) die Umsatzsteuer des Lands des Kunden. Mit dem One-Stop-Shop melden und zahlen Sie diese Steuer gesammelt über FinanzOnline, statt sich in jedem Land zu registrieren. Die CSV-Datei unten hilft bei der Quartalsmeldung. Steuer- und Rechtswerte sind vom Betreiber zu prüfen; STYRIXA leistet keine Rechts- oder Steuerberatung.</p></details>
 		<div class="form-actions"><button type="submit">Speichern</button></div>
 	</form>
 	{{end}}

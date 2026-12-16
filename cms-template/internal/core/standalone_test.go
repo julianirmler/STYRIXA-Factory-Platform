@@ -51,7 +51,7 @@ func TestStandalonePages(t *testing.T) {
 	_, h, _ := newTestInstaller(t)
 	w := do(h, "GET", "/install", nil)
 	b := checkStandalone(t, "install", w)
-	for _, want := range []string{`<span class="step-num" aria-hidden="true">1</span>`, `<span class="step-num" aria-hidden="true">3</span>Dein Admin-Konto`, "Ein Satz aus mehreren Wörtern"} {
+	for _, want := range []string{`<span class="step-num" aria-hidden="true">1</span>`, `<span class="step-num" aria-hidden="true">3</span>Ihr Admin-Konto`, "Ein Satz aus mehreren Wörtern"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("install: fehlt %s", want)
 		}

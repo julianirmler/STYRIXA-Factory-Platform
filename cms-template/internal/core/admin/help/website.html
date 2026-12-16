@@ -1,0 +1,24 @@
+<!--lotse
+titel: Website: Adresse, E-Mail-Versand und Cron
+routen: /admin/website
+stichwoerter: Adresse, Domain, URL, SMTP, Mail, E-Mail, Testmail, Cron, zeitgesteuert, Absender
+rolle: admin
+-->
+<p>Hier stellen Sie ein, unter welcher Adresse die Website erreichbar ist, wie sie E-Mails verschickt und wie zeitgesteuerte Aufgaben laufen.</p>
+<h2>Adresse der Website</h2>
+<p>Tragen Sie die vollständige Adresse mit <code>https://</code> ein, z. B. <code>https://example.at</code>. Sie wird für Links in E-Mails, die Sitemap und Suchmaschinen gebraucht.</p>
+<h2>E-Mail-Versand einrichten</h2>
+<ol>
+<li>Holen Sie sich die SMTP-Daten von Ihrem Mail-Anbieter (Server, Port, Benutzername, Passwort).</li>
+<li>Tragen Sie sie ein. Als Absender eignet sich eine Adresse Ihrer eigenen Domain.</li>
+<li>Klicken Sie auf „E-Mail-Versand speichern“.</li>
+<li>Prüfen Sie mit „Testmail an mich senden“, ob die Mail ankommt.</li>
+</ol>
+<p>Das Passwort wird nie angezeigt. Lassen Sie das Feld leer, bleibt das gespeicherte Passwort unverändert.</p>
+<h2>Zeitgesteuerte Aufgaben (Cron)</h2>
+<p>Die Website erledigt Aufgaben wie wiederholte Mail-Versuche nebenbei, wenn jemand sie aufruft. Auf wenig besuchten Websites ist ein Cron-Job zuverlässiger:</p>
+<ol>
+<li>Klicken Sie auf „Cron-Schlüssel erzeugen“.</li>
+<li>Kopieren Sie den angezeigten Befehl sofort. Er wird nur einmal angezeigt.</li>
+<li>Legen Sie in der Verwaltung Ihres Hosters (z. B. Plesk) einen Cron-Job an, der den Befehl alle 5 Minuten ausführt.</li>
+</ol>

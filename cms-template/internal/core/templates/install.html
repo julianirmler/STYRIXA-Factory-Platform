@@ -18,7 +18,7 @@
 
 {{define "form"}}{{template "head"}}
 <div>
-	<h1>Deine Website einrichten</h1>
+	<h1>Ihre Website einrichten</h1>
 	<p class="hint">Einmalig, in etwa einer Minute. Danach ist diese Seite nicht mehr erreichbar.</p>
 </div>
 <form method="post" action="/install" novalidate>
@@ -53,7 +53,7 @@
 	</fieldset>
 
 	<fieldset class="stx-section">
-		<legend><span class="step-num" aria-hidden="true">3</span>Dein Admin-Konto</legend>
+		<legend><span class="step-num" aria-hidden="true">3</span>Ihr Admin-Konto</legend>
 		<label for="email">E-Mail</label>
 		<input id="email" name="email" type="email" value="{{.Form.Email}}" autocomplete="username" required>
 		{{with .Errors.email}}<p class="err">{{.}}</p>{{end}}
@@ -73,7 +73,7 @@
 	</fieldset>
 
 	<button type="submit">Einrichtung abschließen</button>
-	<p class="hint">Nach der ersten Anmeldung richtest du die Zwei-Faktor-Anmeldung ein – für Administratoren ist sie Pflicht.</p>
+	<p class="hint">Nach der ersten Anmeldung richten Sie die Zwei-Faktor-Anmeldung ein – für Administratoren ist sie Pflicht.</p>
 </form>
 {{template "foot"}}{{end}}
 

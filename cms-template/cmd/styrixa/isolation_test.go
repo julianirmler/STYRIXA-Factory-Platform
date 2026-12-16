@@ -54,11 +54,30 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 		importJSMark  = "stx-import-pages" // Bilder verkleinern, dann Seiten
 		importJS      = "../../internal/modules/themes/static/themes-import.js"
 		coreMarker    = "Dieser Bereich ist noch in Arbeit" // Kern-Template: immer enthalten
+		// Hilfe-Artikel (Lotse, L.1): nur mit dem Modul im Binary
+		shopHelp    = "ob er warten möchte oder Sie stornieren"
+		shopHelpF   = "../../internal/modules/shop/help/bestellungen.html"
+		contentHelp = "veröffentlicht, aber es gibt eine neuere, noch nicht veröffentlichte Fassung"
+		contentHlpF = "../../internal/modules/content/help/seiten.html"
+		mediaHelp   = "Ihr Browser verkleinert das Bild vorher auf passende Größen"
+		mediaHelpF  = "../../internal/modules/media/help/mediathek.html"
+		seoHelp     = "Wählen Sie als Bestätigung „HTML-Tag“"
+		seoHelpF    = "../../internal/modules/seo/help/seo.html"
+		usersHelp   = "„2FA zurücksetzen“ hilft, wenn jemand sein Handy verloren hat"
+		usersHelpF  = "../../internal/modules/users/help/benutzer.html"
+		designHelp  = "Ist ein Theme aktiv, bestimmt dieses den Aufbau"
+		designHlpF  = "../../internal/modules/design/help/design.html"
+		themesHelp  = "Inhalte bringt ein Theme nicht mit"
+		themesHlpF  = "../../internal/modules/themes/help/themes.html"
+		importHelp  = "die seitdem niemand bearbeitet oder veröffentlicht hat"
+		importHlpF  = "../../internal/modules/themes/help/inhalte-importieren.html"
 	)
 	for tmpl, marker := range map[string]string{shopTmpl: shopMarker, contentTmpl: contentMarker, editorJS: editorMarker, dashTmpl: dashMarker,
 		mediaTmpl: mediaMarker, pickerJS: pickerMarker, seoTmpl: seoMarker, panelJS: panelMarker, geoJS: geoMarker, consentJS: consentMarker,
 		usersTmpl: usersMarker, twofaTmpl: twofaMarker, designTmpl: designMarker, uploadJS: uploadMarker, themeCSS: themeMarker,
-		themesTmpl: themesMarker, themesUpJS: themesUpMark, importTmpl: importMarker, importJS: importJSMark} {
+		themesTmpl: themesMarker, themesUpJS: themesUpMark, importTmpl: importMarker, importJS: importJSMark,
+		shopHelpF: shopHelp, contentHlpF: contentHelp, mediaHelpF: mediaHelp, seoHelpF: seoHelp, usersHelpF: usersHelp,
+		designHlpF: designHelp, themesHlpF: themesHelp, importHlpF: importHelp} {
 		src, err := os.ReadFile(tmpl)
 		if err != nil || !bytes.Contains(src, []byte(marker)) {
 			t.Fatalf("Marker fehlt in %s (Test an das Template anpassen): %v", tmpl, err)
@@ -96,11 +115,18 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 			if !bytes.Contains(b, []byte(coreMarker)) {
 				t.Fatal("Kern-Template fehlt im Binary – Suche wäre ohne Aussagekraft")
 			}
-			if got := bytes.Contains(b, []byte(shopMarker)); got != tc.wantShop {
-				t.Errorf("Shop-Template im Binary: %v, erwartet %v", got, tc.wantShop)
+			if !bytes.Contains(b, []byte("Der Lotse erklärt jede Seite im Admin-Bereich")) {
+				t.Error("Kern-Hilfe fehlt im Binary")
 			}
-			if got := bytes.Contains(b, []byte(contentMarker)); got != tc.wantContent {
-				t.Errorf("Content-Template im Binary: %v, erwartet %v", got, tc.wantContent)
+			for _, mk := range []string{shopMarker, shopHelp} {
+				if got := bytes.Contains(b, []byte(mk)); got != tc.wantShop {
+					t.Errorf("Shop-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantShop)
+				}
+			}
+			for _, mk := range []string{contentMarker, contentHelp} {
+				if got := bytes.Contains(b, []byte(mk)); got != tc.wantContent {
+					t.Errorf("Content-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantContent)
+				}
 			}
 			// Pflicht-Tags kommen in den Fällen nur gemeinsam vor.
 			if got := bytes.Contains(b, []byte(dashMarker)); got != tc.wantContent {
@@ -109,27 +135,27 @@ func TestAdminTemplateBuildTagIsolation(t *testing.T) {
 			if got := bytes.Contains(b, []byte(editorMarker)); got != tc.wantContent {
 				t.Errorf("Editor-Skripte im Binary: %v, erwartet %v", got, tc.wantContent)
 			}
-			for _, mk := range []string{mediaMarker, pickerMarker} {
+			for _, mk := range []string{mediaMarker, pickerMarker, mediaHelp} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantMedia {
 					t.Errorf("Media-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantMedia)
 				}
 			}
-			for _, mk := range []string{seoMarker, panelMarker, geoMarker, consentMarker} {
+			for _, mk := range []string{seoMarker, panelMarker, geoMarker, consentMarker, seoHelp} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantSEO {
 					t.Errorf("SEO-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantSEO)
 				}
 			}
-			for _, mk := range []string{designMarker, uploadMarker, themeMarker} {
+			for _, mk := range []string{designMarker, uploadMarker, themeMarker, designHelp} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantDesign {
 					t.Errorf("Design-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantDesign)
 				}
 			}
-			for _, mk := range []string{themesMarker, themesUpMark, importMarker, importJSMark} {
+			for _, mk := range []string{themesMarker, themesUpMark, importMarker, importJSMark, themesHelp, importHelp} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantThemes {
 					t.Errorf("Themes-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantThemes)
 				}
 			}
-			for _, mk := range []string{usersMarker, twofaMarker} {
+			for _, mk := range []string{usersMarker, twofaMarker, usersHelp} {
 				if got := bytes.Contains(b, []byte(mk)); got != tc.wantUsers {
 					t.Errorf("Users-Datei (%s) im Binary: %v, erwartet %v", mk, got, tc.wantUsers)
 				}

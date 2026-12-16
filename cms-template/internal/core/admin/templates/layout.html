@@ -8,6 +8,7 @@
 <title>{{.Title}} · {{.SiteTitle}}</title>
 <link rel="stylesheet" href="{{asset "admin.css"}}">
 <script src="{{asset "htmx-2.0.11.min.js"}}" defer></script>
+<script src="{{asset "lotse.js"}}" defer></script>
 {{- if not .Focus}}
 <script src="{{asset "admin-menu.js"}}" defer></script>
 {{- end}}
@@ -18,6 +19,7 @@
 <main id="main" class="stx-focus">
 {{template "content" .}}
 </main>
+{{template "lotse-panel" .}}
 {{- else}}
 <div class="stx-app">
 <header class="stx-top">
@@ -33,6 +35,7 @@
 		</nav>
 	</details>
 	<a class="stx-brand" href="/admin"><span class="stx-mark" aria-hidden="true"></span><span class="stx-brand-name">{{.SiteTitle}}</span></a>
+	{{template "stx-help" .}}
 	<a class="stx-top-icon" href="/" target="_blank" rel="noopener" aria-label="Website ansehen (neuer Tab)">{{icon "external"}}</a>
 	{{with .Initials}}<span class="stx-avatar" aria-hidden="true">{{.}}</span>{{end}}
 </header>
@@ -40,15 +43,18 @@
 	<a class="stx-brand" href="/admin"><span class="stx-mark" aria-hidden="true"></span><span class="stx-brand-text"><span class="stx-brand-name">{{.SiteTitle}}</span><span class="stx-brand-sub">STYRIXA CMS</span></span></a>
 	{{template "stx-nav" .}}
 	<div class="stx-side-foot">
+		<a class="stx-site-link" href="/admin/hilfe">{{icon "help"}}Hilfe-Center</a>
 		<a class="stx-site-link" href="/" target="_blank" rel="noopener">{{icon "external"}}Website ansehen</a>
 		{{template "stx-user" .}}
 		{{template "stx-logout" .}}
 	</div>
 </nav>
 <main id="main" class="stx-main">
+<div class="stx-mainbar">{{template "stx-help" .}}</div>
 {{block "pagehead" .}}<div class="page-head"><h1>{{.Title}}</h1></div>{{end}}
 {{template "content" .}}
 </main>
+{{template "lotse-panel" .}}
 </div>
 {{- end}}
 </body>
@@ -63,3 +69,14 @@
 	<input type="hidden" name="csrf" value="{{.CSRF}}">
 	<button type="submit" class="btn btn-dark">Abmelden</button>
 </form>{{end}}
+{{/* Lotse (L.1): „? Hilfe“ öffnet die Hilfe zur Seite in der Seitenleiste
+(htmx); ohne JavaScript ist es ein Link ins Hilfe-Center. Fokusseiten ohne
+Layout-Kopfzeile binden {{template "stx-help" .}} selbst ein. */}}
+{{define "stx-help"}}{{if .Help}}<a class="stx-help-btn" href="/admin/hilfe/{{.Help.ID}}" hx-get="/admin/hilfe/{{.Help.ID}}" hx-target="#lotse-body" hx-swap="innerHTML" data-lotse-open aria-controls="lotse-panel">{{else}}<a class="stx-help-btn" href="/admin/hilfe">{{end}}{{icon "help"}}<span>Hilfe</span></a>{{end}}
+{{define "lotse-panel"}}<aside id="lotse-panel" class="lotse-panel" role="dialog" aria-labelledby="lotse-panel-h" hidden>
+	<div class="lotse-panel-head">
+		<p id="lotse-panel-h" class="lotse-panel-title">Lotse – Hilfe</p>
+		<button type="button" class="lotse-close" data-lotse-close aria-label="Hilfe schließen">{{icon "close"}}</button>
+	</div>
+	<div id="lotse-body" class="lotse-body" aria-live="polite"></div>
+</aside>{{end}}

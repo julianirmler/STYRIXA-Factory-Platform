@@ -222,9 +222,9 @@ func (m *module) sendInvite(ctx context.Context, id int64, email string) listVie
 	}
 	if m.mailConfigured(ctx) {
 		title, _ := m.d.Settings.Get(ctx, core.KeySiteTitle)
-		body := "Hallo,\n\nfür dich wurde ein Konto im Verwaltungsbereich von „" + title + "“ angelegt.\n\n" +
-			"Über diesen Link legst du innerhalb von 7 Tagen einmalig dein Passwort fest:\n\n" + link + "\n\n" +
-			"Wenn du damit nichts anfangen kannst, ignoriere diese Mail.\n"
+		body := "Hallo,\n\nfür Sie wurde ein Konto im Verwaltungsbereich von „" + title + "“ angelegt.\n\n" +
+			"Über diesen Link legen Sie innerhalb von 7 Tagen einmalig Ihr Passwort fest:\n\n" + link + "\n\n" +
+			"Wenn Sie damit nichts anfangen können, ignorieren Sie diese Mail.\n"
 		if err := m.mailer().Send(ctx, email, "Einladung zu „"+title+"“", body); err == nil {
 			return listView{Notice: msgInviteMailSent}
 		} else {

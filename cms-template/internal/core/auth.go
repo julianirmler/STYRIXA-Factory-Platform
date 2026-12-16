@@ -573,8 +573,8 @@ func (a *Auth) sendReset(ctx context.Context, email string) error {
 	link := strings.TrimRight(base, "/") + PathReset + "?token=" + url.QueryEscape(token)
 	title, _ := a.Settings.Get(ctx, KeySiteTitle)
 	body := "Hallo,\n\nfür das Admin-Konto " + addr + " auf „" + title + "“ wurde ein neues Passwort angefordert.\n\n" +
-		"Über diesen Link kannst du es innerhalb von 30 Minuten einmalig festlegen:\n\n" + link + "\n\n" +
-		"Wenn du das nicht warst, ignoriere diese Mail – dein Passwort bleibt unverändert.\n"
+		"Über diesen Link können Sie es innerhalb von 30 Minuten einmalig festlegen:\n\n" + link + "\n\n" +
+		"Wenn Sie das nicht angefordert haben, ignorieren Sie diese Mail – Ihr Passwort bleibt unverändert.\n"
 	return a.Mail.Send(ctx, addr, "Passwort zurücksetzen", body)
 }
 

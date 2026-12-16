@@ -30,7 +30,8 @@
 
 	// Feld mit Zähler „41 / 70“ in der Beschriftung (Session D.1); der Hinweis
 	// darunter ist per aria-describedby mit dem Feld verbunden.
-	function field(id, label, control, max, hint) {
+	// Mit „more“ folgt die längere Erklärung aufklappbar (Hinweis zum Feld, L.1).
+	function field(id, label, control, max, hint, more) {
 		control.id = id;
 		control.maxLength = max;
 		control.setAttribute("aria-describedby", id + "-hint");
@@ -42,6 +43,12 @@
 		panel.appendChild(control);
 		var count = el("p", { id: id + "-hint", className: "hint seo-panel__count" });
 		panel.appendChild(count);
+		if (more) {
+			var d = el("details", { className: "field-more" });
+			d.appendChild(el("summary", { textContent: "Mehr dazu" }));
+			d.appendChild(el("p", { textContent: more }));
+			panel.appendChild(d);
+		}
 		control.countNow = function () {
 			var len = Array.from(control.value).length;
 			n.textContent = len + " / " + max;
@@ -69,8 +76,10 @@
 		pDesc.textContent = desc.value.trim() || "Ohne Beschreibung zeigt Google die Kurzantwort.";
 	}
 
-	field("seo-title", "SEO-Titel", title, 70, "Leer = Seitentitel und Name der Website.");
-	field("seo-description", "Beschreibung", desc, 160, "Leer = Kurzantwort des ersten Antwort-Blocks.");
+	field("seo-title", "SEO-Titel", title, 70, "Leer = Seitentitel und Name der Website.",
+		"Der SEO-Titel ist die blaue Zeile im Google-Ergebnis. Nennen Sie vorne, worum es geht, z. B. „Tischlerei in Graz – Küchen nach Maß“. Google kürzt nach etwa 60 Zeichen.");
+	field("seo-description", "Beschreibung", desc, 160, "Leer = Kurzantwort des ersten Antwort-Blocks.",
+		"Die Beschreibung steht unter dem Titel im Suchergebnis und entscheidet oft, ob jemand klickt. Fassen Sie den Nutzen der Seite in ein bis zwei Sätzen zusammen. Google kann trotzdem einen eigenen Ausschnitt zeigen.");
 	panel.appendChild(preview);
 	title.countNow();
 	desc.countNow();

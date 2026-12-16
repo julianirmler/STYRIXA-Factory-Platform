@@ -39,6 +39,19 @@
 		return e;
 	}
 
+	// Hinweis zum Feld (Lotse, L.1): Kurztext per aria-describedby am Feld,
+	// längere Erklärung aufklappbar – gleiches Markup wie in den Admin-Templates.
+	var hintSeq = 0;
+	function fieldHint(field, short, more) {
+		var id = "styrixa-hint-" + (++hintSeq);
+		var p = el("p", "hint", short);
+		p.id = id;
+		field.setAttribute("aria-describedby", id);
+		var d = el("details", "field-more");
+		d.append(el("summary", "", "Mehr dazu"), el("p", "", more));
+		return [p, d];
+	}
+
 	// Einzeiliges Feld ohne Formatierung (URL, Alt-Text, Button-Beschriftung).
 	function input(value, label, readOnly) {
 		var e = el("input", "styrixa-input cdx-input");
@@ -221,7 +234,9 @@
 		this.q.classList.add("styrixa-field--strong");
 		this.a = editable(this.api, this.data.answer, "Kurzantwort in ein bis zwei Sätzen", this.readOnly);
 		this.det = editable(this.api, this.data.details, "Details (optional)", this.readOnly);
-		w.append(this.q, this.a, this.det);
+		var hint = fieldHint(this.a, "Beantwortet die Frage der Seite in ein bis zwei Sätzen.",
+			"Suchmaschinen und KI-Assistenten übernehmen kurze, klare Antworten gern wörtlich. Ohne eigene SEO-Beschreibung nutzt das CMS die Kurzantwort des ersten Antwort-Blocks als Beschreibung. Schreiben Sie vollständige Sätze ohne Werbefloskeln, z. B. „Wir liefern innerhalb von Graz am nächsten Werktag.“");
+		w.append(this.q, this.a, hint[0], hint[1], this.det);
 		return w;
 	};
 	AnswerBlock.prototype.save = function () {
