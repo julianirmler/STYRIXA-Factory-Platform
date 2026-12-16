@@ -3,7 +3,7 @@
 Diese Datei wird über `CLAUDE.md` geladen – seit 09.12.2026 auf Entscheidung des Nutzers schon vor dem Release `v0.5.0` (das nach den manuellen Stripe-Testbestellungen folgt). Sie ergänzt die Projektregeln, ersetzt sie nicht. Reihenfolge der Phasen: **5 → E → K → 6 → 7**.
 
 **Ziel:** Das CMS deckt die häufigsten Wünsche für Firmen-, Vereins- und Dienstleister-Websites ab: **Formulare, Mehrsprachigkeit, Mitgliederbereich, Veranstaltungen, Termine/Buchungen, Newsletter-Anmeldung**. Alles ohne Code-Plugins (Entscheidung 08.12.2026, ADR-016). Damit weitere Module die Factory nicht sprengen, werden Pakete künftig **bei Bedarf gebaut** (ADR-015).
-**Umfang:** 11 Sessions plus 1 Session „Deploy-Schlüssel“ (D.3), 1 Session „Inhalte importieren“, 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → F.1 ✓ → F.2 ✓ → D.3 ✓ → T.1 → F.3 → L.1 → L.2 → L.3 → E.2 → … → E.11**, jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
+**Umfang:** 11 Sessions plus 1 Session „Deploy-Schlüssel“ (D.3), 1 Session „Inhalte importieren“, 3 Sessions „Factory online“ und 3 Sessions interaktive Hilfe „Lotse“ in der Reihenfolge **E.1 ✓ → F.1 ✓ → F.2 ✓ → D.3 ✓ → T.1 ✓ → L.1 → L.2 → L.3 → F.3 → E.2 → … → E.11** (L.1–L.3 am 16.12.2026 vor F.3 gezogen), jede einzeln mit `/clear` dazwischen. **Modell:** Sonnet; **Opus für E.1 (Build bei Bedarf, Signatur), F.1 (Anmeldung) und E.4 (Mehrsprachigkeit im Kern)** 🟣.
 
 ## Ausgangslage (nach Phase 5)
 
@@ -131,26 +131,6 @@ Vorhanden – benutzen, nicht neu bauen:
   - **CI-Prüfung:** Ein Tag `vX.Y.Z` oder `factory-vX.Y.Z` schlägt fehl, wenn `CHANGELOG.md` keinen Abschnitt mit genau dieser Version enthält; der Abschnitt wird als Text des GitHub-Releases übernommen.
   - *Abnahme zusätzlich:* Leser-Test mit der echten `CHANGELOG.md`; Test- und Produktiv-Ansicht unterscheiden sich nur im Abschnitt „Unveröffentlicht“; Tag ohne Changelog-Abschnitt lässt `release.yml` fehlschlagen.
 
-## Session F.3 – Einrichtung auf dem VPS (gemeinsam, am Server)
-
-**Abnahme:**
-- https://test-factory.styrixa.at und https://factory.styrixa.at sind mit gültigem Zertifikat erreichbar, ohne Anmeldung nur die Login-Seite.
-- Die Anmeldung mit 2FA funktioniert. Das Testsystem zeigt das Banner und bietet keine neuen Builds an.
-- Aus der Produktiv-Factory gelingt ein Update des CMS auf styrixa.at.
-- Der Timer im Testsystem holt einen neuen `main`-Stand ohne Eingriff.
-
-Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur er ein, nie im Chat.
-- **Plesk:** zwei Abonnements mit eigenem Systembenutzer (`test-factory.styrixa.at`, `factory.styrixa.at`).
-  - DNS: nur A-Record auf die VPS-IP, **kein AAAA** (Erfahrung aus 2.3).
-  - Let's Encrypt für beide.
-  - nginx-Proxy auf `127.0.0.1:8091` (Test) bzw. `127.0.0.1:8090` (Produktiv), mit `proxy_set_header X-Forwarded-For/-Proto`.
-- **Je Benutzer:**
-  - `loginctl enable-linger`, Ordner `~/factory/{releases,data,cache}`
-  - Umgebungsdatei `~/factory/factory.env` (0600), **nur Produktiv** mit `STYRIXA_BUILD_TOKEN` (fein abgestuft, `actions:write`)
-  - systemd-Unit; Test zusätzlich mit Timer
-- Erste Installation per `factory-api update`, danach `factory-api admin create` für beide Systeme (getrennte Passwörter, getrennte 2FA-Einträge).
-- Betriebs-Doku `docs/betrieb/FACTORY-SERVER.md`: Aufbau, Update Test/Produktiv, Rollback von Hand, Admin-Passwort zurücksetzen, Token erneuern, Logs ansehen.
-
 ## Session L.1 – Lotse im CMS I: Grundlage, Kontexthilfe, Hilfe-Center
 
 **Abnahme:** Jede registrierte Admin-Route hat einen Hilfe-Artikel (Test zählt die Routen gegen die Artikel, fehlend = Fehler). Der „?“-Button öffnet die Hilfe zur aktuellen Seite ohne Seitenwechsel (htmx) und funktioniert ohne JavaScript als Link ins Hilfe-Center. Die Suche findet Artikel auch mit Umlauten bzw. ae/oe/ue. Nicht gebaute Module bringen keine Hilfe ins Binary (Isolationstest). Admin-CSP unverändert.
@@ -191,6 +171,26 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - **Glossar:** SSH, SFTP/FTPS, Fingerprint und Schlüsseltypen, CGI, Port, Proxy, Let's Encrypt, Einrichtungs-Code, Paket/Kombination, Build bei Bedarf.
 - **Fehlerhilfe:** bekannte Deploy-Fehler mit konkreter Abhilfe. Dazu gehören die Erfahrungen aus 2.3 (falsche Plattform, Fingerprint passt nicht – ECDSA statt ED25519, `systemctl --user` ohne `libpam-systemd`, Plesk-Proxy, alte DNS-/IPv6-Einträge) und Verbindung abgelehnt bzw. keine Schreibrechte. Der Fehlercode der factory-api wählt den passenden Hilfetext.
 - Links auf die Kunden-Doku (`docs/kunden/`) statt doppelter Texte.
+
+## Session F.3 – Einrichtung auf dem VPS (gemeinsam, am Server)
+
+**Abnahme:**
+- https://test-factory.styrixa.at und https://factory.styrixa.at sind mit gültigem Zertifikat erreichbar, ohne Anmeldung nur die Login-Seite.
+- Die Anmeldung mit 2FA funktioniert. Das Testsystem zeigt das Banner und bietet keine neuen Builds an.
+- Aus der Produktiv-Factory gelingt ein Update des CMS auf styrixa.at.
+- Der Timer im Testsystem holt einen neuen `main`-Stand ohne Eingriff.
+
+Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur er ein, nie im Chat.
+- **Plesk:** zwei Abonnements mit eigenem Systembenutzer (`test-factory.styrixa.at`, `factory.styrixa.at`).
+  - DNS: nur A-Record auf die VPS-IP, **kein AAAA** (Erfahrung aus 2.3).
+  - Let's Encrypt für beide.
+  - nginx-Proxy auf `127.0.0.1:8091` (Test) bzw. `127.0.0.1:8090` (Produktiv), mit `proxy_set_header X-Forwarded-For/-Proto`.
+- **Je Benutzer:**
+  - `loginctl enable-linger`, Ordner `~/factory/{releases,data,cache}`
+  - Umgebungsdatei `~/factory/factory.env` (0600), **nur Produktiv** mit `STYRIXA_BUILD_TOKEN` (fein abgestuft, `actions:write`)
+  - systemd-Unit; Test zusätzlich mit Timer
+- Erste Installation per `factory-api update`, danach `factory-api admin create` für beide Systeme (getrennte Passwörter, getrennte 2FA-Einträge).
+- Betriebs-Doku `docs/betrieb/FACTORY-SERVER.md`: Aufbau, Update Test/Produktiv, Rollback von Hand, Admin-Passwort zurücksetzen, Token erneuern, Logs ansehen.
 
 ## Session E.2 – Formulare I: Kern und öffentliche Ausgabe
 
@@ -284,10 +284,10 @@ Der Nutzer führt die Befehle selbst aus. Zugangsdaten und Passwörter gibt nur 
 - [x] F.2 Factory als signiertes Paket, Selbst-Update mit Rollback, Changelog „Neuigkeiten“ (echte GitHub-Läufe und Update am VPS folgen mit F.3, siehe Plan)
 - [x] D.3 Deploy-Schlüssel in der Factory erzeugen (13.12.2026 eingeschoben, Details im Plan)
 - [x] T.1 Content-Import unter Themes (Abweichungen siehe Plan)
-- [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] L.1 Lotse: Kontexthilfe, Hilfe-Center, Feldhinweise, Abdeckungstest
 - [ ] L.2 Lotse: Touren, Erste Schritte, leere Zustände
 - [ ] L.3 Lotse in der Factory: Tour, Entscheidungshilfe, Glossar, Fehlerhilfe
+- [ ] F.3 test-factory.styrixa.at und factory.styrixa.at am VPS eingerichtet
 - [ ] E.2 Formular-Kern mit Spamschutz, Block im Editor
 - [ ] E.3 Formular-Admin, Export, Löschfristen, DSGVO-Anbindung
 - [ ] E.4 Mehrsprachigkeit im Kern, bestehende Adressen unverändert

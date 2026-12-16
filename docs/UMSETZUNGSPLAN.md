@@ -462,7 +462,7 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
   - *M1 (RSS < 20 MB):* Nach dem ersten Push lag die CI bei 21.112 KB (vorher 19.680). Gegenmaßnahme wie in 4.4: Prüf-Ausdrücke im Themes-Paket (`lazyRE`) und die öffentlichen Shop-Templates werden erst beim ersten Gebrauch kompiliert; Start-Allokationen aller Pakete 1,63 MB → 0,97 MB.
   - *Abnahme:* Beispielpaket (Markdown + JSON) → Entwürfe → veröffentlichen → Menü korrekt; Negativ-Suite inkl. Raw-HTML, externer Bilder, Pflichtseiten; Isolationstests ohne Media und ohne Themes
 
-**Factory online mit Test- und Produktivsystem vor L.1** (Entscheidung 11.12.2026, ADR-017): test-factory.styrixa.at und factory.styrixa.at auf dem VPS. Reihenfolge: E.1 ✓ → F.1 ✓ → F.2 ✓ → D.3 ✓ → **T.1** → **F.3** → L.1 → L.2 → L.3 → E.2 … E.11.
+**Factory online mit Test- und Produktivsystem** (Entscheidung 11.12.2026, ADR-017; seit 16.12.2026 nach L.3): test-factory.styrixa.at und factory.styrixa.at auf dem VPS. Reihenfolge: E.1 ✓ → F.1 ✓ → F.2 ✓ → D.3 ✓ → T.1 ✓ → L.1 → L.2 → L.3 → **F.3** → E.2 … E.11 (L.1–L.3 am 16.12.2026 vor F.3 gezogen, Nutzerentscheidung).
 
 - [x] 🟣 **F.1** Factory: vorläufige Anmeldung (ein Admin-Konto, argon2id, TOTP-Pflicht, Sperre nach Fehlversuchen, sichere Sitzung) und Betriebsarten `--env local|test|prod` (Test: Banner, kein Build bei Bedarf)
   - *Abnahme:* ohne Sitzung 401; Start ohne Admin-Konto verweigert; Test startet nicht mit Build-Token; keine Geheimnisse im Log
@@ -536,10 +536,7 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
     - **Oberfläche:** Der private Schlüssel landet im Schlüsselfeld („styrixa-deploy.key (neu erzeugt)“), Download über eine Blob-URL, die sofort wieder freigegeben wird. Nach der Übertragung wird der Schlüssel wie bisher aus dem Formular gelöscht; die öffentliche Zeile und die Anleitung bleiben stehen, mit dem Hinweis, für einen neuen Versuch die gesicherte Datei zu laden. Tour-Ziele `data-lotse="ssh-key-generate"`, `ssh-key-generated`, `ssh-key-download` für L.3; Texte in `factory-ui/src/help/deployKey.js`; Kunden-Doku [`docs/kunden/SSH-SCHLUESSEL.md`](kunden/SSH-SCHLUESSEL.md).
     - **Im Browser geprüft** (factory-api mit gebautem UI, Chromium-Pane, `--env local`): Erzeugen, Anzeige, Download-Inhalt (Klick abgefangen, Blob gelesen – keine echte Datei abgelegt), „Entfernen“, `localStorage`/`sessionStorage` leer, 360 und 1280 px ohne waagrechtes Scrollen, Klickflächen ≥ 44 px. **Nicht geprüft:** Firefox und Safari, die Plesk-Anleitung Schritt für Schritt an einer echten Plesk-Oberfläche (Menünamen je Plesk-Version/Sprache können abweichen) – beim ersten Kunden-Deploy bzw. in F.3 nachziehen.
     - **Nicht Teil von D.3** (bewusst nicht gewählt): bestehende Installation erkennen/Port übernehmen, Verbindung vorab testen, Prüfung nach dem Upload.
-- [ ] **F.3** Einrichtung am VPS: zwei Plesk-Abonnements, DNS (nur A), Let's Encrypt, nginx-Proxy 8091/8090, systemd mit Linger, Admin-Konten, Betriebs-Doku
-  - *Abnahme:* beide Adressen per HTTPS mit Login + 2FA; Update des CMS auf styrixa.at aus der Produktiv-Factory; Test aktualisiert sich selbst
-
-**Interaktive Hilfe „Lotse“ vor E.2** (Entscheidung 11.12.2026): Anleitungen, Kontexthilfe und geführte Touren für CMS-Admin und Factory. Ab L.1 liefert jede Session, die Admin-Seiten oder Factory-Schritte ändert, die Hilfe mit; Abdeckungstests erzwingen das. Reihenfolge siehe oben (nach F.3).
+**Interaktive Hilfe „Lotse“ vor F.3 und E.2** (Entscheidung 11.12.2026, am 16.12.2026 vor F.3 gezogen): Anleitungen, Kontexthilfe und geführte Touren für CMS-Admin und Factory. Ab L.1 liefert jede Session, die Admin-Seiten oder Factory-Schritte ändert, die Hilfe mit; Abdeckungstests erzwingen das. Reihenfolge siehe oben (nach T.1, vor F.3).
 
 - [ ] **L.1** Lotse im CMS I: Kern-Schnittstelle `HelpSource` (Hilfe je Modul per `embed`), „?“-Hilfe zur aktuellen Seite, Hilfe-Center `/admin/hilfe` mit Suche und Rollenfilter, Baustein „Hinweis zum Feld“, Artikel für alle bestehenden Admin-Seiten
   - *Abnahme:* jede Admin-Route hat einen Artikel (Test); ohne JavaScript bedienbar; Hilfe nicht gebauter Module nicht im Binary; CSP unverändert
@@ -547,6 +544,9 @@ Entscheidungen: ADR-015 (Builds bei Bedarf) und ADR-016 (keine Code-Plugins), 08
   - *Abnahme:* jedes Tour-Ziel existiert (Test); Fortschritt je Benutzer; 360 px und Screenreader-Ansage
 - [ ] **L.3** Lotse in der Factory: Tour durch die drei Schritte, Kontexthilfe je Modul und Feld, Entscheidungshilfe „Wo soll mein CMS laufen?“, Glossar, Fehlerhilfe für bekannte Deploy-Fehler
   - *Abnahme:* jede Modul-ID hat Hilfe, jedes Tour-Ziel existiert (`node --test`); keine externen Anfragen
+
+- [ ] **F.3** Einrichtung am VPS: zwei Plesk-Abonnements, DNS (nur A), Let's Encrypt, nginx-Proxy 8091/8090, systemd mit Linger, Admin-Konten, Betriebs-Doku
+  - *Abnahme:* beide Adressen per HTTPS mit Login + 2FA; Update des CMS auf styrixa.at aus der Produktiv-Factory; Test aktualisiert sich selbst
 
 - [ ] **E.2** Formulare I (Kern): Formular-Definition, Feldtypen, Datenschutz-Checkbox, Editor-Block, Kern-Template, Spamschutz ohne Fremddienst, Mail nach der Antwort, Schnittstelle `FormHandler`
   - *Abnahme:* Absenden speichert und mailt (auch CGI); Spam-Tests tabellengetrieben
